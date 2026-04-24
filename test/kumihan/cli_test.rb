@@ -35,6 +35,8 @@ class KumihanCLITest < Minitest::Test
     result = run_cli(output, "--debug-shapes")
 
     assert_equal 0, result[:status]
+    assert_pdf_includes(output, "2 w")
+    assert_pdf_includes(output, "0.1 0.3 0.8 RG")
     assert_pdf_includes(output, "72 700 m 300 700 l S")
     assert_pdf_includes(output, "72 620 200 50 re S")
   ensure

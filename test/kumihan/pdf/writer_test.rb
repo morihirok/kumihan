@@ -41,4 +41,22 @@ class KumihanPdfWriterTest < Minitest::Test
 
     assert_includes pdf, "72 620 200 50 re S"
   end
+
+  def test_renders_line_width
+    writer = Kumihan::Pdf::Writer.new
+    writer.line_width(2.5)
+
+    pdf = writer.render
+
+    assert_includes pdf, "2.5 w"
+  end
+
+  def test_renders_stroke_color
+    writer = Kumihan::Pdf::Writer.new
+    writer.stroke_color(red: 0.1, green: 0.3, blue: 0.8)
+
+    pdf = writer.render
+
+    assert_includes pdf, "0.1 0.3 0.8 RG"
+  end
 end

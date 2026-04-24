@@ -77,6 +77,8 @@ module Kumihan
     end
 
     def draw_debug_shapes(writer)
+      writer.line_width(2)
+      writer.stroke_color(red: 0.1, green: 0.3, blue: 0.8)
       writer.line(x1: 72, y1: 700, x2: 300, y2: 700)
       writer.rect(x: 72, y: 620, width: 200, height: 50)
     end

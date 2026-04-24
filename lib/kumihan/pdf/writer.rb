@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "content_stream"
+
 module Kumihan
   module Pdf
     # Builds a small PDF document directly from PDF objects and content streams.
@@ -9,38 +11,31 @@ module Kumihan
 
       def initialize
         @objects = []
-        @content_commands = []
+        @content_stream = ContentStream.new
       end
 
       def text(value, x:, y:, size: 12)
-        @content_commands << [
-          "BT",
-          "/F1 #{format_number(size)} Tf",
-          "#{format_number(x)} #{format_number(y)} Td",
-          "(#{escape_text(value)}) Tj",
-          "ET"
-        ].join(" ")
+        @content_stream.text(value, x:, y:, size:)
       end
 
       def line(x1:, y1:, x2:, y2:)
-        @content_commands << [
-          "#{format_number(x1)} #{format_number(y1)} m",
-          "#{format_number(x2)} #{format_number(y2)} l",
-          "S"
-        ].join(" ")
+        @content_stream.line(x1:, y1:, x2:, y2:)
       end
 
       def rect(x:, y:, width:, height:)
-        @content_commands << [
-          "#{format_number(x)} #{format_number(y)}",
-          "#{format_number(width)} #{format_number(height)} re",
-          "S"
-        ].join(" ")
+        @content_stream.rect(x:, y:, width:, height:)
+      end
+
+      def line_width(width)
+        @content_stream.line_width(width)
+      end
+
+      def stroke_color(red:, green:, blue:)
+        @content_stream.stroke_color(red:, green:, blue:)
       end
 
       def render
-        content_stream = @content_commands.join("\n")
-        content = "<< /Length #{content_stream.bytesize} >>\nstream\n#{content_stream}\nendstream"
+        content = @content_stream.to_pdf_object
 
         add_object("<< /Type /Catalog /Pages 2 0 R >>")
         add_object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
@@ -104,10 +99,6 @@ module Kumihan
         pdf << "startxref\n"
         pdf << "#{xref_offset}\n"
         pdf << "%%EOF\n"
-      end
-
-      def escape_text(value)
-        value.to_s.gsub(/[\\()]/) { |character| "\\#{character}" }
       end
 
       def format_number(value)

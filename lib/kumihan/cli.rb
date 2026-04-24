@@ -51,7 +51,8 @@ module Kumihan
         text: DEFAULT_TEXT,
         x: 72,
         y: 720,
-        size: 12
+        size: 12,
+        debug_shapes: false
       }
     end
 
@@ -62,15 +63,22 @@ module Kumihan
         opts.on("--x POINTS", Float, "Text x position in pt") { |x| options[:x] = x }
         opts.on("--y POINTS", Float, "Text y position in pt") { |y| options[:y] = y }
         opts.on("--size POINTS", Float, "Font size in pt") { |size| options[:size] = size }
+        opts.on("--debug-shapes", "Draw sample line and rectangle") { options[:debug_shapes] = true }
       end
     end
 
     def write_sample_pdf(options)
       writer = Kumihan::Pdf::Writer.new
       writer.text(options[:text], x: options[:x], y: options[:y], size: options[:size])
+      draw_debug_shapes(writer) if options[:debug_shapes]
 
       FileUtils.mkdir_p(File.dirname(options[:output]))
       File.binwrite(options[:output], writer.render)
+    end
+
+    def draw_debug_shapes(writer)
+      writer.line(x1: 72, y1: 700, x2: 300, y2: 700)
+      writer.rect(x: 72, y: 620, width: 200, height: 50)
     end
 
     def help
@@ -84,6 +92,7 @@ module Kumihan
           --x POINTS      Text x position in pt. Default: 72
           --y POINTS      Text y position in pt. Default: 720
           --size POINTS   Font size in pt. Default: 12
+          --debug-shapes  Draw sample line and rectangle.
       HELP
     end
   end

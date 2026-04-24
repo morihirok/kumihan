@@ -22,6 +22,22 @@ module Kumihan
         ].join(" ")
       end
 
+      def line(x1:, y1:, x2:, y2:)
+        @content_commands << [
+          "#{format_number(x1)} #{format_number(y1)} m",
+          "#{format_number(x2)} #{format_number(y2)} l",
+          "S"
+        ].join(" ")
+      end
+
+      def rect(x:, y:, width:, height:)
+        @content_commands << [
+          "#{format_number(x)} #{format_number(y)}",
+          "#{format_number(width)} #{format_number(height)} re",
+          "S"
+        ].join(" ")
+      end
+
       def render
         content_stream = @content_commands.join("\n")
         content = "<< /Length #{content_stream.bytesize} >>\nstream\n#{content_stream}\nendstream"

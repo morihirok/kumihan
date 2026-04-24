@@ -28,6 +28,19 @@ class KumihanCLITest < Minitest::Test
     assert_includes result[:stdout], "kumihan [OUTPUT] [options]"
   end
 
+  def test_debug_shapes_option_draws_line_and_rectangle
+    output = File.expand_path("../tmp/cli-debug-shapes.pdf", __dir__)
+    FileUtils.rm_f(output)
+
+    result = run_cli(output, "--debug-shapes")
+
+    assert_equal 0, result[:status]
+    assert_pdf_includes(output, "72 700 m 300 700 l S")
+    assert_pdf_includes(output, "72 620 200 50 re S")
+  ensure
+    FileUtils.rm_f(output)
+  end
+
   private
 
   def run_cli(*arguments)

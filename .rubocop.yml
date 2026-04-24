@@ -6,7 +6,11 @@ AllCops:
 Naming/MethodParameterName:
   AllowedNames:
     - x
+    - x1
+    - x2
     - y
+    - y1
+    - y2
 
 Style/StringLiterals:
   EnforcedStyle: double_quotes

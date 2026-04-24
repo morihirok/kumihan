@@ -23,4 +23,22 @@ class KumihanPdfWriterTest < Minitest::Test
 
     assert_includes pdf, "(Total \\(JPY\\) \\\\ 1000) Tj"
   end
+
+  def test_renders_line
+    writer = Kumihan::Pdf::Writer.new
+    writer.line(x1: 72, y1: 700, x2: 300, y2: 700)
+
+    pdf = writer.render
+
+    assert_includes pdf, "72 700 m 300 700 l S"
+  end
+
+  def test_renders_rectangle
+    writer = Kumihan::Pdf::Writer.new
+    writer.rect(x: 72, y: 620, width: 200, height: 50)
+
+    pdf = writer.render
+
+    assert_includes pdf, "72 620 200 50 re S"
+  end
 end

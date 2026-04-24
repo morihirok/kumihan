@@ -12,6 +12,9 @@ Naming/MethodParameterName:
     - y1
     - y2
 
+Metrics/ClassLength:
+  Enabled: false
+
 Style/StringLiterals:
   EnforcedStyle: double_quotes
 

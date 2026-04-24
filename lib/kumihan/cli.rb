@@ -69,14 +69,16 @@ module Kumihan
 
     def write_sample_pdf(options)
       writer = Kumihan::Pdf::Writer.new
-      writer.text(options[:text], x: options[:x], y: options[:y], size: options[:size])
       draw_debug_shapes(writer) if options[:debug_shapes]
+      writer.text(options[:text], x: options[:x], y: options[:y], size: options[:size])
 
       FileUtils.mkdir_p(File.dirname(options[:output]))
       File.binwrite(options[:output], writer.render)
     end
 
     def draw_debug_shapes(writer)
+      writer.fill_color(red: 0.9, green: 0.95, blue: 1)
+      writer.fill_rect(x: 68, y: 710, width: 240, height: 28)
       writer.line_width(2)
       writer.stroke_color(red: 0.1, green: 0.3, blue: 0.8)
       writer.line(x1: 72, y1: 700, x2: 300, y2: 700)

@@ -42,6 +42,15 @@ class KumihanPdfWriterTest < Minitest::Test
     assert_includes pdf, "72 620 200 50 re S"
   end
 
+  def test_renders_filled_rectangle
+    writer = Kumihan::Pdf::Writer.new
+    writer.fill_rect(x: 72, y: 620, width: 200, height: 50)
+
+    pdf = writer.render
+
+    assert_includes pdf, "72 620 200 50 re f"
+  end
+
   def test_renders_line_width
     writer = Kumihan::Pdf::Writer.new
     writer.line_width(2.5)
@@ -58,5 +67,14 @@ class KumihanPdfWriterTest < Minitest::Test
     pdf = writer.render
 
     assert_includes pdf, "0.1 0.3 0.8 RG"
+  end
+
+  def test_renders_fill_color
+    writer = Kumihan::Pdf::Writer.new
+    writer.fill_color(red: 0.9, green: 0.95, blue: 1)
+
+    pdf = writer.render
+
+    assert_includes pdf, "0.9 0.95 1 rg"
   end
 end

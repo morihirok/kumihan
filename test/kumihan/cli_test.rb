@@ -35,10 +35,7 @@ class KumihanCLITest < Minitest::Test
     result = run_cli(output, "--debug-shapes")
 
     assert_equal 0, result[:status]
-    assert_pdf_includes(output, "2 w")
-    assert_pdf_includes(output, "0.1 0.3 0.8 RG")
-    assert_pdf_includes(output, "72 700 m 300 700 l S")
-    assert_pdf_includes(output, "72 620 200 50 re S")
+    assert_pdf_includes_all(output, debug_shape_commands)
   ensure
     FileUtils.rm_f(output)
   end
@@ -58,5 +55,20 @@ class KumihanCLITest < Minitest::Test
 
     assert pdf.start_with?("%PDF-")
     assert_includes pdf, text
+  end
+
+  def assert_pdf_includes_all(output, texts)
+    texts.each { |text| assert_pdf_includes(output, text) }
+  end
+
+  def debug_shape_commands
+    [
+      "0.9 0.95 1 rg",
+      "68 710 240 28 re f",
+      "2 w",
+      "0.1 0.3 0.8 RG",
+      "72 700 m 300 700 l S",
+      "72 620 200 50 re S"
+    ]
   end
 end

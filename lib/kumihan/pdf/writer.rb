@@ -26,12 +26,20 @@ module Kumihan
         @content_stream.rect(x:, y:, width:, height:)
       end
 
+      def fill_rect(x:, y:, width:, height:)
+        @content_stream.fill_rect(x:, y:, width:, height:)
+      end
+
       def line_width(width)
         @content_stream.line_width(width)
       end
 
       def stroke_color(red:, green:, blue:)
         @content_stream.stroke_color(red:, green:, blue:)
+      end
+
+      def fill_color(red:, green:, blue:)
+        @content_stream.fill_color(red:, green:, blue:)
       end
 
       def render

@@ -34,6 +34,14 @@ module Kumihan
         ].join(" ")
       end
 
+      def fill_rect(x:, y:, width:, height:)
+        @commands << [
+          "#{format_number(x)} #{format_number(y)}",
+          "#{format_number(width)} #{format_number(height)} re",
+          "f"
+        ].join(" ")
+      end
+
       def line_width(width)
         @commands << "#{format_number(width)} w"
       end
@@ -44,6 +52,15 @@ module Kumihan
           format_number(green),
           format_number(blue),
           "RG"
+        ].join(" ")
+      end
+
+      def fill_color(red:, green:, blue:)
+        @commands << [
+          format_number(red),
+          format_number(green),
+          format_number(blue),
+          "rg"
         ].join(" ")
       end
 

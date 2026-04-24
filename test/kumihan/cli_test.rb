@@ -1,0 +1,47 @@
+# frozen_string_literal: true
+
+require "stringio"
+require "test_helper"
+
+class KumihanCLITest < Minitest::Test
+  def test_writes_pdf_file
+    output = File.expand_path("../tmp/cli-test.pdf", __dir__)
+    FileUtils.rm_f(output)
+
+    result = run_cli(output, "--text", "CLI Output")
+
+    assert_equal 0, result[:status]
+    assert_empty result[:stderr]
+    assert_includes result[:stdout], "Wrote #{output}"
+
+    assert_pdf_includes(output, "(CLI Output) Tj")
+  ensure
+    FileUtils.rm_f(output)
+  end
+
+  def test_help_option_writes_help_without_pdf
+    result = run_cli("--help")
+
+    assert_equal 0, result[:status]
+    assert_empty result[:stderr]
+    assert_includes result[:stdout], "Usage:"
+    assert_includes result[:stdout], "kumihan [OUTPUT] [options]"
+  end
+
+  private
+
+  def run_cli(*arguments)
+    stdout = StringIO.new
+    stderr = StringIO.new
+    status = Kumihan::CLI.new(stdout:, stderr:).run(arguments)
+
+    { status:, stdout: stdout.string, stderr: stderr.string }
+  end
+
+  def assert_pdf_includes(output, text)
+    pdf = File.binread(output)
+
+    assert pdf.start_with?("%PDF-")
+    assert_includes pdf, text
+  end
+end

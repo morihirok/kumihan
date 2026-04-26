@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "content_stream"
+require_relative "object_store"
 
 module Kumihan
   # Builds a small PDF document directly from PDF objects and content streams.
@@ -9,7 +10,6 @@ module Kumihan
     PAGE_HEIGHT = 841.89
 
     def initialize
-      @objects = []
       @content_stream = ContentStream.new
     end
 
@@ -42,70 +42,31 @@ module Kumihan
     end
 
     def render
-      content = @content_stream.to_pdf_object
+      object_store = ObjectStore.new
+      catalog = object_store.add
+      pages = object_store.add
+      page = object_store.add
+      content = object_store.add(@content_stream.to_pdf_object)
+      font = object_store.add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
 
-      add_object("<< /Type /Catalog /Pages 2 0 R >>")
-      add_object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
-      add_object(page_object)
-      add_object(content)
-      add_object("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+      catalog.body = "<< /Type /Catalog /Pages #{pages.reference} >>"
+      pages.body = "<< /Type /Pages /Kids [#{page.reference}] /Count 1 >>"
+      page.body = page_object(parent: pages, content:, font:)
 
-      build_pdf
+      object_store.to_pdf(root: catalog)
     end
 
     private
 
-    def page_object
+    def page_object(parent:, content:, font:)
       [
         "<< /Type /Page",
-        "/Parent 2 0 R",
+        "/Parent #{parent.reference}",
         "/MediaBox [0 0 #{format_number(PAGE_WIDTH)} #{format_number(PAGE_HEIGHT)}]",
-        "/Resources << /Font << /F1 5 0 R >> >>",
-        "/Contents 4 0 R",
+        "/Resources << /Font << /F1 #{font.reference} >> >>",
+        "/Contents #{content.reference}",
         ">>"
       ].join(" ")
-    end
-
-    def add_object(body)
-      @objects << body
-    end
-
-    def build_pdf
-      pdf = +"%PDF-1.4\n"
-      offsets = write_objects(pdf)
-      xref_offset = pdf.bytesize
-
-      write_xref(pdf, offsets)
-      write_trailer(pdf, offsets.length, xref_offset)
-      pdf
-    end
-
-    def write_objects(pdf)
-      offsets = [0]
-      @objects.each.with_index(1) do |body, object_number|
-        offsets << pdf.bytesize
-        pdf << "#{object_number} 0 obj\n#{body}\nendobj\n"
-      end
-
-      offsets
-    end
-
-    def write_xref(pdf, offsets)
-      pdf << "xref\n"
-      pdf << "0 #{offsets.length}\n"
-      pdf << "0000000000 65535 f \n"
-
-      offsets.drop(1).each do |offset|
-        pdf << "#{offset.to_s.rjust(10, "0")} 00000 n \n"
-      end
-    end
-
-    def write_trailer(pdf, object_count, xref_offset)
-      pdf << "trailer\n"
-      pdf << "<< /Size #{object_count} /Root 1 0 R >>\n"
-      pdf << "startxref\n"
-      pdf << "#{xref_offset}\n"
-      pdf << "%%EOF\n"
     end
 
     def format_number(value)

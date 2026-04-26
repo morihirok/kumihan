@@ -2,6 +2,7 @@
 
 require_relative "kumihan/version"
 require_relative "kumihan/cli"
+require_relative "kumihan/object_store"
 require_relative "kumihan/writer"
 
 module Kumihan

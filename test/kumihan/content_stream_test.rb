@@ -2,9 +2,9 @@
 
 require "test_helper"
 
-class KumihanPdfContentStreamTest < Minitest::Test
+class KumihanContentStreamTest < Minitest::Test
   def test_wraps_commands_with_correct_length
-    stream = Kumihan::Pdf::ContentStream.new
+    stream = Kumihan::ContentStream.new
     stream.line_width(2)
     stream.stroke_color(red: 0.1, green: 0.3, blue: 0.8)
 
@@ -15,7 +15,7 @@ class KumihanPdfContentStreamTest < Minitest::Test
   end
 
   def test_preserves_drawing_command_order
-    stream = Kumihan::Pdf::ContentStream.new
+    stream = Kumihan::ContentStream.new
     stream.fill_color(red: 0.9, green: 0.95, blue: 1)
     stream.fill_rect(x: 68, y: 710, width: 240, height: 28)
     stream.text("Layered", x: 72, y: 720, size: 12)
@@ -26,7 +26,7 @@ class KumihanPdfContentStreamTest < Minitest::Test
   end
 
   def test_escapes_pdf_text
-    stream = Kumihan::Pdf::ContentStream.new
+    stream = Kumihan::ContentStream.new
     stream.text("Total (JPY) \\ 1000", x: 72, y: 720)
 
     assert_includes stream.to_pdf_object, "(Total \\(JPY\\) \\\\ 1000) Tj"

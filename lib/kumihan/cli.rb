@@ -68,7 +68,7 @@ module Kumihan
     end
 
     def write_sample_pdf(options)
-      writer = Kumihan::Pdf::Writer.new
+      writer = Kumihan::Writer.new
       draw_debug_shapes(writer) if options[:debug_shapes]
       writer.text(options[:text], x: options[:x], y: options[:y], size: options[:size])
 

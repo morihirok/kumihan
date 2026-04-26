@@ -2,7 +2,7 @@
 
 require_relative "kumihan/version"
 require_relative "kumihan/cli"
-require_relative "kumihan/pdf/writer"
+require_relative "kumihan/writer"
 
 module Kumihan
   class Error < StandardError; end

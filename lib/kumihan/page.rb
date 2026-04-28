@@ -1,0 +1,66 @@
+# frozen_string_literal: true
+
+require_relative "content_stream"
+
+module Kumihan
+  # Represents one A4 portrait page and its drawing commands.
+  class Page
+    WIDTH = 595.28
+    HEIGHT = 841.89
+
+    attr_reader :content_stream, :width, :height
+
+    def initialize(width: WIDTH, height: HEIGHT)
+      @width = width
+      @height = height
+      @content_stream = ContentStream.new
+    end
+
+    def text(value, x:, y:, size: 12)
+      @content_stream.text(value, x:, y:, size:)
+    end
+
+    def line(x1:, y1:, x2:, y2:)
+      @content_stream.line(x1:, y1:, x2:, y2:)
+    end
+
+    def rect(x:, y:, width:, height:)
+      @content_stream.rect(x:, y:, width:, height:)
+    end
+
+    def fill_rect(x:, y:, width:, height:)
+      @content_stream.fill_rect(x:, y:, width:, height:)
+    end
+
+    def line_width(width)
+      @content_stream.line_width(width)
+    end
+
+    def stroke_color(red:, green:, blue:)
+      @content_stream.stroke_color(red:, green:, blue:)
+    end
+
+    def fill_color(red:, green:, blue:)
+      @content_stream.fill_color(red:, green:, blue:)
+    end
+
+    def to_pdf_object(parent:, content:, font:)
+      [
+        "<< /Type /Page",
+        "/Parent #{parent.reference}",
+        "/MediaBox [0 0 #{format_number(width)} #{format_number(height)}]",
+        "/Resources << /Font << /F1 #{font.reference} >> >>",
+        "/Contents #{content.reference}",
+        ">>"
+      ].join(" ")
+    end
+
+    private
+
+    def format_number(value)
+      return value.to_s if value.is_a?(Integer)
+
+      format("%.2f", value).sub(/\.?0+\z/, "")
+    end
+  end
+end

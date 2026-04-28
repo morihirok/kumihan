@@ -52,28 +52,44 @@ module Kumihan
         x: 72,
         y: 720,
         size: 12,
-        debug_shapes: false
+        debug_shapes: false,
+        second_page: nil
       }
     end
 
     def pdf_option_parser(options)
       OptionParser.new do |opts|
         opts.banner = "Usage: kumihan [OUTPUT] [options]"
-        opts.on("--text TEXT", "Text to draw in the PDF") { |text| options[:text] = text }
-        opts.on("--x POINTS", Float, "Text x position in pt") { |x| options[:x] = x }
-        opts.on("--y POINTS", Float, "Text y position in pt") { |y| options[:y] = y }
-        opts.on("--size POINTS", Float, "Font size in pt") { |size| options[:size] = size }
-        opts.on("--debug-shapes", "Draw sample line and rectangle") { options[:debug_shapes] = true }
+        define_text_options(opts, options)
+        define_debug_options(opts, options)
       end
+    end
+
+    def define_text_options(opts, options)
+      opts.on("--text TEXT", "Text to draw in the PDF") { |text| options[:text] = text }
+      opts.on("--x POINTS", Float, "Text x position in pt") { |x| options[:x] = x }
+      opts.on("--y POINTS", Float, "Text y position in pt") { |y| options[:y] = y }
+      opts.on("--size POINTS", Float, "Font size in pt") { |size| options[:size] = size }
+      opts.on("--second-page TEXT", "Add a second page with text") { |text| options[:second_page] = text }
+    end
+
+    def define_debug_options(opts, options)
+      opts.on("--debug-shapes", "Draw sample line and rectangle") { options[:debug_shapes] = true }
     end
 
     def write_sample_pdf(options)
       writer = Kumihan::Writer.new
       draw_debug_shapes(writer) if options[:debug_shapes]
       writer.text(options[:text], x: options[:x], y: options[:y], size: options[:size])
+      write_second_page(writer, options) if options[:second_page]
 
       FileUtils.mkdir_p(File.dirname(options[:output]))
       File.binwrite(options[:output], writer.render)
+    end
+
+    def write_second_page(writer, options)
+      writer.new_page
+      writer.text(options[:second_page], x: options[:x], y: options[:y], size: options[:size])
     end
 
     def draw_debug_shapes(writer)
@@ -97,6 +113,8 @@ module Kumihan
           --y POINTS      Text y position in pt. Default: 720
           --size POINTS   Font size in pt. Default: 12
           --debug-shapes  Draw sample line and rectangle.
+          --second-page TEXT
+                          Add a second page with text.
       HELP
     end
   end

@@ -40,6 +40,20 @@ class KumihanCLITest < Minitest::Test
     FileUtils.rm_f(output)
   end
 
+  def test_second_page_option_adds_page
+    output = File.expand_path("../tmp/cli-second-page.pdf", __dir__)
+    FileUtils.rm_f(output)
+
+    result = run_cli(output, "--text", "First", "--second-page", "Second")
+
+    assert_equal 0, result[:status]
+    assert_pdf_includes(output, "/Count 2")
+    assert_pdf_includes(output, "(First) Tj")
+    assert_pdf_includes(output, "(Second) Tj")
+  ensure
+    FileUtils.rm_f(output)
+  end
+
   private
 
   def run_cli(*arguments)

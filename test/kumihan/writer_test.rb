@@ -77,4 +77,37 @@ class KumihanWriterTest < Minitest::Test
 
     assert_includes pdf, "0.9 0.95 1 rg"
   end
+
+  def test_starts_with_one_page
+    writer = Kumihan::Writer.new
+
+    assert_equal 1, writer.page_count
+  end
+
+  def test_new_page_switches_current_page
+    writer = Kumihan::Writer.new
+    writer.text("First page", x: 72, y: 720)
+    writer.new_page
+    writer.text("Second page", x: 72, y: 720)
+
+    pdf = writer.render
+
+    assert_equal 2, writer.page_count
+    assert_includes pdf, "(First page) Tj"
+    assert_includes pdf, "(Second page) Tj"
+    assert_includes pdf, "/Count 2"
+  end
+
+  def test_renders_multiple_page_references
+    writer = Kumihan::Writer.new
+    writer.text("First page", x: 72, y: 720)
+    writer.new_page
+    writer.text("Second page", x: 72, y: 720)
+
+    pdf = writer.render
+
+    assert_includes pdf, "/Kids [4 0 R 6 0 R]"
+    assert_includes pdf, "/Contents 5 0 R"
+    assert_includes pdf, "/Contents 7 0 R"
+  end
 end

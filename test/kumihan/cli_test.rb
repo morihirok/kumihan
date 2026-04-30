@@ -14,7 +14,7 @@ class KumihanCLITest < Minitest::Test
     assert_empty result[:stderr]
     assert_includes result[:stdout], "Wrote #{output}"
 
-    assert_pdf_includes(output, "(CLI Output) Tj")
+    assert_pdf_file_includes(output, "(CLI Output) Tj")
   ensure
     FileUtils.rm_f(output)
   end
@@ -35,7 +35,7 @@ class KumihanCLITest < Minitest::Test
     result = run_cli(output, "--debug-shapes")
 
     assert_equal 0, result[:status]
-    assert_pdf_includes_all(output, debug_shape_commands)
+    debug_shape_commands.each { |command| assert_pdf_file_includes(output, command) }
   ensure
     FileUtils.rm_f(output)
   end
@@ -47,9 +47,10 @@ class KumihanCLITest < Minitest::Test
     result = run_cli(output, "--text", "First", "--second-page", "Second")
 
     assert_equal 0, result[:status]
-    assert_pdf_includes(output, "/Count 2")
-    assert_pdf_includes(output, "(First) Tj")
-    assert_pdf_includes(output, "(Second) Tj")
+    pdf = File.binread(output)
+    assert_equal 2, pdf_page_count(pdf)
+    assert_pdf_stream_includes pdf, 0, "(First) Tj"
+    assert_pdf_stream_includes pdf, 1, "(Second) Tj"
   ensure
     FileUtils.rm_f(output)
   end
@@ -62,17 +63,6 @@ class KumihanCLITest < Minitest::Test
     status = Kumihan::CLI.new(stdout:, stderr:).run(arguments)
 
     { status:, stdout: stdout.string, stderr: stderr.string }
-  end
-
-  def assert_pdf_includes(output, text)
-    pdf = File.binread(output)
-
-    assert pdf.start_with?("%PDF-")
-    assert_includes pdf, text
-  end
-
-  def assert_pdf_includes_all(output, texts)
-    texts.each { |text| assert_pdf_includes(output, text) }
   end
 
   def debug_shape_commands

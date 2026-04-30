@@ -9,9 +9,7 @@ class KumihanWriterTest < Minitest::Test
 
     pdf = writer.render
 
-    assert pdf.start_with?("%PDF-")
-    assert_includes pdf, "xref"
-    assert_includes pdf, "trailer"
+    assert_pdf_document pdf
     assert_includes pdf, "(Hello Kumihan) Tj"
   end
 
@@ -93,9 +91,9 @@ class KumihanWriterTest < Minitest::Test
     pdf = writer.render
 
     assert_equal 2, writer.page_count
-    assert_includes pdf, "(First page) Tj"
-    assert_includes pdf, "(Second page) Tj"
-    assert_includes pdf, "/Count 2"
+    assert_equal 2, pdf_page_count(pdf)
+    assert_pdf_stream_includes pdf, 0, "(First page) Tj"
+    assert_pdf_stream_includes pdf, 1, "(Second page) Tj"
   end
 
   def test_renders_multiple_page_references
@@ -106,8 +104,16 @@ class KumihanWriterTest < Minitest::Test
 
     pdf = writer.render
 
-    assert_includes pdf, "/Kids [4 0 R 6 0 R]"
-    assert_includes pdf, "/Contents 5 0 R"
-    assert_includes pdf, "/Contents 7 0 R"
+    assert_pdf_includes_all(pdf, multi_page_references)
+  end
+
+  private
+
+  def multi_page_references
+    [
+      "/Kids [4 0 R 6 0 R]",
+      "/Contents 5 0 R",
+      "/Contents 7 0 R"
+    ]
   end
 end

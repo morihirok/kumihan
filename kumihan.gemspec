@@ -24,6 +24,7 @@ Gem::Specification.new do |spec|
       "CHANGELOG.md",
       "LICENSE.txt",
       "README.md",
+      "examples/**/*.rb",
       "exe/*",
       "lib/**/*.rb",
       "sig/**/*.rbs"

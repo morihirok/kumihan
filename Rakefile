@@ -11,4 +11,11 @@ require "rubocop/rake_task"
 
 RuboCop::RakeTask.new
 
+namespace :example do
+  desc "Generate the Phase 1 sample PDF"
+  task :phase1 do
+    ruby "examples/phase1.rb"
+  end
+end
+
 task default: %i[test rubocop]

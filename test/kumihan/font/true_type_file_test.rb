@@ -4,6 +4,8 @@ require "tempfile"
 require "test_helper"
 
 class KumihanFontTrueTypeFileTest < Minitest::Test
+  # Prefer test/fixtures/fonts/minimal.ttf for normal TrueTypeFile coverage.
+  # Generate temporary fonts only for edge cases that the shared fixture should not encode.
   def test_reads_table_directory
     font = Kumihan::Font::TrueTypeFile.new(fixture_path("fonts/minimal.ttf"))
 
@@ -40,7 +42,7 @@ class KumihanFontTrueTypeFileTest < Minitest::Test
   end
 
   def test_uses_last_long_metric_for_glyphs_after_h_metric_count
-    with_true_type_file(
+    with_generated_true_type_file_for_edge_case(
       "hhea" => MinimalTrueType.hhea_table(number_of_h_metrics: 2),
       "hmtx" => MinimalTrueType.hmtx_table([500, 600], left_side_bearings: [10, 20, 30])
     ) do |path|
@@ -53,7 +55,7 @@ class KumihanFontTrueTypeFileTest < Minitest::Test
 
   private
 
-  def with_true_type_file(tables)
+  def with_generated_true_type_file_for_edge_case(tables)
     Tempfile.create(["kumihan-font", ".ttf"]) do |file|
       file.binmode
       file.write(MinimalTrueType.build(tables))

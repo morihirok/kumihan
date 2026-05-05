@@ -3,6 +3,8 @@
 module MinimalTrueType
   module_function
 
+  # Normal font-reader tests should use test/fixtures/fonts/minimal.ttf.
+  # Build ad hoc binaries only for edge cases that need custom table contents.
   def build(tables)
     offset = 12 + (tables.length * 16)
     records = +""

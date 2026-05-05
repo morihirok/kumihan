@@ -35,6 +35,19 @@ module Kumihan
         read_uint16_from(head, 18)
       end
 
+      def number_of_h_metrics
+        hhea = table_data("hhea")
+
+        read_uint16_from(hhea, 34)
+      end
+
+      def glyph_width(glyph_id)
+        hmtx = table_data("hmtx")
+        metric_index = [glyph_id, number_of_h_metrics - 1].min
+
+        read_uint16_from(hmtx, metric_index * 4)
+      end
+
       private
 
       def read_table_directory

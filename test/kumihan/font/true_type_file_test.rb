@@ -31,6 +31,39 @@ class KumihanFontTrueTypeFileTest < Minitest::Test
     end
   end
 
+  def test_reads_number_of_h_metrics
+    with_true_type_file("hhea" => hhea_table(number_of_h_metrics: 3)) do |path|
+      font = Kumihan::Font::TrueTypeFile.new(path)
+
+      assert_equal 3, font.number_of_h_metrics
+    end
+  end
+
+  def test_reads_glyph_width_from_hmtx_table
+    with_true_type_file(
+      "hhea" => hhea_table(number_of_h_metrics: 3),
+      "hmtx" => hmtx_table([500, 600, 700])
+    ) do |path|
+      font = Kumihan::Font::TrueTypeFile.new(path)
+
+      assert_equal 500, font.glyph_width(0)
+      assert_equal 600, font.glyph_width(1)
+      assert_equal 700, font.glyph_width(2)
+    end
+  end
+
+  def test_uses_last_long_metric_for_glyphs_after_h_metric_count
+    with_true_type_file(
+      "hhea" => hhea_table(number_of_h_metrics: 2),
+      "hmtx" => hmtx_table([500, 600], left_side_bearings: [10, 20, 30])
+    ) do |path|
+      font = Kumihan::Font::TrueTypeFile.new(path)
+
+      assert_equal 600, font.glyph_width(2)
+      assert_equal 600, font.glyph_width(4)
+    end
+  end
+
   private
 
   def with_true_type_file(tables)
@@ -67,5 +100,13 @@ class KumihanFontTrueTypeFileTest < Minitest::Test
 
   def head_table(units_per_em:)
     ("\0" * 18) + [units_per_em].pack("n") + ("\0" * 34)
+  end
+
+  def hhea_table(number_of_h_metrics:)
+    ("\0" * 34) + [number_of_h_metrics].pack("n")
+  end
+
+  def hmtx_table(widths, left_side_bearings: [])
+    widths.map { |width| [width, 0].pack("nn") }.join + left_side_bearings.pack("n*")
   end
 end

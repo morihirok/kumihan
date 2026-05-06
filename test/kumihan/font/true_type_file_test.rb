@@ -18,7 +18,7 @@ class KumihanFontTrueTypeFileTest < Minitest::Test
   def test_reads_table_data
     font = Kumihan::Font::TrueTypeFile.new(fixture_path("fonts/minimal.ttf"))
 
-    assert_equal "cmap-data", font.table_data("cmap")
+    assert_equal 0, font.table_data("cmap").byteslice(0, 2).unpack1("n")
   end
 
   def test_reads_units_per_em_from_head_table
@@ -30,15 +30,33 @@ class KumihanFontTrueTypeFileTest < Minitest::Test
   def test_reads_number_of_h_metrics
     font = Kumihan::Font::TrueTypeFile.new(fixture_path("fonts/minimal.ttf"))
 
-    assert_equal 3, font.number_of_h_metrics
+    assert_equal 4, font.number_of_h_metrics
   end
 
   def test_reads_glyph_width_from_hmtx_table
     font = Kumihan::Font::TrueTypeFile.new(fixture_path("fonts/minimal.ttf"))
 
-    assert_equal 500, font.glyph_width(0)
-    assert_equal 600, font.glyph_width(1)
-    assert_equal 700, font.glyph_width(2)
+    assert_equal 300, font.glyph_width(0)
+    assert_equal 500, font.glyph_width(1)
+    assert_equal 600, font.glyph_width(2)
+    assert_equal 700, font.glyph_width(3)
+  end
+
+  def test_reads_glyph_id_from_cmap_table
+    font = Kumihan::Font::TrueTypeFile.new(fixture_path("fonts/minimal.ttf"))
+
+    assert_equal 1, font.glyph_id_for("A")
+    assert_equal 2, font.glyph_id_for("B")
+    assert_equal 3, font.glyph_id_for("C")
+    assert_equal 0, font.glyph_id_for("Z")
+  end
+
+  def test_reads_glyph_width_for_character
+    font = Kumihan::Font::TrueTypeFile.new(fixture_path("fonts/minimal.ttf"))
+
+    assert_equal 500, font.glyph_width_for("A")
+    assert_equal 600, font.glyph_width_for("B")
+    assert_equal 700, font.glyph_width_for("C")
   end
 
   def test_uses_last_long_metric_for_glyphs_after_h_metric_count

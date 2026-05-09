@@ -51,14 +51,15 @@ module Kumihan
 
       def glyph_id_for(character)
         codepoint = character_codepoint(character)
-        segment = cmap_format4_segments.find do |entry|
+        cmap = unicode_cmap_subtable
+        segment = cmap_format4_segments(cmap).find do |entry|
           codepoint.between?(entry[:start_code], entry[:end_code])
         end
         return 0 unless segment
 
         return glyph_id_with_delta(codepoint, segment) if segment[:id_range_offset].zero?
 
-        0
+        glyph_id_from_array(cmap, codepoint, segment)
       end
 
       def glyph_width_for(character)
@@ -87,8 +88,7 @@ module Kumihan
         character.to_s.ord
       end
 
-      def cmap_format4_segments
-        cmap = unicode_cmap_subtable
+      def cmap_format4_segments(cmap)
         segment_count = read_uint16_from(cmap, 6) / 2
         offsets = cmap_format4_offsets(segment_count)
 
@@ -107,12 +107,28 @@ module Kumihan
       end
 
       def cmap_format4_segment(cmap, index, offsets)
+        values = cmap_format4_segment_values(cmap, index, offsets)
+
         {
-          end_code: read_uint16_from(cmap, offsets.end_codes + (index * 2)),
-          start_code: read_uint16_from(cmap, offsets.start_codes + (index * 2)),
-          id_delta: read_int16_from(cmap, offsets.id_deltas + (index * 2)),
-          id_range_offset: read_uint16_from(cmap, offsets.id_range_offsets + (index * 2))
+          end_code: values.fetch(:end_code),
+          start_code: values.fetch(:start_code),
+          id_delta: values.fetch(:id_delta),
+          id_range_offset: values.fetch(:id_range_offset),
+          id_range_offset_position: cmap_format4_segment_offset(offsets.id_range_offsets, index)
         }
+      end
+
+      def cmap_format4_segment_values(cmap, index, offsets)
+        {
+          end_code: read_uint16_from(cmap, cmap_format4_segment_offset(offsets.end_codes, index)),
+          start_code: read_uint16_from(cmap, cmap_format4_segment_offset(offsets.start_codes, index)),
+          id_delta: read_int16_from(cmap, cmap_format4_segment_offset(offsets.id_deltas, index)),
+          id_range_offset: read_uint16_from(cmap, cmap_format4_segment_offset(offsets.id_range_offsets, index))
+        }
+      end
+
+      def cmap_format4_segment_offset(base_offset, index)
+        base_offset + (index * 2)
       end
 
       def unicode_cmap_subtable
@@ -145,6 +161,17 @@ module Kumihan
 
       def glyph_id_with_delta(codepoint, segment)
         (codepoint + segment[:id_delta]) & 0xffff
+      end
+
+      def glyph_id_from_array(cmap, codepoint, segment)
+        glyph_offset = segment[:id_range_offset_position] +
+                       segment[:id_range_offset] +
+                       ((codepoint - segment[:start_code]) * 2)
+        glyph_id = read_uint16_from(cmap, glyph_offset)
+
+        return 0 if glyph_id.zero?
+
+        (glyph_id + segment[:id_delta]) & 0xffff
       end
 
       def read_table_directory

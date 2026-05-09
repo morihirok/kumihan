@@ -51,6 +51,17 @@ class KumihanFontTrueTypeFileTest < Minitest::Test
     assert_equal 0, font.glyph_id_for("Z")
   end
 
+  def test_reads_glyph_id_from_cmap_glyph_id_array
+    with_glyph_id_array_cmap_font do |path|
+      font = Kumihan::Font::TrueTypeFile.new(path)
+
+      assert_equal 9, font.glyph_id_for("A")
+      assert_equal 0, font.glyph_id_for("B")
+      assert_equal 11, font.glyph_id_for("C")
+      assert_equal 0, font.glyph_id_for("Z")
+    end
+  end
+
   def test_reads_glyph_width_for_character
     font = Kumihan::Font::TrueTypeFile.new(fixture_path("fonts/minimal.ttf"))
 
@@ -94,5 +105,16 @@ class KumihanFontTrueTypeFileTest < Minitest::Test
 
       yield file.path
     end
+  end
+
+  def with_glyph_id_array_cmap_font(&)
+    with_generated_true_type_file_for_edge_case(
+      "cmap" => MinimalTrueType.cmap_format4_table_with_glyph_id_array(
+        start_code: 65,
+        glyph_ids: [7, 0, 9],
+        id_delta: 2
+      ),
+      &
+    )
   end
 end

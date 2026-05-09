@@ -45,10 +45,34 @@ module MinimalTrueType
     [0, 1, 3, 1, 12].pack("nnnnN") + subtable
   end
 
+  def cmap_format4_table_with_glyph_id_array(start_code:, glyph_ids:, id_delta: 0)
+    subtable = cmap_format4_subtable_with_glyph_id_array(
+      start_code:,
+      glyph_ids:,
+      id_delta:
+    )
+
+    [0, 1, 3, 1, 12].pack("nnnnN") + subtable
+  end
+
   def cmap_format4_subtable(mappings)
     segments = cmap_segments(mappings)
     segment_count = segments.length
     body = cmap_format4_body(segments)
+
+    [4, 14 + body.bytesize, 0, segment_count * 2, 0, 0, 0].pack("n*") + body
+  end
+
+  def cmap_format4_subtable_with_glyph_id_array(start_code:, glyph_ids:, id_delta:)
+    segment_count = 2
+    body = [
+      [start_code + glyph_ids.length - 1, 0xffff].pack("n*"),
+      [0].pack("n"),
+      [start_code, 0xffff].pack("n*"),
+      [id_delta & 0xffff, 1].pack("n*"),
+      [4, 0].pack("n*"),
+      glyph_ids.pack("n*")
+    ].join
 
     [4, 14 + body.bytesize, 0, segment_count * 2, 0, 0, 0].pack("n*") + body
   end

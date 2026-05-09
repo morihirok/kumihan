@@ -65,7 +65,21 @@ module Kumihan
         glyph_width(glyph_id_for(character))
       end
 
+      def glyph_width_in_points(character, font_size:)
+        scale_to_points(glyph_width_for(character), font_size:)
+      end
+
+      def string_width(value, font_size:)
+        value.to_s.each_char.sum do |character|
+          glyph_width_in_points(character, font_size:)
+        end
+      end
+
       private
+
+      def scale_to_points(width, font_size:)
+        width.to_f / units_per_em * font_size
+      end
 
       def character_codepoint(character)
         return character if character.is_a?(Integer)

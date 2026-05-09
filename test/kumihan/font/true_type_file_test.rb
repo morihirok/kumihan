@@ -59,6 +59,19 @@ class KumihanFontTrueTypeFileTest < Minitest::Test
     assert_equal 700, font.glyph_width_for("C")
   end
 
+  def test_scales_glyph_width_to_points
+    font = Kumihan::Font::TrueTypeFile.new(fixture_path("fonts/minimal.ttf"))
+
+    assert_in_delta 5.0, font.glyph_width_in_points("A", font_size: 10)
+    assert_in_delta 8.4, font.glyph_width_in_points("C", font_size: 12)
+  end
+
+  def test_calculates_string_width_in_points
+    font = Kumihan::Font::TrueTypeFile.new(fixture_path("fonts/minimal.ttf"))
+
+    assert_in_delta 18.0, font.string_width("ABC", font_size: 10)
+  end
+
   def test_uses_last_long_metric_for_glyphs_after_h_metric_count
     with_generated_true_type_file_for_edge_case(
       "hhea" => MinimalTrueType.hhea_table(number_of_h_metrics: 2),

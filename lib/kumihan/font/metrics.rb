@@ -22,8 +22,20 @@ module Kumihan
         font_file.glyph_id_for(character)
       end
 
+      def glyph_ids_for(value)
+        value.to_s.each_char.map do |character|
+          glyph_id_for(character)
+        end
+      end
+
       def glyph_width(character)
         font_file.glyph_width_for(character)
+      end
+
+      def glyph_widths_for(value)
+        value.to_s.each_char.map do |character|
+          glyph_width(character)
+        end
       end
 
       def glyph_width_in_points(character, font_size:)

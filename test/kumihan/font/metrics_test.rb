@@ -17,11 +17,23 @@ class KumihanFontMetricsTest < Minitest::Test
     assert_equal 0, metrics.glyph_id_for("Z")
   end
 
+  def test_calculates_glyph_ids_for_string
+    metrics = Kumihan::Font::Metrics.load(fixture_path("fonts/minimal.ttf"))
+
+    assert_equal [1, 2, 3, 0], metrics.glyph_ids_for("ABCZ")
+  end
+
   def test_reads_glyph_width_in_font_units
     metrics = Kumihan::Font::Metrics.load(fixture_path("fonts/minimal.ttf"))
 
     assert_equal 500, metrics.glyph_width("A")
     assert_equal 700, metrics.glyph_width("C")
+  end
+
+  def test_calculates_glyph_widths_for_string
+    metrics = Kumihan::Font::Metrics.load(fixture_path("fonts/minimal.ttf"))
+
+    assert_equal [500, 600, 700, 300], metrics.glyph_widths_for("ABCZ")
   end
 
   def test_scales_glyph_width_to_points

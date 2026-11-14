@@ -8,13 +8,11 @@ module Kumihan
     end
 
     def text(value, x:, y:, size: 12)
-      @commands << [
-        "BT",
-        "/F1 #{format_number(size)} Tf",
-        "#{format_number(x)} #{format_number(y)} Td",
-        "(#{escape_text(value)}) Tj",
-        "ET"
-      ].join(" ")
+      draw_text("(#{escape_text(value)})", x:, y:, size:)
+    end
+
+    def encoded_text(hex, x:, y:, size:)
+      draw_text("<#{hex}>", x:, y:, size:)
     end
 
     def line(x1:, y1:, x2:, y2:)
@@ -70,6 +68,10 @@ module Kumihan
     end
 
     private
+
+    def draw_text(operand, x:, y:, size:)
+      @commands << "BT /F1 #{format_number(size)} Tf #{format_number(x)} #{format_number(y)} Td #{operand} Tj ET"
+    end
 
     def escape_text(value)
       value.to_s.gsub(/[\\()]/) { |character| "\\#{character}" }

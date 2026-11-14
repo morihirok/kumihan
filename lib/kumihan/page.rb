@@ -10,13 +10,16 @@ module Kumihan
 
     attr_reader :content_stream, :width, :height
 
-    def initialize(width: WIDTH, height: HEIGHT)
+    def initialize(width: WIDTH, height: HEIGHT, font: nil)
       @width = width
       @height = height
       @content_stream = ContentStream.new
+      @font = font
     end
 
     def text(value, x:, y:, size: 12)
+      return @content_stream.encoded_text(@font.encode(value), x:, y:, size:) if @font
+
       @content_stream.text(value, x:, y:, size:)
     end
 

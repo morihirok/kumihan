@@ -29,7 +29,7 @@ module Kumihan
     end
 
     def to_pdf(root:)
-      pdf = +"%PDF-1.4\n"
+      pdf = +"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n".b
       offsets = write_objects(pdf)
       xref_offset = pdf.bytesize
 
@@ -44,7 +44,7 @@ module Kumihan
       offsets = [0]
       @objects.each do |object|
         offsets << pdf.bytesize
-        pdf << "#{object.number} 0 obj\n#{object.body}\nendobj\n"
+        pdf << "#{object.number} 0 obj\n" << object.body.to_s.b << "\nendobj\n"
       end
 
       offsets

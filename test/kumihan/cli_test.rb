@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "stringio"
+require "tmpdir"
 require "test_helper"
 
 class KumihanCLITest < Minitest::Test
@@ -55,7 +56,32 @@ class KumihanCLITest < Minitest::Test
     FileUtils.rm_f(output)
   end
 
+  def test_font_option_writes_japanese_text
+    Dir.mktmpdir do |dir|
+      output = File.join(dir, "japanese.pdf")
+      result = run_cli(output, "--font", japanese_font, "--text", "\u8acb\u6c42\u66f8")
+
+      assert_equal 0, result[:status], result[:stderr]
+      assert_pdf_file_includes(output, "<000100020003> Tj")
+    end
+  end
+
+  def test_reports_a_missing_glyph_without_writing_a_pdf
+    Dir.mktmpdir do |dir|
+      output = File.join(dir, "missing-glyph.pdf")
+      result = run_cli(output, "--font", japanese_font, "--text", "\u2603")
+
+      assert_equal 1, result[:status]
+      assert_includes result[:stderr], "U+2603"
+      refute_path_exists output
+    end
+  end
+
   private
+
+  def japanese_font
+    fixture_path("fonts", "zen-kaku-gothic-new-subset.ttf")
+  end
 
   def run_cli(*arguments)
     stdout = StringIO.new

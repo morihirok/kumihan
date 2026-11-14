@@ -2,6 +2,7 @@
 
 require_relative "object_store"
 require_relative "page"
+require_relative "font/embedded_true_type"
 
 module Kumihan
   # Builds a small PDF document directly from PDF objects and content streams.
@@ -9,8 +10,9 @@ module Kumihan
     PdfObjects = Data.define(:catalog, :pages, :font, :page_entries)
     PageEntry = Data.define(:page, :object, :content)
 
-    def initialize
-      @pages = [Page.new]
+    def initialize(font_path: nil)
+      @font = Font::EmbeddedTrueType.new(font_path) if font_path
+      @pages = [Page.new(font: @font)]
     end
 
     def text(value, x:, y:, size: 12)
@@ -42,7 +44,7 @@ module Kumihan
     end
 
     def new_page
-      Page.new.tap { |page| @pages << page }
+      Page.new(font: @font).tap { |page| @pages << page }
     end
 
     def page_count
@@ -67,9 +69,15 @@ module Kumihan
       PdfObjects.new(
         catalog: store.add,
         pages: store.add,
-        font: store.add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"),
+        font: add_font(store),
         page_entries: reserve_page_entries(store)
       )
+    end
+
+    def add_font(store)
+      return @font.add_to(store) if @font
+
+      store.add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
     end
 
     def reserve_page_entries(store)

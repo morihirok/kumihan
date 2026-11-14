@@ -34,7 +34,15 @@ During development, you can run the executable directly from the repository:
 ruby -Ilib exe/kumihan tmp/hello.pdf --text "Hello Kumihan"
 ```
 
-The current CLI intentionally starts small. It writes a one-page PDF that is useful for inspecting the current PDF writer output while the layout engine grows.
+To draw Japanese text, supply a standalone static TrueType font with a Unicode
+`cmap` format 4 table and the glyphs used in the text:
+
+```sh
+ruby -Ilib exe/kumihan tmp/japanese.pdf --font /path/to/font.ttf --text "請求書 No. 123"
+```
+
+The CLI embeds the entire font once per document. Use a font that permits
+embedding.
 
 ## Development
 

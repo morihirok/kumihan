@@ -7,11 +7,11 @@ module Kumihan
       Table = Data.define(:tag, :checksum, :offset, :length)
       CmapFormat4Offsets = Data.define(:end_codes, :start_codes, :id_deltas, :id_range_offsets)
 
-      attr_reader :path, :scaler_type, :tables
+      attr_reader :path, :scaler_type, :tables, :data
 
       def initialize(path)
         @path = path
-        @data = File.binread(path)
+        @data = File.binread(path).freeze
         @scaler_type = read_uint32(0)
         @tables = read_table_directory
       end
@@ -52,10 +52,8 @@ module Kumihan
       def glyph_id_for(character)
         codepoint = character_codepoint(character)
         cmap = unicode_cmap_subtable
-        segment = cmap_format4_segments(cmap).find do |entry|
-          codepoint.between?(entry[:start_code], entry[:end_code])
-        end
-        return 0 unless segment
+        segment = cmap_format4_segments(cmap).bsearch { |entry| entry[:end_code] >= codepoint }
+        return 0 unless segment && codepoint >= segment[:start_code]
 
         return glyph_id_with_delta(codepoint, segment) if segment[:id_range_offset].zero?
 
@@ -75,9 +73,12 @@ module Kumihan
       end
 
       def cmap_format4_segments(cmap)
+        @cmap_format4_segments ||= read_cmap_format4_segments(cmap)
+      end
+
+      def read_cmap_format4_segments(cmap)
         segment_count = read_uint16_from(cmap, 6) / 2
         offsets = cmap_format4_offsets(segment_count)
-
         segment_count.times.map do |index|
           cmap_format4_segment(cmap, index, offsets)
         end
@@ -118,24 +119,27 @@ module Kumihan
       end
 
       def unicode_cmap_subtable
-        cmap = table_data("cmap")
-        subtable_offset = unicode_cmap_subtable_offset(cmap)
-        subtable = cmap.byteslice(subtable_offset..)
-
-        return subtable if read_uint16_from(subtable, 0) == 4
-
-        raise Error, "Only cmap format 4 is supported"
+        @unicode_cmap_subtable ||= read_unicode_cmap_subtable
       end
 
-      def unicode_cmap_subtable_offset(cmap)
+      def read_unicode_cmap_subtable
+        cmap = table_data("cmap")
+        offset = cmap_format4_subtable_offset(cmap)
+        cmap.byteslice(offset, read_uint16_from(cmap, offset + 2))
+      end
+
+      def cmap_format4_subtable_offset(cmap)
         table_count = read_uint16_from(cmap, 2)
 
         table_count.times do |index|
           record_offset = 4 + (index * 8)
-          return read_uint32_from(cmap, record_offset + 4) if unicode_cmap_record?(cmap, record_offset)
+          next unless unicode_cmap_record?(cmap, record_offset)
+
+          offset = read_uint32_from(cmap, record_offset + 4)
+          return offset if read_uint16_from(cmap, offset) == 4
         end
 
-        raise Error, "No Unicode cmap subtable found"
+        raise Error, "No Unicode cmap format 4 subtable found"
       end
 
       def unicode_cmap_record?(cmap, offset)

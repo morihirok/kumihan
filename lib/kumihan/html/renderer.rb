@@ -28,8 +28,9 @@ module Kumihan
       private
 
       def draw_paragraph(paragraph, x:, y:, size:)
-        font_size = size * HEADING_SCALE.fetch(paragraph.tag, 1)
-        layout = @writer.text_box(paragraph.text, x:, y: y - font_size, width: @width, size: font_size)
+        font_size = paragraph.style.fetch(:size) { size * HEADING_SCALE.fetch(paragraph.tag, 1) }
+        style = paragraph.style.except(:size)
+        layout = @writer.text_box(paragraph.text, x:, y: y - font_size, width: @width, size: font_size, **style)
         layout.height + (size / 2.0)
       end
 

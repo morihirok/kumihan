@@ -29,6 +29,18 @@ class KumihanHtmlParserTest < Minitest::Test
     end
   end
 
+  def test_parses_supported_inline_styles
+    block = parser.parse('<h2 style="font-size: 18pt; line-height: 25.5pt; TEXT-ALIGN: RIGHT;">Text</h2>').first
+
+    assert_equal({ size: 18.0, line_height: 25.5, align: "right" }, block.style)
+  end
+
+  def test_rejects_unsupported_css_and_invalid_values
+    ["color: red", "font-size: 12px", "line-height: 0pt", "text-align: justify"].each do |style|
+      assert_raises(Kumihan::Error) { parser.parse(%(<p style="#{style}">Text</p>)) }
+    end
+  end
+
   private
 
   def parser

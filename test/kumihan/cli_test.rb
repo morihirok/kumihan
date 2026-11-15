@@ -180,6 +180,20 @@ class KumihanCLITest < Minitest::Test
     end
   end
 
+  def test_html_inline_styles_control_font_size_alignment_and_baseline_spacing
+    Dir.mktmpdir do |dir|
+      input = File.join(dir, "styled.html")
+      output = File.join(dir, "styled.pdf")
+      File.write(input, '<p style="font-size: 24pt; line-height: 40pt; text-align: right">' \
+                        "\u8acb\u6c42<br />\u66f8</p>")
+      result = run_cli(output, "--font", japanese_font, "--html", input, "--width", "96")
+
+      assert_equal 0, result[:status], result[:stderr]
+      assert_pdf_file_includes(output, "/F1 24 Tf 120 696 Td <00010002> Tj")
+      assert_pdf_file_includes(output, "/F1 24 Tf 144 656 Td <0003> Tj")
+    end
+  end
+
   private
 
   def japanese_font

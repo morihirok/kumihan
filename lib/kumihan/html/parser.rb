@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
 require "rexml/document"
+require_relative "../css/declarations"
 
 module Kumihan
   module Html
     # Converts an XML-compatible HTML fragment into report elements.
     class Parser
-      Paragraph = Data.define(:tag, :text)
+      PARAGRAPH_TAGS = %w[h1 h2 p].freeze
+      Paragraph = Data.define(:tag, :text, :style)
       Table = Data.define(:header, :rows)
 
       def parse(source)
@@ -30,12 +32,21 @@ module Kumihan
       end
 
       def parse_block(element)
-        case tag(element)
+        case tag(element, allowed_attributes: paragraph_attributes(element))
         when "div" then children(element).flat_map { |child| parse_block(child) }
-        when "h1", "h2", "p" then [Paragraph.new(element.name, inline_text(element))]
+        when *PARAGRAPH_TAGS then [parse_paragraph(element)]
         when "table" then [parse_table(element)]
         else raise Error, "Unsupported HTML block <#{element.name}>"
         end
+      end
+
+      def paragraph_attributes(element)
+        PARAGRAPH_TAGS.include?(element.name) ? ["style"] : []
+      end
+
+      def parse_paragraph(element)
+        style = Css::Declarations.new.parse(element.attributes["style"])
+        Paragraph.new(element.name, inline_text(element), style)
       end
 
       def parse_table(element)
@@ -106,9 +117,10 @@ module Kumihan
         element.elements.to_a
       end
 
-      def tag(element)
-        unless element.attributes.empty? && element.prefix.empty?
-          raise Error, "HTML attributes and namespaces are not supported on <#{element.expanded_name}>"
+      def tag(element, allowed_attributes: [])
+        attributes = element.attributes.to_a.map(&:expanded_name)
+        unless element.prefix.empty? && (attributes - allowed_attributes).empty?
+          raise Error, "Unsupported HTML attributes or namespace on <#{element.expanded_name}>"
         end
 
         element.name

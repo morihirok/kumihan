@@ -138,6 +138,20 @@ class KumihanCLITest < Minitest::Test
     end
   end
 
+  def test_table_moves_a_wrapped_row_as_a_unit_to_the_next_page
+    Dir.mktmpdir do |dir|
+      output = File.join(dir, "table-pages.pdf")
+      result = run_cli(output, "--font", japanese_font, "--columns", "32,40", "--y", "124",
+                       "--row", "No.|123", "--row", "\u8acb\u6c42\u66f8|12")
+      pdf = File.binread(output)
+
+      assert_equal 0, result[:status], result[:stderr]
+      assert_equal 2, pdf_page_count(pdf)
+      assert_includes pdf, "76 753.89 Td <00070008> Tj"
+      assert_includes pdf, "76 739.49 Td <0009> Tj"
+    end
+  end
+
   private
 
   def japanese_font

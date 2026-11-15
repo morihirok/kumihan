@@ -6,10 +6,12 @@ require_relative "font/embedded_true_type"
 require_relative "layout/text_box"
 require_relative "layout/block_layout"
 require_relative "layout/table_layout"
+require_relative "layout/table_paginator"
 
 module Kumihan
   # Builds a small PDF document directly from PDF objects and content streams.
   class Writer
+    TABLE_PAGE_MARGIN = 72
     PdfObjects = Data.define(:catalog, :pages, :font, :page_entries)
     PageEntry = Data.define(:page, :object, :content)
 
@@ -43,7 +45,7 @@ module Kumihan
       raise Error, "Tables require an embedded TrueType font" unless @font
 
       layout = Layout::TableLayout.new(metrics: @font.metrics, columns:, font_size: size).layout(rows)
-      layout.rows.each { |row| draw_table_row(row, x:, top: y - row.y_offset, size:) }
+      draw_table(layout.rows, x:, y:, size:)
       layout
     end
 
@@ -88,6 +90,23 @@ module Kumihan
     end
 
     private
+
+    def draw_table(rows, x:, y:, size:)
+      continuation_top = current_page.height - TABLE_PAGE_MARGIN
+      pages = Layout::TablePaginator.new(first_height: y - TABLE_PAGE_MARGIN,
+                                         continuation_height: continuation_top - TABLE_PAGE_MARGIN).paginate(rows)
+      pages.each_with_index do |page_rows, index|
+        new_page unless index.zero?
+        draw_table_page(page_rows, x:, top: index.zero? ? y : continuation_top, size:)
+      end
+    end
+
+    def draw_table_page(rows, x:, top:, size:)
+      rows.each do |row|
+        draw_table_row(row, x:, top:, size:)
+        top -= row.height
+      end
+    end
 
     def draw_table_row(row, x:, top:, size:)
       row.cells.each do |cell|

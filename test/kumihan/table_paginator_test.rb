@@ -1,0 +1,27 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class KumihanTablePaginatorTest < Minitest::Test
+  Row = Data.define(:height)
+
+  def test_keeps_exact_fit_and_packs_complete_rows_on_the_next_page
+    first, second, third = [30, 40, 20].map { |height| Row.new(height) }
+    paginator = Kumihan::Layout::TablePaginator.new(first_height: 30, continuation_height: 60)
+
+    assert_equal [[first], [second, third]], paginator.paginate([first, second, third])
+  end
+
+  def test_preserves_current_page_when_first_row_needs_a_fresh_page
+    row = Row.new(40)
+    paginator = Kumihan::Layout::TablePaginator.new(first_height: 30, continuation_height: 60)
+
+    assert_equal [[], [row]], paginator.paginate([row])
+  end
+
+  def test_rejects_a_row_taller_than_available_on_a_fresh_page
+    paginator = Kumihan::Layout::TablePaginator.new(first_height: 30, continuation_height: 60)
+
+    assert_raises(Kumihan::Error) { paginator.paginate([Row.new(61)]) }
+  end
+end

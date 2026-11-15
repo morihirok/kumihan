@@ -10,7 +10,7 @@ module Kumihan
       Column = Data.define(:x_offset, :width, :text_box)
       Cell = Data.define(:x_offset, :width, :text_layout)
       Row = Data.define(:cells, :y_offset, :height)
-      Result = Data.define(:rows, :height)
+      Result = Data.define(:rows, :height, :header)
 
       def initialize(metrics:, columns:, font_size:)
         raise Error, "Expected at least one table column" if columns.empty?
@@ -18,14 +18,15 @@ module Kumihan
         @columns = build_columns(columns, metrics:, font_size:).freeze
       end
 
-      def layout(values)
-        height = 0
+      def layout(values, header: nil)
+        header_row = measure_row(header, 0) if header
+        height = header_row ? header_row.height : 0
         rows = values.map do |values_for_row|
           row = measure_row(values_for_row, height)
           height += row.height
           row
         end
-        Result.new(rows.freeze, height)
+        Result.new(rows.freeze, height, header_row)
       end
 
       private

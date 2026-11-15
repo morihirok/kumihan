@@ -41,11 +41,9 @@ module Kumihan
     end
 
     # x and y are the table's upper-left corner in PDF coordinates.
-    def table(rows, x:, y:, columns:, size: 12)
-      raise Error, "Tables require an embedded TrueType font" unless @font
-
-      layout = Layout::TableLayout.new(metrics: @font.metrics, columns:, font_size: size).layout(rows)
-      draw_table(layout.rows, x:, y:, size:)
+    def table(rows, x:, y:, columns:, **style)
+      layout = build_table_layout(rows, columns:, **style)
+      draw_table(layout, x:, y:, size: style.fetch(:size, 12))
       layout
     end
 
@@ -91,10 +89,17 @@ module Kumihan
 
     private
 
-    def draw_table(rows, x:, y:, size:)
+    def build_table_layout(rows, columns:, size: 12, header: nil)
+      raise Error, "Tables require an embedded TrueType font" unless @font
+
+      Layout::TableLayout.new(metrics: @font.metrics, columns:, font_size: size).layout(rows, header:)
+    end
+
+    def draw_table(layout, x:, y:, size:)
       continuation_top = current_page.height - TABLE_PAGE_MARGIN
-      pages = Layout::TablePaginator.new(first_height: y - TABLE_PAGE_MARGIN,
-                                         continuation_height: continuation_top - TABLE_PAGE_MARGIN).paginate(rows)
+      paginator = Layout::TablePaginator.new(first_height: y - TABLE_PAGE_MARGIN,
+                                             continuation_height: continuation_top - TABLE_PAGE_MARGIN)
+      pages = paginator.paginate(layout.rows, header: layout.header)
       pages.each_with_index do |page_rows, index|
         new_page unless index.zero?
         draw_table_page(page_rows, x:, top: index.zero? ? y : continuation_top, size:)

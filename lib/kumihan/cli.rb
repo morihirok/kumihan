@@ -76,7 +76,12 @@ module Kumihan
 
     def define_table_options(opts, options)
       opts.on("--columns WIDTHS") { |widths| options[:columns] = widths.split(",", -1) }
-      opts.on("--row CELLS") { |row| (options[:rows] ||= []) << (row.empty? ? [""] : row.split("|", -1)) }
+      opts.on("--row CELLS") { |row| (options[:rows] ||= []) << table_cells(row) }
+      opts.on("--header CELLS") { |header| options[:header] = table_cells(header) }
+    end
+
+    def table_cells(value)
+      value.empty? ? [""] : value.split("|", -1)
     end
 
     def define_block_options(opts, options)
@@ -117,11 +122,11 @@ module Kumihan
     def draw_first_page(writer, options)
       columns = options[:columns]
       rows = options[:rows]
-      return draw_text(writer, [options[:text], *options[:blocks]], options) unless columns || rows
+      return draw_text(writer, [options[:text], *options[:blocks]], options) unless columns || rows || options[:header]
 
       raise Error, "Table output requires --columns and at least one --row" unless columns && rows
 
-      writer.table(rows, columns:, **options.slice(:x, :y, :size))
+      writer.table(rows, columns:, **options.slice(:x, :y, :size, :header))
     end
 
     def write_second_page(writer, options)
@@ -165,6 +170,7 @@ module Kumihan
           --columns WIDTHS
                           Draw a table using comma-separated column widths in pt (requires --font).
           --row CELLS     Add a table row with cells separated by | (repeatable).
+          --header CELLS  Repeat this table header on each page; separate cells with |.
           --margin POINTS, --padding POINTS, --border POINTS
                           Apply the same spacing or border width on all sides (requires --width).
           --line-height POINTS

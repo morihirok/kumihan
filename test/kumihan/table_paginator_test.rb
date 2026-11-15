@@ -24,4 +24,19 @@ class KumihanTablePaginatorTest < Minitest::Test
 
     assert_raises(Kumihan::Error) { paginator.paginate([Row.new(61)]) }
   end
+
+  def test_reserves_header_space_on_each_page
+    header, first, second = [15, 20, 30].map { |height| Row.new(height) }
+    paginator = Kumihan::Layout::TablePaginator.new(first_height: 35, continuation_height: 45)
+
+    assert_equal [[header, first], [header, second]], paginator.paginate([first, second], header:)
+  end
+
+  def test_does_not_leave_a_header_by_itself_when_a_body_row_exists
+    header, row = [15, 30].map { |height| Row.new(height) }
+    paginator = Kumihan::Layout::TablePaginator.new(first_height: 20, continuation_height: 45)
+
+    assert_equal [[], [header, row]], paginator.paginate([row], header:)
+    assert_raises(Kumihan::Error) { paginator.paginate([Row.new(31)], header:) }
+  end
 end

@@ -152,6 +152,20 @@ class KumihanCLITest < Minitest::Test
     end
   end
 
+  def test_repeats_a_table_header_after_a_page_break
+    Dir.mktmpdir do |dir|
+      output = File.join(dir, "table-header.pdf")
+      result = run_cli(output, "--font", japanese_font, "--columns", "32,40", "--y", "130",
+                       "--header", "No.|1", "--row", "2|3", "--row", "\u8acb\u6c42\u66f8|12")
+
+      assert_equal 0, result[:status], result[:stderr]
+      pdf = File.binread(output)
+      assert_equal 2, pdf_page_count(pdf)
+      assert_equal 2, pdf.scan("<000100020003> Tj").size
+      assert_includes pdf, "76 731.49 Td <00070008> Tj"
+    end
+  end
+
   private
 
   def japanese_font

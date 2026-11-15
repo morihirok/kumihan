@@ -23,12 +23,13 @@ module Kumihan
       ].join(" ")
     end
 
-    def rect(x:, y:, width:, height:)
-      @commands << [
+    def rect(x:, y:, width:, height:, stroke_width: nil)
+      command = [
         "#{format_number(x)} #{format_number(y)}",
         "#{format_number(width)} #{format_number(height)} re",
         "S"
       ].join(" ")
+      @commands << (stroke_width ? "q #{format_number(stroke_width)} w #{command} Q" : command)
     end
 
     def fill_rect(x:, y:, width:, height:)

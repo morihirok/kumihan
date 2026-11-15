@@ -77,6 +77,54 @@ class KumihanCLITest < Minitest::Test
     end
   end
 
+  def test_width_option_draws_wrapped_text_on_separate_baselines
+    Dir.mktmpdir do |dir|
+      output = File.join(dir, "wrapped.pdf")
+      result = run_cli(output, "--font", japanese_font, "--text", "\u8acb\u6c42\u66f8", "--width", "24")
+
+      assert_equal 0, result[:status], result[:stderr]
+      assert_pdf_file_includes(output, "72 720 Td <00010002> Tj")
+      assert_pdf_file_includes(output, "72 705.6 Td <0003> Tj")
+    end
+  end
+
+  def test_applies_alignment_and_line_height_to_text_box
+    Dir.mktmpdir do |dir|
+      output = File.join(dir, "aligned.pdf")
+      result = run_cli(output, "--font", japanese_font, "--text", "\u8acb\u6c42\u66f8",
+                       "--width", "30", "--align", "center", "--line-height", "20")
+
+      assert_equal 0, result[:status], result[:stderr]
+      assert_pdf_file_includes(output, "75 720 Td <00010002> Tj")
+      assert_pdf_file_includes(output, "81 700 Td <0003> Tj")
+    end
+  end
+
+  def test_block_option_stacks_paragraphs_after_wrapped_text
+    Dir.mktmpdir do |dir|
+      output = File.join(dir, "blocks.pdf")
+      result = run_cli(output, "--font", japanese_font, "--text", "\u8acb\u6c42\u66f8",
+                       "--width", "24", "--line-height", "20", "--block", "123", "--block", "No.")
+
+      assert_equal 0, result[:status], result[:stderr]
+      assert_pdf_file_includes(output, "72 680 Td <000400050006> Tj")
+      assert_pdf_file_includes(output, "72 660 Td <000700080009> Tj")
+    end
+  end
+
+  def test_block_box_options_draw_scoped_borders_and_inset_text
+    Dir.mktmpdir do |dir|
+      output = File.join(dir, "bordered.pdf")
+      result = run_cli(output, "--font", japanese_font, "--text", "\u8acb\u6c42\u66f8", "--block", "123",
+                       "--width", "24", "--line-height", "20", "--margin", "3", "--padding", "4", "--border", "2")
+
+      assert_equal 0, result[:status], result[:stderr]
+      assert_pdf_file_includes(output, "q 2 w 76 678 34 50 re S Q")
+      assert_pdf_file_includes(output, "81 711 Td <00010002> Tj")
+      assert_pdf_file_includes(output, "81 653 Td <000400050006> Tj")
+    end
+  end
+
   private
 
   def japanese_font

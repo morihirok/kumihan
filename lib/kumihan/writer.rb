@@ -3,6 +3,8 @@
 require_relative "object_store"
 require_relative "page"
 require_relative "font/embedded_true_type"
+require_relative "layout/text_box"
+require_relative "layout/block_layout"
 
 module Kumihan
   # Builds a small PDF document directly from PDF objects and content streams.
@@ -17,6 +19,22 @@ module Kumihan
 
     def text(value, x:, y:, size: 12)
       current_page.text(value, x:, y:, size:)
+    end
+
+    # y is the first baseline, in PDF coordinates.
+    def text_box(value, x:, y:, size: 12, **style)
+      layout = build_text_box(style, size).layout(value)
+      draw_text_box(layout, x:, y:, size:)
+      layout
+    end
+
+    # x and y are the left edge and first baseline before applying block insets.
+    def text_blocks(paragraphs, x:, y:, size: 12, **style)
+      layout = build_block_layout(style, size).layout(paragraphs)
+      layout.blocks.each do |block|
+        draw_block(block, x:, y:, size:)
+      end
+      layout
     end
 
     def line(x1:, y1:, x2:, y2:)
@@ -60,6 +78,36 @@ module Kumihan
     end
 
     private
+
+    def build_block_layout(style, size)
+      box_style = style.slice(:margin, :padding, :border)
+      text_box = build_text_box(style.except(*box_style.keys), size)
+      Layout::BlockLayout.new(text_box, **box_style)
+    end
+
+    def draw_block(block, x:, y:, size:)
+      draw_block_border(block.border_box, x:, top: y + size) if block.border_box
+      draw_text_box(block.text_layout, x: x + block.x_offset, y: y - block.y_offset, size:)
+    end
+
+    def draw_block_border(box, x:, top:)
+      current_page.content_stream.rect(x: x + box.x_offset, y: top - box.top_offset - box.height,
+                                       width: box.width, height: box.height, stroke_width: box.stroke_width)
+    end
+
+    def build_text_box(style, size)
+      raise Error, "Text boxes require an embedded TrueType font" unless @font
+
+      Layout::TextBox.new(**style, metrics: @font.metrics, font_size: size)
+    end
+
+    def draw_text_box(layout, x:, y:, size:)
+      layout.lines.each_with_index do |line, index|
+        next if line.text.empty?
+
+        text(line.text, x: x + line.x_offset, y: y - (index * layout.line_height), size:)
+      end
+    end
 
     def current_page
       @pages.last

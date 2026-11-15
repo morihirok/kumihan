@@ -57,6 +57,7 @@ module Kumihan
         x: 72,
         y: 720,
         size: 12,
+        blocks: [],
         debug_shapes: false,
         second_page: nil
       }
@@ -66,8 +67,23 @@ module Kumihan
       OptionParser.new do |opts|
         opts.banner = "Usage: kumihan [OUTPUT] [options]"
         define_text_options(opts, options)
+        define_text_box_options(opts, options)
+        define_block_options(opts, options)
         define_debug_options(opts, options)
       end
+    end
+
+    def define_block_options(opts, options)
+      %i[margin padding border].each do |key|
+        opts.on("--#{key} POINTS", Float) { |points| options[key] = points }
+      end
+    end
+
+    def define_text_box_options(opts, options)
+      opts.on("--width POINTS", Float) { |width| options[:width] = width }
+      opts.on("--line-height POINTS", Float) { |height| options[:line_height] = height }
+      opts.on("--align ALIGNMENT", %w[left center right]) { |align| options[:align] = align }
+      opts.on("--block TEXT") { |text| options[:blocks] << text }
     end
 
     def define_text_options(opts, options)
@@ -86,7 +102,7 @@ module Kumihan
     def sample_pdf(options)
       writer = Kumihan::Writer.new(font_path: options[:font_path])
       draw_debug_shapes(writer) if options[:debug_shapes]
-      writer.text(options[:text], x: options[:x], y: options[:y], size: options[:size])
+      draw_text(writer, [options[:text], *options[:blocks]], options)
       write_second_page(writer, options) if options[:second_page]
 
       writer.render
@@ -94,7 +110,17 @@ module Kumihan
 
     def write_second_page(writer, options)
       writer.new_page
-      writer.text(options[:second_page], x: options[:x], y: options[:y], size: options[:size])
+      draw_text(writer, [options[:second_page]], options)
+    end
+
+    def draw_text(writer, paragraphs, options)
+      position = { x: options[:x], y: options[:y], size: options[:size] }
+      style = options.slice(:width, :line_height, :align, :margin, :padding, :border)
+      return writer.text(paragraphs.first, **position) if style.empty? && paragraphs.one?
+
+      raise Error, "Text box and block options require --width" unless style.key?(:width)
+
+      writer.text_blocks(paragraphs, **position, **style)
     end
 
     def draw_debug_shapes(writer)
@@ -118,6 +144,14 @@ module Kumihan
           --x POINTS      Text x position in pt. Default: 72
           --y POINTS      Text y position in pt. Default: 720
           --size POINTS   Font size in pt. Default: 12
+          --width POINTS  Wrap text to this width in pt (requires --font).
+          --block TEXT    Append a paragraph on the first page (requires --width; repeatable).
+          --margin POINTS, --padding POINTS, --border POINTS
+                          Apply the same spacing or border width on all sides (requires --width).
+          --line-height POINTS
+                          Baseline spacing in pt (requires --width).
+          --align ALIGNMENT
+                          left, center, or right (requires --width).
           --debug-shapes  Draw sample line and rectangle.
           --second-page TEXT
                           Add a second page with text.

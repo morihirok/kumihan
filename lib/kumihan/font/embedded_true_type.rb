@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "true_type_file"
+require_relative "metrics"
 
 module Kumihan
   module Font
@@ -10,11 +11,14 @@ module Kumihan
       Glyph = Data.define(:cid, :glyph_id)
       REQUIRED_TABLES = %w[head hhea hmtx cmap maxp loca glyf name post OS/2].freeze
 
+      attr_reader :metrics
+
       def initialize(path)
         @font = TrueTypeFile.new(path)
         validate_font
         @name = postscript_name
         @glyphs = {}
+        @metrics = Metrics.new(@font)
       rescue SystemCallError, KeyError, ArgumentError, NoMethodError => e
         raise Error, "Cannot load TrueType font: #{e.message}"
       end

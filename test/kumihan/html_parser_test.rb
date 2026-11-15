@@ -19,8 +19,8 @@ class KumihanHtmlParserTest < Minitest::Test
     HTML
     table = parser.parse(source).first
 
-    assert_equal ["No."], table.header
-    assert_equal [["123"]], table.rows
+    assert_equal ["No."], table.header.map(&:text)
+    assert_equal ["123"], table.rows.first.map(&:text)
   end
 
   def test_rejects_malformed_or_unsupported_markup

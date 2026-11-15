@@ -53,6 +53,7 @@ They also accept content `width`, uniform `margin` and `padding`,
 and borders such as `border: 1pt solid`.
 Set `width` on a `th` or `td` to set its column width, including
 cell padding. Other columns share the remaining table width.
+Use inline `text-align` on a `th` or `td` to align the text in that cell.
 Render ERB in your application before passing the generated HTML to Kumihan.
 
 ```sh

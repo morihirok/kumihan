@@ -208,7 +208,30 @@ class KumihanCLITest < Minitest::Test
     end
   end
 
+  def test_html_aligns_header_and_each_wrapped_cell_line
+    Dir.mktmpdir do |dir|
+      input = File.join(dir, "cells.html")
+      output = File.join(dir, "cells.pdf")
+      File.write(input, aligned_table)
+      result = run_cli(output, "--font", japanese_font, "--html", input, "--width", "32")
+
+      assert_equal 0, result[:status], result[:stderr]
+      assert_pdf_file_includes(output, "82 704 Td <0001> Tj")
+      assert_pdf_file_includes(output, "76 681.6 Td <00020003> Tj")
+      assert_pdf_file_includes(output, "88 667.2 Td <0001> Tj")
+    end
+  end
+
   private
+
+  def aligned_table
+    <<~HTML
+      <table>
+        <thead><tr><th style="text-align: center">\u66f8</th></tr></thead>
+        <tr><td style="text-align: right">\u8acb\u6c42\u66f8</td></tr>
+      </table>
+    HTML
+  end
 
   def styled_report
     <<~HTML

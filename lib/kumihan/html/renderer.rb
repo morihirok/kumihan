@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "parser"
+require_relative "../layout/table_layout"
 
 module Kumihan
   module Html
@@ -36,7 +37,13 @@ module Kumihan
 
       def draw_table(table, x:, y:, size:)
         columns = resolve_columns(table.column_widths)
-        @writer.table(table.rows, x:, y:, columns:, size:, header: table.header)
+        rows = table.rows.map { |row| table_cells(row) }
+        header = table_cells(table.header) if table.header
+        @writer.table(rows, x:, y:, columns:, size:, header:)
+      end
+
+      def table_cells(row)
+        row.map { |cell| Layout::TableLayout::CellText.new(cell.text, cell.align || :left) }
       end
 
       def resolve_columns(widths)

@@ -10,7 +10,7 @@ module Kumihan
       PARAGRAPH_TAGS = %w[h1 h2 p].freeze
       Paragraph = Data.define(:tag, :text, :style)
       Table = Data.define(:header, :rows, :column_widths)
-      Cell = Data.define(:text, :width)
+      Cell = Data.define(:text, :width, :align)
 
       def parse(source)
         validate_source(source)
@@ -61,7 +61,7 @@ module Kumihan
         raise Error, "HTML table requires at least one body row" if rows.empty?
 
         widths = column_widths([header, *rows].compact)
-        Table.new(header&.map(&:text), rows.map { |row| row.map(&:text) }, widths)
+        Table.new(header, rows, widths)
       end
 
       def column_widths(rows)
@@ -101,8 +101,8 @@ module Kumihan
       def parse_cell(cell, cell_tag)
         raise Error, "Expected <#{cell_tag}> in table row" unless tag(cell, allowed_attributes: ["style"]) == cell_tag
 
-        style = Css::Declarations.new.parse(cell.attributes["style"], only: ["width"])
-        Cell.new(inline_text(cell), style[:width])
+        style = Css::Declarations.new.parse(cell.attributes["style"], only: %w[width text-align])
+        Cell.new(inline_text(cell), style[:width], style[:align])
       end
 
       def inline_text(element)

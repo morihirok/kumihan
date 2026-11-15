@@ -29,17 +29,23 @@ module Kumihan
 
       def draw_paragraph(paragraph, x:, y:, size:)
         font_size = paragraph.style.fetch(:size) { size * HEADING_SCALE.fetch(paragraph.tag, 1) }
-        style = paragraph.style.except(:size)
-        layout = @writer.text_box(paragraph.text, x:, y: y - font_size, width: @width, size: font_size, **style)
+        style = { width: @width }.merge(paragraph.style.except(:size))
+        layout = @writer.text_blocks([paragraph.text], x:, y: y - font_size, size: font_size, **style)
         layout.height + (size / 2.0)
       end
 
       def draw_table(table, x:, y:, size:)
-        count = table.rows.first.length
-        raise Error, "HTML table requires at least one column" if count.zero?
-
-        columns = Array.new(count, @width.fdiv(count))
+        columns = resolve_columns(table.column_widths)
         @writer.table(table.rows, x:, y:, columns:, size:, header: table.header)
+      end
+
+      def resolve_columns(widths)
+        remaining = @width - widths.compact.sum
+        raise Error, "CSS column widths exceed the available table width" if remaining < -1e-9
+        return widths unless widths.include?(nil)
+
+        fallback = remaining.fdiv(widths.count(nil))
+        widths.map { |width| width || fallback }
       end
     end
   end

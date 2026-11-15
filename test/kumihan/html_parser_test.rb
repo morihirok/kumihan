@@ -41,6 +41,28 @@ class KumihanHtmlParserTest < Minitest::Test
     end
   end
 
+  def test_combines_column_widths_from_header_and_body
+    table = parser.parse(<<~HTML).first
+      <table>
+        <thead><tr><th style="width: 32pt">A</th><th>B</th></tr></thead>
+        <tr><td>A</td><td style="width: 58pt">B</td></tr>
+      </table>
+    HTML
+
+    assert_equal [32, 58], table.column_widths
+  end
+
+  def test_rejects_conflicting_column_widths
+    source = <<~HTML
+      <table>
+        <tr><td style="width: 32pt">A</td></tr>
+        <tr><td style="width: 40pt">B</td></tr>
+      </table>
+    HTML
+
+    assert_raises(Kumihan::Error) { parser.parse(source) }
+  end
+
   private
 
   def parser

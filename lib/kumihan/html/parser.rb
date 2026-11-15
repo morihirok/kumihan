@@ -9,7 +9,8 @@ module Kumihan
     class Parser
       PARAGRAPH_TAGS = %w[h1 h2 p].freeze
       Paragraph = Data.define(:tag, :text, :style)
-      Table = Data.define(:header, :rows)
+      Table = Data.define(:header, :rows, :column_widths)
+      Cell = Data.define(:text, :width)
 
       def parse(source)
         validate_source(source)
@@ -53,9 +54,28 @@ module Kumihan
         sections = children(element)
         header = parse_header(sections.shift) if sections.first&.name == "thead"
         rows = sections.flat_map { |section| parse_body(section) }
+        build_table(header, rows)
+      end
+
+      def build_table(header, rows)
         raise Error, "HTML table requires at least one body row" if rows.empty?
 
-        Table.new(header, rows)
+        widths = column_widths([header, *rows].compact)
+        Table.new(header&.map(&:text), rows.map { |row| row.map(&:text) }, widths)
+      end
+
+      def column_widths(rows)
+        count = rows.first.length
+        unless count.positive? && rows.all? { |row| row.length == count }
+          raise Error, "HTML table rows must have the same nonzero number of cells"
+        end
+
+        rows.transpose.map do |cells|
+          widths = cells.filter_map(&:width).uniq
+          raise Error, "Conflicting CSS widths in the same table column" if widths.length > 1
+
+          widths.first
+        end
       end
 
       def parse_header(section)
@@ -75,11 +95,14 @@ module Kumihan
       def parse_row(element, cell_tag)
         raise Error, "Expected <tr> in table" unless tag(element) == "tr"
 
-        children(element).map do |cell|
-          raise Error, "Expected <#{cell_tag}> in table row" unless tag(cell) == cell_tag
+        children(element).map { |cell| parse_cell(cell, cell_tag) }
+      end
 
-          inline_text(cell)
-        end
+      def parse_cell(cell, cell_tag)
+        raise Error, "Expected <#{cell_tag}> in table row" unless tag(cell, allowed_attributes: ["style"]) == cell_tag
+
+        style = Css::Declarations.new.parse(cell.attributes["style"], only: ["width"])
+        Cell.new(inline_text(cell), style[:width])
       end
 
       def inline_text(element)

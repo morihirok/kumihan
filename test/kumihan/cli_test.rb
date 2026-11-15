@@ -194,7 +194,28 @@ class KumihanCLITest < Minitest::Test
     end
   end
 
+  def test_html_draws_css_box_and_unequal_columns
+    Dir.mktmpdir do |dir|
+      input = File.join(dir, "boxes.html")
+      output = File.join(dir, "boxes.pdf")
+      File.write(input, styled_report)
+      result = run_cli(output, "--font", japanese_font, "--html", input, "--width", "140")
+
+      assert_equal 0, result[:status], result[:stderr]
+      assert_pdf_file_includes(output, "q 2 w 76 677.2 34 38.8 re S Q")
+      assert_pdf_file_includes(output, "72 644.8 32 22.4 re S")
+      assert_pdf_file_includes(output, "104 644.8 108 22.4 re S")
+    end
+  end
+
   private
+
+  def styled_report
+    <<~HTML
+      <p style="width: 24pt; margin: 3pt; padding: 4pt; border: 2pt solid">\u8acb\u6c42\u66f8</p>
+      <table><tr><td style="width: 32pt">No.</td><td>123</td></tr></table>
+    HTML
+  end
 
   def japanese_font
     fixture_path("fonts", "zen-kaku-gothic-new-subset.ttf")

@@ -44,6 +44,15 @@ ruby -Ilib exe/kumihan tmp/japanese.pdf --font /path/to/font.ttf --text "請求�
 The CLI embeds the entire font once per document. Use a font that permits
 embedding.
 
+To render an HTML fragment, use `--html PATH` with `--font PATH`.
+Pass UTF-8 markup with closed tags and `<br />` for line breaks.
+You can use headings, paragraphs, and a final table with equal-width columns.
+Render ERB in your application before passing the generated HTML to Kumihan.
+
+```sh
+ruby -Ilib exe/kumihan tmp/report.pdf --font /path/to/font.ttf --html examples/report.html
+```
+
 ## Development
 
 After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.

@@ -166,6 +166,20 @@ class KumihanCLITest < Minitest::Test
     end
   end
 
+  def test_html_option_renders_a_heading_and_table
+    Dir.mktmpdir do |dir|
+      input = File.join(dir, "report.html")
+      output = File.join(dir, "report.pdf")
+      File.write(input, "<h1>\u8acb\u6c42\u66f8</h1><table><tr><td>123</td></tr></table>")
+
+      result = run_cli(output, "--font", japanese_font, "--html", input)
+
+      assert_equal 0, result[:status], result[:stderr]
+      assert_pdf_file_includes(output, "/F1 24 Tf 72 696 Td <000100020003> Tj")
+      assert_pdf_file_includes(output, "72 662.8 450 22.4 re S")
+    end
+  end
+
   private
 
   def japanese_font

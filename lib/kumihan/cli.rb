@@ -2,6 +2,7 @@
 
 require "fileutils"
 require "optparse"
+require_relative "html/renderer"
 
 module Kumihan
   # Command-line entry point for generating inspectable Kumihan output files.
@@ -71,6 +72,7 @@ module Kumihan
         define_block_options(opts, options)
         define_table_options(opts, options)
         define_debug_options(opts, options)
+        opts.on("--html PATH") { |path| options[:html] = path }
       end
     end
 
@@ -120,6 +122,8 @@ module Kumihan
     end
 
     def draw_first_page(writer, options)
+      return draw_html(writer, options) if options[:html]
+
       columns = options[:columns]
       rows = options[:rows]
       return draw_text(writer, [options[:text], *options[:blocks]], options) unless columns || rows || options[:header]
@@ -127,6 +131,14 @@ module Kumihan
       raise Error, "Table output requires --columns and at least one --row" unless columns && rows
 
       writer.table(rows, columns:, **options.slice(:x, :y, :size, :header))
+    end
+
+    def draw_html(writer, options)
+      source = File.read(options.fetch(:html), encoding: "UTF-8")
+      elements = Html::Parser.new.parse(source)
+      Html::Renderer.new(writer, width: options.fetch(:width, 450)).draw(elements, **options.slice(:x, :y, :size))
+    rescue SystemCallError => e
+      raise Error, "Cannot read HTML input: #{e.message}"
     end
 
     def write_second_page(writer, options)
@@ -161,6 +173,7 @@ module Kumihan
         Options:
           -h, --help      Show this help.
           --text TEXT     Text to draw. Default: #{DEFAULT_TEXT}
+          --html PATH     Read an XML-compatible HTML fragment (requires --font).
           --font PATH     Embed a standalone TrueType font.
           --x POINTS      Text x position in pt. Default: 72
           --y POINTS      Text y position in pt. Default: 720

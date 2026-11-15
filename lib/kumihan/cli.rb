@@ -69,8 +69,14 @@ module Kumihan
         define_text_options(opts, options)
         define_text_box_options(opts, options)
         define_block_options(opts, options)
+        define_table_options(opts, options)
         define_debug_options(opts, options)
       end
+    end
+
+    def define_table_options(opts, options)
+      opts.on("--columns WIDTHS") { |widths| options[:columns] = widths.split(",", -1) }
+      opts.on("--row CELLS") { |row| (options[:rows] ||= []) << (row.empty? ? [""] : row.split("|", -1)) }
     end
 
     def define_block_options(opts, options)
@@ -102,10 +108,20 @@ module Kumihan
     def sample_pdf(options)
       writer = Kumihan::Writer.new(font_path: options[:font_path])
       draw_debug_shapes(writer) if options[:debug_shapes]
-      draw_text(writer, [options[:text], *options[:blocks]], options)
+      draw_first_page(writer, options)
       write_second_page(writer, options) if options[:second_page]
 
       writer.render
+    end
+
+    def draw_first_page(writer, options)
+      columns = options[:columns]
+      rows = options[:rows]
+      return draw_text(writer, [options[:text], *options[:blocks]], options) unless columns || rows
+
+      raise Error, "Table output requires --columns and at least one --row" unless columns && rows
+
+      writer.table(rows, columns:, **options.slice(:x, :y, :size))
     end
 
     def write_second_page(writer, options)
@@ -146,6 +162,9 @@ module Kumihan
           --size POINTS   Font size in pt. Default: 12
           --width POINTS  Wrap text to this width in pt (requires --font).
           --block TEXT    Append a paragraph on the first page (requires --width; repeatable).
+          --columns WIDTHS
+                          Draw a table using comma-separated column widths in pt (requires --font).
+          --row CELLS     Add a table row with cells separated by | (repeatable).
           --margin POINTS, --padding POINTS, --border POINTS
                           Apply the same spacing or border width on all sides (requires --width).
           --line-height POINTS

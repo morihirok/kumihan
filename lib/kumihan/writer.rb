@@ -5,6 +5,7 @@ require_relative "page"
 require_relative "font/embedded_true_type"
 require_relative "layout/text_box"
 require_relative "layout/block_layout"
+require_relative "layout/table_layout"
 
 module Kumihan
   # Builds a small PDF document directly from PDF objects and content streams.
@@ -34,6 +35,15 @@ module Kumihan
       layout.blocks.each do |block|
         draw_block(block, x:, y:, size:)
       end
+      layout
+    end
+
+    # x and y are the table's upper-left corner in PDF coordinates.
+    def table(rows, x:, y:, columns:, size: 12)
+      raise Error, "Tables require an embedded TrueType font" unless @font
+
+      layout = Layout::TableLayout.new(metrics: @font.metrics, columns:, font_size: size).layout(rows)
+      layout.rows.each { |row| draw_table_row(row, x:, top: y - row.y_offset, size:) }
       layout
     end
 
@@ -78,6 +88,15 @@ module Kumihan
     end
 
     private
+
+    def draw_table_row(row, x:, top:, size:)
+      row.cells.each do |cell|
+        left = x + cell.x_offset
+        rect(x: left, y: top - row.height, width: cell.width, height: row.height)
+        padding = Layout::TableLayout::PADDING
+        draw_text_box(cell.text_layout, x: left + padding, y: top - padding - size, size:)
+      end
+    end
 
     def build_block_layout(style, size)
       box_style = style.slice(:margin, :padding, :border)

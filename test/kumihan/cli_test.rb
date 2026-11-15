@@ -125,6 +125,19 @@ class KumihanCLITest < Minitest::Test
     end
   end
 
+  def test_table_options_draw_fixed_columns_and_wrapped_rows
+    Dir.mktmpdir do |dir|
+      output = File.join(dir, "table.pdf")
+      result = run_cli(output, "--font", japanese_font, "--columns", "32,40",
+                       "--row", "\u8acb\u6c42\u66f8|123", "--row", "No.|")
+
+      assert_equal 0, result[:status], result[:stderr]
+      assert_pdf_file_includes(output, "72 683.2 32 36.8 re S")
+      assert_pdf_file_includes(output, "76 689.6 Td <0003> Tj")
+      assert_pdf_file_includes(output, "104 660.8 40 22.4 re S")
+    end
+  end
+
   private
 
   def japanese_font

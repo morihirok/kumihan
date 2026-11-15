@@ -1,0 +1,70 @@
+# frozen_string_literal: true
+
+require_relative "text_box"
+
+module Kumihan
+  module Layout
+    # Measures fixed-width columns before placing each row.
+    class TableLayout
+      PADDING = 4
+      Column = Data.define(:x_offset, :width, :text_box)
+      Cell = Data.define(:x_offset, :width, :text_layout)
+      Row = Data.define(:cells, :y_offset, :height)
+      Result = Data.define(:rows, :height)
+
+      def initialize(metrics:, columns:, font_size:)
+        raise Error, "Expected at least one table column" if columns.empty?
+
+        @columns = build_columns(columns, metrics:, font_size:).freeze
+      end
+
+      def layout(values)
+        height = 0
+        rows = values.map do |values_for_row|
+          row = measure_row(values_for_row, height)
+          height += row.height
+          row
+        end
+        Result.new(rows.freeze, height)
+      end
+
+      private
+
+      def build_columns(widths, metrics:, font_size:)
+        x_offset = 0
+        widths.map do |value|
+          width = column_width(value)
+          text_box = TextBox.new(metrics:, font_size:, width: width - (2 * PADDING))
+          column = Column.new(x_offset, width, text_box)
+          x_offset += width
+          column
+        end
+      end
+
+      def column_width(value)
+        width = Float(value, exception: false)
+        return width if width&.finite? && width > 2 * PADDING
+
+        raise Error, "Table column widths must be finite and greater than #{2 * PADDING} pt"
+      end
+
+      def measure_row(values, offset)
+        cells = measure_cells(values)
+        height = cells.map { |cell| cell_height(cell.text_layout) }.max
+        Row.new(cells.freeze, offset, height + (2 * PADDING))
+      end
+
+      def measure_cells(values)
+        raise Error, "Table rows must have #{@columns.length} cells" unless values.length == @columns.length
+
+        @columns.zip(values).map do |column, value|
+          Cell.new(column.x_offset, column.width, column.text_box.layout(value))
+        end
+      end
+
+      def cell_height(text_layout)
+        [text_layout.height, text_layout.line_height].max
+      end
+    end
+  end
+end

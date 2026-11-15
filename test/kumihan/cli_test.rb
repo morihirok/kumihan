@@ -222,7 +222,30 @@ class KumihanCLITest < Minitest::Test
     end
   end
 
+  def test_html_stylesheet_reaches_pdf_layout
+    Dir.mktmpdir do |dir|
+      input = File.join(dir, "stylesheet.html")
+      output = File.join(dir, "stylesheet.pdf")
+      File.write(input, stylesheet_report)
+      result = run_cli(output, "--font", japanese_font, "--html", input, "--width", "96")
+
+      assert_equal 0, result[:status], result[:stderr]
+      assert_pdf_file_includes(output, "/F1 24 Tf 120 696 Td <00010002> Tj")
+      assert_pdf_file_includes(output, "/F1 24 Tf 144 656 Td <0003> Tj")
+    end
+  end
+
   private
+
+  def stylesheet_report
+    <<~HTML
+      <style>
+        .amount { font-size: 24pt; text-align: center }
+        p { font-size: 12pt; line-height: 40pt }
+      </style>
+      <p class="amount" style="text-align: right">\u8acb\u6c42<br />\u66f8</p>
+    HTML
+  end
 
   def aligned_table
     <<~HTML

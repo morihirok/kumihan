@@ -63,6 +63,31 @@ class KumihanHtmlParserTest < Minitest::Test
     assert_raises(Kumihan::Error) { parser.parse(source) }
   end
 
+  def test_applies_tag_class_source_order_and_inline_precedence
+    blocks = parser.parse(<<~HTML)
+      <style>
+        .note { font-size: 18pt; text-align: center }
+        p { font-size: 12pt; text-align: left; line-height: 28pt }
+      </style>
+      <p class="urgent note" style="text-align: right">Text</p>
+      <style>.urgent { font-size: 20pt }</style>
+    HTML
+
+    assert_equal 1, blocks.length
+    assert_equal({ size: 20.0, align: "right", line_height: 28.0 }, blocks.first.style)
+  end
+
+  def test_rejects_unsupported_stylesheet_syntax
+    assert_raises(Kumihan::Error) { parser.parse("<style>div p { width: 20pt }</style><p>A</p>") }
+    assert_raises(Kumihan::Error) { parser.parse("<style>p { width: 20pt </style><p>A</p>") }
+  end
+
+  def test_rejects_stylesheet_properties_that_do_not_apply_to_cells
+    source = "<style>td { margin: 4pt }</style><table><tr><td>A</td></tr></table>"
+
+    assert_raises(Kumihan::Error) { parser.parse(source) }
+  end
+
   private
 
   def parser

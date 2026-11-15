@@ -4,13 +4,11 @@ module Kumihan
   module Css
     # Parses the supported subset of inline style declarations.
     class Declarations
-      def parse(source, only: nil)
+      def parse(source)
         source.to_s.split(";").each_with_object({}) do |declaration, style|
           next if declaration.strip.empty?
 
           property, value = split_declaration(declaration)
-          raise Error, "CSS property not supported here: #{property}" if only && !only.include?(property)
-
           apply(style, property, value)
         end.freeze
       end

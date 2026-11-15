@@ -1,13 +1,14 @@
 # frozen_string_literal: true
 
 require "rexml/document"
-require_relative "../css/declarations"
+require_relative "../css/stylesheet"
 
 module Kumihan
   module Html
     # Converts an XML-compatible HTML fragment into report elements.
     class Parser
       PARAGRAPH_TAGS = %w[h1 h2 p].freeze
+      STYLE_ATTRIBUTES = %w[style class].freeze
       Paragraph = Data.define(:tag, :text, :style)
       Table = Data.define(:header, :rows, :column_widths)
       Cell = Data.define(:text, :width, :align)
@@ -15,7 +16,7 @@ module Kumihan
       def parse(source)
         validate_source(source)
         root = REXML::Document.new("<fragment>#{source}</fragment>").root
-        blocks = children(root).flat_map { |element| parse_block(element) }
+        blocks = parse_fragment(root)
         raise Error, "HTML input must contain a report block" if blocks.empty?
 
         blocks
@@ -24,6 +25,24 @@ module Kumihan
       end
 
       private
+
+      def parse_fragment(root)
+        styles, content = children(root).partition { |element| element.name == "style" }
+        @stylesheet = Css::Stylesheet.new(styles.map { |element| stylesheet_text(element) })
+        content.flat_map { |element| parse_block(element) }
+      end
+
+      def stylesheet_text(element)
+        tag(element)
+        raise Error, "<style> must contain CSS text" unless element.children.all?(REXML::Text)
+
+        element.texts.map(&:value).join
+      end
+
+      def resolve_style(element)
+        @stylesheet.resolve(tag: element.name, classes: element.attributes["class"].to_s.split,
+                            inline: element.attributes["style"])
+      end
 
       def validate_source(source)
         raise Error, "HTML input must be valid UTF-8" unless source.valid_encoding?
@@ -42,11 +61,11 @@ module Kumihan
       end
 
       def paragraph_attributes(element)
-        PARAGRAPH_TAGS.include?(element.name) ? ["style"] : []
+        PARAGRAPH_TAGS.include?(element.name) ? STYLE_ATTRIBUTES : []
       end
 
       def parse_paragraph(element)
-        style = Css::Declarations.new.parse(element.attributes["style"])
+        style = resolve_style(element)
         Paragraph.new(element.name, inline_text(element), style)
       end
 
@@ -99,9 +118,12 @@ module Kumihan
       end
 
       def parse_cell(cell, cell_tag)
-        raise Error, "Expected <#{cell_tag}> in table row" unless tag(cell, allowed_attributes: ["style"]) == cell_tag
+        actual_tag = tag(cell, allowed_attributes: STYLE_ATTRIBUTES)
+        raise Error, "Expected <#{cell_tag}> in table row" unless actual_tag == cell_tag
 
-        style = Css::Declarations.new.parse(cell.attributes["style"], only: %w[width text-align])
+        style = resolve_style(cell)
+        raise Error, "Table cells support only CSS width and text-align" unless (style.keys - %i[width align]).empty?
+
         Cell.new(inline_text(cell), style[:width], style[:align])
       end
 

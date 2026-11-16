@@ -4,6 +4,9 @@ module Kumihan
   module Css
     # Parses the supported subset of inline style declarations.
     class Declarations
+      LENGTH_KEYS = { "font-size" => :size, "line-height" => :line_height, "width" => :width }.freeze
+      BREAK_KEYS = { "page-break-before" => :page_break_before, "page-break-after" => :page_break_after }.freeze
+
       def parse(source)
         source.to_s.split(";").each_with_object({}) do |declaration, style|
           next if declaration.strip.empty?
@@ -24,14 +27,19 @@ module Kumihan
 
       def apply(style, property, value)
         case property
-        when "font-size" then style[:size] = points(property, value)
-        when "line-height" then style[:line_height] = points(property, value)
+        when *LENGTH_KEYS.keys then style[LENGTH_KEYS.fetch(property)] = points(property, value)
         when "text-align" then style[:align] = alignment(value)
-        when "width" then style[:width] = points(property, value)
         when "margin", "padding" then style[property.to_sym] = spacing(property, value)
         when "border" then style[:border] = border(value)
+        when *BREAK_KEYS.keys then apply_page_break(style, property, value)
         else raise Error, "Unsupported CSS property: #{property}"
         end
+      end
+
+      def apply_page_break(style, property, value)
+        raise Error, "#{property} must be auto or always" unless %w[auto always].include?(value)
+
+        style[BREAK_KEYS.fetch(property)] = value == "always"
       end
 
       def points(property, value, allow_zero: false)

@@ -88,6 +88,13 @@ class KumihanHtmlParserTest < Minitest::Test
     assert_raises(Kumihan::Error) { parser.parse(source) }
   end
 
+  def test_inline_auto_overrides_a_stylesheet_page_break
+    block = parser.parse('<style>p { page-break-before: always }</style><p style="page-break-before: auto">A</p>').first
+
+    assert_equal false, block.style[:page_break_before]
+    assert_raises(Kumihan::Error) { parser.parse('<p style="page-break-before: left">A</p>') }
+  end
+
   private
 
   def parser

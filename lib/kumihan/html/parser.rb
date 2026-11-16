@@ -10,7 +10,8 @@ module Kumihan
       PARAGRAPH_TAGS = %w[h1 h2 p].freeze
       STYLE_ATTRIBUTES = %w[style class].freeze
       Paragraph = Data.define(:tag, :text, :style)
-      Table = Data.define(:header, :rows, :column_widths)
+      PAGE_BREAK_KEYS = %i[page_break_before page_break_after].freeze
+      Table = Data.define(:header, :rows, :column_widths, :style)
       Cell = Data.define(:text, :width, :align)
 
       def parse(source)
@@ -52,7 +53,7 @@ module Kumihan
       end
 
       def parse_block(element)
-        case tag(element, allowed_attributes: paragraph_attributes(element))
+        case tag(element, allowed_attributes: block_attributes(element))
         when "div" then children(element).flat_map { |child| parse_block(child) }
         when *PARAGRAPH_TAGS then [parse_paragraph(element)]
         when "table" then [parse_table(element)]
@@ -60,8 +61,8 @@ module Kumihan
         end
       end
 
-      def paragraph_attributes(element)
-        PARAGRAPH_TAGS.include?(element.name) ? STYLE_ATTRIBUTES : []
+      def block_attributes(element)
+        PARAGRAPH_TAGS.include?(element.name) || element.name == "table" ? STYLE_ATTRIBUTES : []
       end
 
       def parse_paragraph(element)
@@ -73,14 +74,22 @@ module Kumihan
         sections = children(element)
         header = parse_header(sections.shift) if sections.first&.name == "thead"
         rows = sections.flat_map { |section| parse_body(section) }
-        build_table(header, rows)
+        build_table(header, rows, table_style(element))
       end
 
-      def build_table(header, rows)
+      def table_style(element)
+        style = resolve_style(element)
+        raise Error, "Tables support only CSS page-break-before and page-break-after" unless
+          (style.keys - PAGE_BREAK_KEYS).empty?
+
+        style
+      end
+
+      def build_table(header, rows, style)
         raise Error, "HTML table requires at least one body row" if rows.empty?
 
         widths = column_widths([header, *rows].compact)
-        Table.new(header, rows, widths)
+        Table.new(header, rows, widths, style)
       end
 
       def column_widths(rows)

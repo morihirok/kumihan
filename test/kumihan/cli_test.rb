@@ -263,6 +263,27 @@ class KumihanCLITest < Minitest::Test
     assert_includes pdf, "72 757.89 Td <000400050006> Tj"
   end
 
+  def test_html_coalesces_explicit_breaks_and_skips_empty_edge_pages
+    pdf = render_html(<<~HTML)
+      <p style="page-break-before: always; page-break-after: always">1</p>
+      <p style="page-break-before: always; page-break-after: always">2</p>
+    HTML
+
+    assert_equal 2, pdf_page_count(pdf)
+    assert_includes pdf, "72 708 Td <0001> Tj"
+    assert_includes pdf, "72 757.89 Td <0002> Tj"
+  end
+
+  def test_html_page_break_after_table_moves_the_following_paragraph
+    pdf = render_html(<<~HTML)
+      <style>.summary { page-break-after: always }</style>
+      <table class="summary"><tr><td>No.</td></tr></table><p>123</p>
+    HTML
+
+    assert_equal 2, pdf_page_count(pdf)
+    assert_includes pdf, "72 757.89 Td <000400050006> Tj"
+  end
+
   private
 
   def render_html(source, *options)

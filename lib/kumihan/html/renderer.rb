@@ -16,21 +16,27 @@ module Kumihan
       end
 
       def draw(elements, x:, y:, size: 12)
-        elements.each do |element|
-          bottom = if element.is_a?(Parser::Table)
-                     draw_table(element, x:, y:, size:)
-                   else
-                     draw_paragraph(element, x:, y:, size:)
-                   end
-          y = bottom - (size / 2.0)
+        elements.each_with_index do |element, index|
+          y = new_page_top if index.positive? && forced_break?(elements[index - 1], element)
+          y = draw_element(element, x:, y:, size:) - (size / 2.0)
         end
       end
 
       private
 
+      def forced_break?(previous, current)
+        previous.style[:page_break_after] || current.style[:page_break_before]
+      end
+
+      def draw_element(element, x:, y:, size:)
+        return draw_table(element, x:, y:, size:) if element.is_a?(Parser::Table)
+
+        draw_paragraph(element, x:, y:, size:)
+      end
+
       def draw_paragraph(paragraph, x:, y:, size:)
         font_size = paragraph.style.fetch(:size) { size * HEADING_SCALE.fetch(paragraph.tag, 1) }
-        style = { width: @width }.merge(paragraph.style.except(:size))
+        style = { width: @width }.merge(paragraph.style.except(:size, *Parser::PAGE_BREAK_KEYS))
         layout = @writer.measure_text_blocks([paragraph.text], size: font_size, **style)
         top = paragraph_top(y, layout.height)
         @writer.draw_text_blocks(layout, x:, y: top - font_size, size: font_size)
@@ -44,8 +50,12 @@ module Kumihan
         fresh_top = Page::HEIGHT - margin
         raise Error, "HTML paragraph is too tall for a page" if height > fresh_top - margin
 
+        new_page_top
+      end
+
+      def new_page_top
         @writer.new_page
-        fresh_top
+        Page::HEIGHT - Writer::PAGE_MARGIN
       end
 
       def draw_table(table, x:, y:, size:)

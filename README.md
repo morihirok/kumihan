@@ -49,6 +49,8 @@ Pass UTF-8 markup with closed tags and `<br />` for line breaks.
 You can interleave headings, paragraphs, and tables. Tables break between
 rows, and headings and paragraphs move to the next page as whole blocks
 when they do not fit in the remaining space.
+Set `page-break-before: always` or `page-break-after: always` on headings,
+paragraphs, or tables to start a new page between blocks.
 Headings and paragraphs accept inline `font-size` and `line-height` in pt,
 and `text-align` with `left`, `center`, or `right`.
 They also accept content `width`, uniform `margin` and `padding`,

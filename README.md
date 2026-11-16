@@ -46,7 +46,9 @@ embedding.
 
 To render an HTML fragment, use `--html PATH` with `--font PATH`.
 Pass UTF-8 markup with closed tags and `<br />` for line breaks.
-You can use headings, paragraphs, and a final table.
+You can interleave headings, paragraphs, and tables. Tables break between
+rows, and headings and paragraphs move to the next page as whole blocks
+when they do not fit in the remaining space.
 Headings and paragraphs accept inline `font-size` and `line-height` in pt,
 and `text-align` with `left`, `center`, or `right`.
 They also accept content `width`, uniform `margin` and `padding`,

@@ -11,7 +11,7 @@ require_relative "layout/table_paginator"
 module Kumihan
   # Builds a small PDF document directly from PDF objects and content streams.
   class Writer
-    TABLE_PAGE_MARGIN = 72
+    PAGE_MARGIN = 72
     PdfObjects = Data.define(:catalog, :pages, :font, :page_entries)
     PageEntry = Data.define(:page, :object, :content)
 
@@ -33,16 +33,22 @@ module Kumihan
 
     # x and y are the left edge and first baseline before applying block insets.
     def text_blocks(paragraphs, x:, y:, size: 12, **style)
-      layout = build_block_layout(style, size).layout(paragraphs)
-      layout.blocks.each do |block|
-        draw_block(block, x:, y:, size:)
-      end
+      layout = measure_text_blocks(paragraphs, size:, **style)
+      draw_text_blocks(layout, x:, y:, size:)
       layout
+    end
+
+    def measure_text_blocks(paragraphs, size: 12, **style)
+      build_block_layout(style, size).layout(paragraphs)
+    end
+
+    def draw_text_blocks(layout, x:, y:, size: 12)
+      layout.blocks.each { |block| draw_block(block, x:, y:, size:) }
     end
 
     # x and y are the table's upper-left corner in PDF coordinates.
     def table(rows, x:, y:, columns:, **style)
-      layout = build_table_layout(rows, columns:, **style)
+      layout = measure_table(rows, columns:, **style)
       draw_table(layout, x:, y:, size: style.fetch(:size, 12))
       layout
     end
@@ -87,30 +93,34 @@ module Kumihan
       store.to_pdf(root: objects.catalog)
     end
 
-    private
-
-    def build_table_layout(rows, columns:, size: 12, header: nil)
+    def measure_table(rows, columns:, size: 12, header: nil)
       raise Error, "Tables require an embedded TrueType font" unless @font
 
       Layout::TableLayout.new(metrics: @font.metrics, columns:, font_size: size).layout(rows, header:)
     end
 
-    def draw_table(layout, x:, y:, size:)
-      continuation_top = current_page.height - TABLE_PAGE_MARGIN
-      paginator = Layout::TablePaginator.new(first_height: y - TABLE_PAGE_MARGIN,
-                                             continuation_height: continuation_top - TABLE_PAGE_MARGIN)
+    # Returns the table's bottom edge on the current (last) page.
+    def draw_table(layout, x:, y:, size: 12)
+      continuation_top = current_page.height - PAGE_MARGIN
+      paginator = Layout::TablePaginator.new(first_height: y - PAGE_MARGIN,
+                                             continuation_height: continuation_top - PAGE_MARGIN)
       pages = paginator.paginate(layout.rows, header: layout.header)
+      bottom = y
       pages.each_with_index do |page_rows, index|
         new_page unless index.zero?
-        draw_table_page(page_rows, x:, top: index.zero? ? y : continuation_top, size:)
+        bottom = draw_table_page(page_rows, x:, top: index.zero? ? y : continuation_top, size:)
       end
+      bottom
     end
+
+    private
 
     def draw_table_page(rows, x:, top:, size:)
       rows.each do |row|
         draw_table_row(row, x:, top:, size:)
         top -= row.height
       end
+      top
     end
 
     def draw_table_row(row, x:, top:, size:)

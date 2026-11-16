@@ -235,7 +235,46 @@ class KumihanCLITest < Minitest::Test
     end
   end
 
+  def test_html_continues_below_a_table_on_the_same_page
+    pdf = render_html("<table><tr><td>No.</td></tr></table><p>123</p>")
+
+    assert_equal 1, pdf_page_count(pdf)
+    assert_includes pdf, "72 679.6 Td <000400050006> Tj"
+  end
+
+  def test_html_continues_below_a_table_on_its_last_page
+    source = <<~HTML
+      <table>
+        <thead><tr><th>No.</th></tr></thead>
+        <tr><td>1</td></tr><tr><td>\u8acb\u6c42\u66f8</td></tr>
+      </table>
+      <p>123</p>
+    HTML
+    pdf = render_html(source, "--y", "124", "--width", "32")
+
+    assert_equal 2, pdf_page_count(pdf)
+    assert_includes pdf, "72 692.69 Td <000400080009> Tj"
+  end
+
+  def test_html_moves_a_paragraph_when_it_does_not_fit_after_a_table
+    pdf = render_html("<table><tr><td>No.</td></tr></table><p>123</p>", "--y", "110")
+
+    assert_equal 2, pdf_page_count(pdf)
+    assert_includes pdf, "72 757.89 Td <000400050006> Tj"
+  end
+
   private
+
+  def render_html(source, *options)
+    Dir.mktmpdir do |dir|
+      input = File.join(dir, "report.html")
+      output = File.join(dir, "report.pdf")
+      File.write(input, source)
+      result = run_cli(output, "--font", japanese_font, "--html", input, *options)
+      assert_equal 0, result[:status], result[:stderr]
+      File.binread(output)
+    end
+  end
 
   def stylesheet_report
     <<~HTML

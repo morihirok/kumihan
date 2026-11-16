@@ -284,6 +284,18 @@ class KumihanCLITest < Minitest::Test
     assert_includes pdf, "72 757.89 Td <000400050006> Tj"
   end
 
+  def test_html_splits_oversized_paragraph_and_continues_below_its_last_fragment
+    pdf = render_html(<<~HTML, "--y", "500")
+      <p style="line-height: 200pt">1<br />2<br />3<br />1<br />2</p>
+      <p>No.</p>
+    HTML
+
+    assert_equal 2, pdf_page_count(pdf)
+    assert_includes pdf, "72 288 Td <0002> Tj"
+    assert_includes pdf, "72 757.89 Td <0003> Tj"
+    assert_includes pdf, "72 151.89 Td <000400050006> Tj"
+  end
+
   private
 
   def render_html(source, *options)

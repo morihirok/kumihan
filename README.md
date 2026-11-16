@@ -47,8 +47,9 @@ embedding.
 To render an HTML fragment, use `--html PATH` with `--font PATH`.
 Pass UTF-8 markup with closed tags and `<br />` for line breaks.
 You can interleave headings, paragraphs, and tables. Tables break between
-rows, and headings and paragraphs move to the next page as whole blocks
-when they do not fit in the remaining space.
+rows. Headings and paragraphs that fit on a fresh page move as whole
+blocks when necessary. Longer blocks split between lines, repeating any
+margin, padding, and border on each fragment.
 Set `page-break-before: always` or `page-break-after: always` on headings,
 paragraphs, or tables to start a new page between blocks.
 Headings and paragraphs accept inline `font-size` and `line-height` in pt,

@@ -2,6 +2,7 @@
 
 require_relative "parser"
 require_relative "../layout/table_layout"
+require_relative "../layout/paragraph_paginator"
 require_relative "../writer"
 
 module Kumihan
@@ -38,19 +39,21 @@ module Kumihan
         font_size = paragraph.style.fetch(:size) { size * HEADING_SCALE.fetch(paragraph.tag, 1) }
         style = { width: @width }.merge(paragraph.style.except(:size, *Parser::PAGE_BREAK_KEYS))
         layout = @writer.measure_text_blocks([paragraph.text], size: font_size, **style)
-        top = paragraph_top(y, layout.height)
-        @writer.draw_text_blocks(layout, x:, y: top - font_size, size: font_size)
-        top - layout.height
+        draw_paragraph_pages(layout, x:, y:, size: font_size)
       end
 
-      def paragraph_top(top, height)
+      def draw_paragraph_pages(layout, x:, y:, size:)
         margin = Writer::PAGE_MARGIN
-        return top if height <= top - margin + 1e-9
+        paginator = Layout::ParagraphPaginator.new
+        pages = paginator.paginate(layout, first_height: y - margin, page_height: Page::HEIGHT - (2 * margin))
+        pages.each_with_index do |fragment, index|
+          y = new_page_top if index.positive?
+          next unless fragment
 
-        fresh_top = Page::HEIGHT - margin
-        raise Error, "HTML paragraph is too tall for a page" if height > fresh_top - margin
-
-        new_page_top
+          @writer.draw_text_blocks(fragment, x:, y: y - size, size:)
+          y -= fragment.height
+        end
+        y
       end
 
       def new_page_top

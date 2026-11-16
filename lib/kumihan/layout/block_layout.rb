@@ -4,7 +4,13 @@ module Kumihan
   module Layout
     # Stacks measured text boxes using offsets down from the first baseline.
     class BlockLayout
-      Block = Data.define(:text_layout, :y_offset, :x_offset, :border_box)
+      Block = Data.define(:text_layout, :y_offset, :x_offset, :border_box) do
+        def with_lines(lines)
+          fragment = text_layout.with(lines: lines.freeze)
+          border = border_box&.with(height: border_box.height - text_layout.height + fragment.height)
+          with(text_layout: fragment, border_box: border)
+        end
+      end
       BorderBox = Data.define(:x_offset, :top_offset, :width, :height, :stroke_width)
       Result = Data.define(:blocks, :height)
 

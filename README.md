@@ -68,6 +68,14 @@ Render ERB in your application before passing the generated HTML to Kumihan.
 ruby -Ilib exe/kumihan tmp/report.pdf --font /path/to/font.ttf --html examples/report.html
 ```
 
+The [invoice example](examples/invoice.html) shows wrapped item descriptions,
+repeating table headings, right-aligned amounts, and totals after the last
+row. Use the full Japanese font, such as Zen Kaku Gothic New Regular.
+
+```sh
+bundle exec kumihan tmp/invoice.pdf --font /path/to/ZenKakuGothicNew-Regular.ttf --html examples/invoice.html
+```
+
 ## Development
 
 After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.

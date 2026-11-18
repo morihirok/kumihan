@@ -2,7 +2,6 @@
 
 require_relative "parser"
 require_relative "../layout/table_layout"
-require_relative "../layout/paragraph_paginator"
 require_relative "../writer"
 
 module Kumihan
@@ -18,7 +17,7 @@ module Kumihan
 
       def draw(elements, x:, y:, size: 12)
         elements.each_with_index do |element, index|
-          y = new_page_top if index.positive? && forced_break?(elements[index - 1], element)
+          y = @writer.new_content_page if index.positive? && forced_break?(elements[index - 1], element)
           y = draw_element(element, x:, y:, size:) - (size / 2.0)
         end
       end
@@ -40,7 +39,7 @@ module Kumihan
         style = { width: @width }.merge(paragraph.style.except(:size, *Parser::PAGE_BREAK_KEYS))
         layout = @writer.measure_text_blocks([paragraph.text], size: font_size, **style)
         validate_paragraph_width(layout.blocks.first, Float(style.fetch(:width)), x)
-        draw_paragraph_pages(layout, x:, y:, size: font_size)
+        @writer.draw_paragraph(layout, x:, y:, size: font_size)
       end
 
       def validate_paragraph_width(block, width, x)
@@ -53,25 +52,6 @@ module Kumihan
         return if x >= 0 && x + width <= Page::WIDTH + 1e-9
 
         raise Error, "#{label} exceeds the page width"
-      end
-
-      def draw_paragraph_pages(layout, x:, y:, size:)
-        margin = Writer::PAGE_MARGIN
-        paginator = Layout::ParagraphPaginator.new
-        pages = paginator.paginate(layout, first_height: y - margin, page_height: Page::HEIGHT - (2 * margin))
-        pages.each_with_index do |fragment, index|
-          y = new_page_top if index.positive?
-          next unless fragment
-
-          @writer.draw_text_blocks(fragment, x:, y: y - size, size:)
-          y -= fragment.height
-        end
-        y
-      end
-
-      def new_page_top
-        @writer.new_page
-        Page::HEIGHT - Writer::PAGE_MARGIN
       end
 
       def draw_table(table, x:, y:, size:)

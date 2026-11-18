@@ -5,6 +5,7 @@ require_relative "page"
 require_relative "font/embedded_true_type"
 require_relative "layout/text_box"
 require_relative "layout/block_layout"
+require_relative "layout/paragraph_paginator"
 require_relative "layout/table_layout"
 require_relative "layout/table_paginator"
 
@@ -46,6 +47,16 @@ module Kumihan
       layout.blocks.each { |block| draw_block(block, x:, y:, size:) }
     end
 
+    # Draws one measured paragraph from its top edge and returns its final bottom edge.
+    def draw_paragraph(layout, x:, y:, size: 12)
+      paginator = Layout::ParagraphPaginator.new
+      pages = paginator.paginate(layout, first_height: available_height(y), page_height: available_height(content_top))
+      draw_page_fragments(pages, top: y) do |fragment, top|
+        draw_text_blocks(fragment, x:, y: top - size, size:)
+        top - fragment.height
+      end
+    end
+
     # x and y are the table's upper-left corner in PDF coordinates.
     def table(rows, x:, y:, columns:, **style)
       layout = measure_table(rows, columns:, **style)
@@ -81,6 +92,11 @@ module Kumihan
       Page.new(font: @font).tap { |page| @pages << page }
     end
 
+    def new_content_page
+      new_page
+      content_top
+    end
+
     def page_count
       @pages.length
     end
@@ -101,19 +117,31 @@ module Kumihan
 
     # Returns the table's bottom edge on the current (last) page.
     def draw_table(layout, x:, y:, size: 12)
-      continuation_top = current_page.height - PAGE_MARGIN
-      paginator = Layout::TablePaginator.new(first_height: y - PAGE_MARGIN,
-                                             continuation_height: continuation_top - PAGE_MARGIN)
+      paginator = Layout::TablePaginator.new(first_height: available_height(y),
+                                             continuation_height: available_height(content_top))
       pages = paginator.paginate(layout.rows, header: layout.header)
-      bottom = y
-      pages.each_with_index do |page_rows, index|
-        new_page unless index.zero?
-        bottom = draw_table_page(page_rows, x:, top: index.zero? ? y : continuation_top, size:)
+      draw_page_fragments(pages, top: y) do |page_rows, top|
+        draw_table_page(page_rows, x:, top:, size:)
       end
-      bottom
     end
 
     private
+
+    def content_top
+      current_page.height - PAGE_MARGIN
+    end
+
+    def available_height(top)
+      top - PAGE_MARGIN
+    end
+
+    def draw_page_fragments(fragments, top:)
+      fragments.each_with_index do |fragment, index|
+        top = new_content_page if index.positive?
+        top = yield(fragment, top) if fragment
+      end
+      top
+    end
 
     def draw_table_page(rows, x:, top:, size:)
       rows.each do |row|

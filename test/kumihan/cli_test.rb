@@ -146,9 +146,7 @@ class KumihanCLITest < Minitest::Test
       pdf = File.binread(output)
 
       assert_equal 0, result[:status], result[:stderr]
-      assert_equal 2, pdf_page_count(pdf)
-      assert_includes pdf, "76 753.89 Td <00070008> Tj"
-      assert_includes pdf, "76 739.49 Td <0009> Tj"
+      assert_equal [%w[000100020003 000400050006], %w[00070008 0009 00040005]], encoded_pages(pdf)
     end
   end
 
@@ -160,9 +158,8 @@ class KumihanCLITest < Minitest::Test
 
       assert_equal 0, result[:status], result[:stderr]
       pdf = File.binread(output)
-      assert_equal 2, pdf_page_count(pdf)
-      assert_equal 2, pdf.scan("<000100020003> Tj").size
-      assert_includes pdf, "76 731.49 Td <00070008> Tj"
+      expected = [%w[000100020003 0004 0005 0006], %w[000100020003 0004 00070008 0009 00040005]]
+      assert_equal expected, encoded_pages(pdf)
     end
   end
 
@@ -252,8 +249,8 @@ class KumihanCLITest < Minitest::Test
     HTML
     pdf = render_html(source, "--y", "124", "--width", "32")
 
-    assert_equal 2, pdf_page_count(pdf)
-    assert_includes pdf, "72 692.69 Td <000400080009> Tj"
+    expected = [%w[000100020003 0004], %w[000100020003 00050006 0007 000400080009]]
+    assert_equal expected, encoded_pages(pdf)
   end
 
   def test_html_moves_a_paragraph_when_it_does_not_fit_after_a_table
@@ -321,6 +318,10 @@ class KumihanCLITest < Minitest::Test
   end
 
   private
+
+  def encoded_pages(pdf)
+    pdf_page_contents(pdf).map { |page| page.scan(/<([0-9A-F]+)> Tj/).flatten }
+  end
 
   def assert_cli_error(output, message, *options)
     result = run_cli(output, *options)

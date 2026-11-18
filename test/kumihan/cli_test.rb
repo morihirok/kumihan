@@ -296,7 +296,47 @@ class KumihanCLITest < Minitest::Test
     assert_includes pdf, "72 151.89 Td <000400050006> Tj"
   end
 
+  def test_html_reserves_the_last_baseline_when_line_height_is_smaller_than_font_size
+    pdf = render_html(<<~HTML)
+      <p style="font-size: 24pt; line-height: 4pt">1<br />2</p>
+      <p>3</p>
+    HTML
+
+    assert_includes pdf, "72 692 Td <0002> Tj"
+    assert_includes pdf, "72 674 Td <0003> Tj"
+  end
+
+  def test_rejects_html_paragraphs_outside_the_page
+    assert_html_error('<p style="width: 900pt; text-align: right">123</p>')
+    assert_html_error('<p style="width: 50pt; padding: 30pt">123</p>', "--x", "500")
+  end
+
+  def test_rejects_extra_output_paths_and_conflicting_input_modes
+    Dir.mktmpdir do |dir|
+      output = File.join(dir, "ignored.pdf")
+      assert_cli_error(output, "Expected at most one output path", "extra.pdf")
+      assert_cli_error(output, "input options cannot be combined", "--text", "Wrong", "--row", "123")
+      refute_path_exists output
+    end
+  end
+
   private
+
+  def assert_cli_error(output, message, *options)
+    result = run_cli(output, *options)
+    assert_equal 1, result[:status]
+    assert_includes result[:stderr], message
+  end
+
+  def assert_html_error(source, *options)
+    Dir.mktmpdir do |dir|
+      input = File.join(dir, "report.html")
+      output = File.join(dir, "report.pdf")
+      File.write(input, source)
+      assert_cli_error(output, "exceeds the page width", "--font", japanese_font, "--html", input, *options)
+      refute_path_exists output
+    end
+  end
 
   def render_html(source, *options)
     Dir.mktmpdir do |dir|

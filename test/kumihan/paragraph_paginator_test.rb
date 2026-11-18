@@ -27,11 +27,18 @@ class KumihanParagraphPaginatorTest < Minitest::Test
     assert_raises(Kumihan::Error) { paginator.paginate(measure("A"), first_height: 10, page_height: 21) }
   end
 
+  def test_reserves_the_font_size_when_fitting_short_line_heights
+    layout = measure("A\nB\nC\nA", line_height: 4)
+    pages = Kumihan::Layout::ParagraphPaginator.new.paginate(layout, first_height: 20, page_height: 24)
+
+    assert_equal [20, 24, 20], pages.map(&:height)
+  end
+
   private
 
-  def measure(text)
+  def measure(text, line_height: nil)
     metrics = Kumihan::Font::Metrics.load(fixture_path("fonts", "minimal.ttf"))
-    box = Kumihan::Layout::TextBox.new(metrics:, width: 40, font_size: 10)
+    box = Kumihan::Layout::TextBox.new(metrics:, width: 40, font_size: 10, line_height:)
     Kumihan::Layout::BlockLayout.new(box, margin: 2, padding: 2, border: 1).layout([text])
   end
 end

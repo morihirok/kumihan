@@ -27,7 +27,7 @@ module Kumihan
       def table_data(tag)
         entry = table(tag)
 
-        @data.byteslice(entry.offset, entry.length)
+        read_bytes(@data, entry.offset, entry.length, label: "TrueType table #{tag}")
       end
 
       def units_per_em
@@ -125,7 +125,7 @@ module Kumihan
       def read_unicode_cmap_subtable
         cmap = table_data("cmap")
         offset = cmap_format4_subtable_offset(cmap)
-        cmap.byteslice(offset, read_uint16_from(cmap, offset + 2))
+        read_bytes(cmap, offset, read_uint16_from(cmap, offset + 2), label: "TrueType cmap subtable")
       end
 
       def cmap_format4_subtable_offset(cmap)
@@ -175,7 +175,7 @@ module Kumihan
 
       def read_table_entry(offset)
         Table.new(
-          tag: @data.byteslice(offset, 4),
+          tag: read_bytes(@data, offset, 4, label: "TrueType table directory"),
           checksum: read_uint32(offset + 4),
           offset: read_uint32(offset + 8),
           length: read_uint32(offset + 12)
@@ -187,11 +187,11 @@ module Kumihan
       end
 
       def read_uint16_from(data, offset)
-        data.byteslice(offset, 2).unpack1("n")
+        read_bytes(data, offset, 2).unpack1("n")
       end
 
       def read_int16_from(data, offset)
-        data.byteslice(offset, 2).unpack1("s>")
+        read_bytes(data, offset, 2).unpack1("s>")
       end
 
       def read_uint32(offset)
@@ -199,7 +199,13 @@ module Kumihan
       end
 
       def read_uint32_from(data, offset)
-        data.byteslice(offset, 4).unpack1("N")
+        read_bytes(data, offset, 4).unpack1("N")
+      end
+
+      def read_bytes(data, offset, length, label: "TrueType data")
+        return data.byteslice(offset, length) if offset >= 0 && offset + length <= data.bytesize
+
+        raise Error, "#{label} read outside bounds (offset #{offset}, length #{length})"
       end
     end
   end

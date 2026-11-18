@@ -40,10 +40,7 @@ module Kumihan
     end
 
     def write_pdf(arguments)
-      options = default_pdf_options
-      pdf_option_parser(options).parse!(arguments)
-      options[:output] = arguments.shift || options[:output]
-
+      options = parse_pdf_options(arguments)
       pdf = sample_pdf(options)
       FileUtils.mkdir_p(File.dirname(options[:output]))
       File.binwrite(options[:output], pdf)
@@ -51,10 +48,27 @@ module Kumihan
       0
     end
 
+    def parse_pdf_options(arguments)
+      options = default_pdf_options
+      paths = pdf_option_parser(options).parse(arguments)
+      raise Error, "Expected at most one output path" if paths.length > 1
+
+      options[:output] = paths.first || DEFAULT_OUTPUT
+      validate_input_mode(options)
+      options
+    end
+
+    def validate_input_mode(options)
+      modes = [options.key?(:html), table_input?(options), options.key?(:text) || !options[:blocks].empty?]
+      raise Error, "HTML, table, and text input options cannot be combined" if modes.count(true) > 1
+    end
+
+    def table_input?(options)
+      %i[columns rows header].any? { |key| options.key?(key) }
+    end
+
     def default_pdf_options
       {
-        output: DEFAULT_OUTPUT,
-        text: DEFAULT_TEXT,
         x: 72,
         y: 720,
         size: 12,
@@ -126,7 +140,9 @@ module Kumihan
 
       columns = options[:columns]
       rows = options[:rows]
-      return draw_text(writer, [options[:text], *options[:blocks]], options) unless columns || rows || options[:header]
+      unless table_input?(options)
+        return draw_text(writer, [options.fetch(:text, DEFAULT_TEXT), *options[:blocks]], options)
+      end
 
       raise Error, "Table output requires --columns and at least one --row" unless columns && rows
 

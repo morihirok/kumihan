@@ -12,9 +12,15 @@ module Kumihan
       attr_reader :width
 
       Line = Data.define(:text, :width, :x_offset)
-      Result = Data.define(:lines, :line_height) do
+      Result = Data.define(:lines, :line_height, :font_size) do
         def height
-          lines.length * line_height
+          return 0 if lines.empty?
+
+          (lines.length * line_height) + height_adjustment
+        end
+
+        def height_adjustment
+          [font_size - line_height, 0].max
         end
       end
 
@@ -31,7 +37,7 @@ module Kumihan
         raise Error, "Invalid UTF-8 text" unless text.valid_encoding?
 
         lines = text.split(/\r\n|\n|\r/, -1).flat_map { |paragraph| wrap(paragraph) }
-        Result.new(lines.freeze, @line_height)
+        Result.new(lines.freeze, @line_height, @font_size)
       rescue EncodingError => e
         raise Error, "Cannot encode text: #{e.message}"
       end

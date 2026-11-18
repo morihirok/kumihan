@@ -39,7 +39,20 @@ module Kumihan
         font_size = paragraph.style.fetch(:size) { size * HEADING_SCALE.fetch(paragraph.tag, 1) }
         style = { width: @width }.merge(paragraph.style.except(:size, *Parser::PAGE_BREAK_KEYS))
         layout = @writer.measure_text_blocks([paragraph.text], size: font_size, **style)
+        validate_paragraph_width(layout.blocks.first, Float(style.fetch(:width)), x)
         draw_paragraph_pages(layout, x:, y:, size: font_size)
+      end
+
+      def validate_paragraph_width(block, width, x)
+        actual_width = block.text_layout.lines.map { |line| line.x_offset + line.width }.max || 0
+        outer_width = width + (2 * block.x_offset)
+        validate_page_width(x, [outer_width, block.x_offset + actual_width].max, "HTML paragraph")
+      end
+
+      def validate_page_width(x, width, label)
+        return if x >= 0 && x + width <= Page::WIDTH + 1e-9
+
+        raise Error, "#{label} exceeds the page width"
       end
 
       def draw_paragraph_pages(layout, x:, y:, size:)
@@ -63,6 +76,7 @@ module Kumihan
 
       def draw_table(table, x:, y:, size:)
         columns = resolve_columns(table.column_widths)
+        validate_page_width(x, columns.sum, "HTML table")
         rows = table.rows.map { |row| table_cells(row) }
         header = table_cells(table.header) if table.header
         layout = @writer.measure_table(rows, columns:, size:, header:)

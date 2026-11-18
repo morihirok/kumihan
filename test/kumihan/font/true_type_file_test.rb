@@ -82,6 +82,27 @@ class KumihanFontTrueTypeFileTest < Minitest::Test
     end
   end
 
+  def test_reports_cmap_table_outside_font_bounds
+    data = MinimalTrueType.build("cmap" => MinimalTrueType.cmap_format4_table({ 65 => 1 }))
+    data[20, 4] = [data.bytesize + 50].pack("N")
+    Tempfile.create(["broken-cmap", ".ttf"]) do |file|
+      File.binwrite(file.path, data)
+      font = Kumihan::Font::TrueTypeFile.new(file.path)
+      error = assert_raises(Kumihan::Error) { font.glyph_id_for("A") }
+
+      assert_includes error.message, "TrueType table cmap read outside bounds"
+    end
+  end
+
+  def test_reports_truncated_cmap_record
+    with_generated_true_type_file_for_edge_case("cmap" => [0, 1, 3, 1].pack("n*")) do |path|
+      font = Kumihan::Font::TrueTypeFile.new(path)
+      error = assert_raises(Kumihan::Error) { font.glyph_id_for("A") }
+
+      assert_includes error.message, "read outside bounds"
+    end
+  end
+
   private
 
   def with_generated_true_type_file_for_edge_case(tables)

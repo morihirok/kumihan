@@ -33,9 +33,10 @@ module Kumihan
       end
 
       def line_capacity(block, available)
-        text_height = available - (2 * block.x_offset)
-        capacity = (text_height + TOLERANCE).fdiv(block.text_layout.line_height)
-        capacity.clamp(0, block.text_layout.lines.length).floor
+        text = block.text_layout
+        text_height = available - (2 * block.x_offset) - text.height_adjustment
+        capacity = (text_height + TOLERANCE).fdiv(text.line_height)
+        capacity.clamp(0, text.lines.length).floor
       end
 
       def fragment(block, lines)

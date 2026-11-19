@@ -39,7 +39,7 @@ module Kumihan
         style = { width: @width }.merge(paragraph.style.except(:size, *Parser::PAGE_BREAK_KEYS))
         layout = @writer.measure_text_blocks([paragraph.text], size: font_size, **style)
         validate_paragraph_width(layout.blocks.first, Float(style.fetch(:width)), x)
-        @writer.draw_paragraph(layout, x:, y:, size: font_size)
+        @writer.draw_paragraph(layout, x:, y:)
       end
 
       def validate_paragraph_width(block, width, x)
@@ -60,7 +60,7 @@ module Kumihan
         rows = table.rows.map { |row| table_cells(row) }
         header = table_cells(table.header) if table.header
         layout = @writer.measure_table(rows, columns:, size:, header:)
-        @writer.draw_table(layout, x:, y:, size:)
+        @writer.draw_table(layout, x:, y:)
       end
 
       def table_cells(row)

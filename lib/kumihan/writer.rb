@@ -28,14 +28,14 @@ module Kumihan
     # y is the first baseline, in PDF coordinates.
     def text_box(value, x:, y:, size: 12, **style)
       layout = build_text_box(style, size).layout(value)
-      draw_text_box(layout, x:, y:, size:)
+      draw_text_box(layout, x:, y:)
       layout
     end
 
     # x and y are the left edge and first baseline before applying block insets.
     def text_blocks(paragraphs, x:, y:, size: 12, **style)
       layout = measure_text_blocks(paragraphs, size:, **style)
-      draw_text_blocks(layout, x:, y:, size:)
+      draw_text_blocks(layout, x:, y:)
       layout
     end
 
@@ -43,16 +43,20 @@ module Kumihan
       build_block_layout(style, size).layout(paragraphs)
     end
 
-    def draw_text_blocks(layout, x:, y:, size: 12)
-      layout.blocks.each { |block| draw_block(block, x:, y:, size:) }
+    def draw_text_blocks(layout, x:, y:, size: nil)
+      validate_layout_size(layout.blocks.map(&:text_layout), size)
+      layout.blocks.each { |block| draw_block(block, x:, y:) }
     end
 
     # Draws one measured paragraph from its top edge and returns its final bottom edge.
-    def draw_paragraph(layout, x:, y:, size: 12)
+    def draw_paragraph(layout, x:, y:, size: nil)
+      text_layouts = layout.blocks.map(&:text_layout)
+      validate_layout_size(text_layouts, size)
+      font_size = text_layouts.first.font_size
       paginator = Layout::ParagraphPaginator.new
       pages = paginator.paginate(layout, first_height: available_height(y), page_height: available_height(content_top))
       draw_page_fragments(pages, top: y) do |fragment, top|
-        draw_text_blocks(fragment, x:, y: top - size, size:)
+        draw_text_blocks(fragment, x:, y: top - font_size)
         top - fragment.height
       end
     end
@@ -60,7 +64,7 @@ module Kumihan
     # x and y are the table's upper-left corner in PDF coordinates.
     def table(rows, x:, y:, columns:, **style)
       layout = measure_table(rows, columns:, **style)
-      draw_table(layout, x:, y:, size: style.fetch(:size, 12))
+      draw_table(layout, x:, y:)
       layout
     end
 
@@ -116,16 +120,27 @@ module Kumihan
     end
 
     # Returns the table's bottom edge on the current (last) page.
-    def draw_table(layout, x:, y:, size: 12)
+    def draw_table(layout, x:, y:, size: nil)
+      validate_layout_size(table_text_layouts(layout), size)
       paginator = Layout::TablePaginator.new(first_height: available_height(y),
                                              continuation_height: available_height(content_top))
       pages = paginator.paginate(layout.rows, header: layout.header)
       draw_page_fragments(pages, top: y) do |page_rows, top|
-        draw_table_page(page_rows, x:, top:, size:)
+        draw_table_page(page_rows, x:, top:)
       end
     end
 
     private
+
+    def table_text_layouts(layout)
+      [layout.header, *layout.rows].compact.flat_map { |row| row.cells.map(&:text_layout) }
+    end
+
+    def validate_layout_size(text_layouts, size)
+      return if size.nil? || text_layouts.all? { |text| text.font_size == size }
+
+      raise Error, "Drawing font size must match the measured layout"
+    end
 
     def content_top
       current_page.height - PAGE_MARGIN
@@ -143,20 +158,20 @@ module Kumihan
       top
     end
 
-    def draw_table_page(rows, x:, top:, size:)
+    def draw_table_page(rows, x:, top:)
       rows.each do |row|
-        draw_table_row(row, x:, top:, size:)
+        draw_table_row(row, x:, top:)
         top -= row.height
       end
       top
     end
 
-    def draw_table_row(row, x:, top:, size:)
+    def draw_table_row(row, x:, top:)
       row.cells.each do |cell|
         left = x + cell.x_offset
         rect(x: left, y: top - row.height, width: cell.width, height: row.height)
         padding = Layout::TableLayout::PADDING
-        draw_text_box(cell.text_layout, x: left + padding, y: top - padding - size, size:)
+        draw_text_box(cell.text_layout, x: left + padding, y: top - padding - cell.text_layout.font_size)
       end
     end
 
@@ -166,9 +181,9 @@ module Kumihan
       Layout::BlockLayout.new(text_box, **box_style)
     end
 
-    def draw_block(block, x:, y:, size:)
-      draw_block_border(block.border_box, x:, top: y + size) if block.border_box
-      draw_text_box(block.text_layout, x: x + block.x_offset, y: y - block.y_offset, size:)
+    def draw_block(block, x:, y:)
+      draw_block_border(block.border_box, x:, top: y + block.text_layout.font_size) if block.border_box
+      draw_text_box(block.text_layout, x: x + block.x_offset, y: y - block.y_offset)
     end
 
     def draw_block_border(box, x:, top:)
@@ -182,11 +197,11 @@ module Kumihan
       Layout::TextBox.new(**style, metrics: @font.metrics, font_size: size)
     end
 
-    def draw_text_box(layout, x:, y:, size:)
+    def draw_text_box(layout, x:, y:)
       layout.lines.each_with_index do |line, index|
         next if line.text.empty?
 
-        text(line.text, x: x + line.x_offset, y: y - (index * layout.line_height), size:)
+        text(line.text, x: x + line.x_offset, y: y - (index * layout.line_height), size: layout.font_size)
       end
     end
 

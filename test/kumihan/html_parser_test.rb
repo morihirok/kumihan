@@ -95,6 +95,37 @@ class KumihanHtmlParserTest < Minitest::Test
     assert_raises(Kumihan::Error) { parser.parse('<p style="page-break-before: left">A</p>') }
   end
 
+  def test_inherits_text_properties_and_prefers_child_rules
+    blocks = parser.parse(<<~HTML)
+      <style>.parent { font-size: 18pt; line-height: 30pt; text-align: right } p { font-size: 12pt }</style>
+      <div class="parent"><div><h1>Title</h1><p style="padding: 4pt">Text</p></div></div>
+    HTML
+
+    assert_equal({ size: 18, line_height: 30, align: "right" }, blocks.first.style)
+    assert_equal({ size: 12, line_height: 30, align: "right", padding: 4 }, blocks.last.style)
+  end
+
+  def test_does_not_inherit_width_or_padding
+    blocks = parser.parse('<p style="width: 20pt; padding: 4pt">A</p><p>B</p>')
+
+    assert_empty blocks.last.style
+    assert_raises(Kumihan::Error) { parser.parse('<div style="padding: 4pt"><p>A</p></div>') }
+  end
+
+  def test_inherits_through_table_sections_and_overrides_on_cells
+    table = parser.parse(<<~HTML).first
+      <div style="font-size: 18pt; line-height: 30pt">
+        <table><tbody style="text-align: right">
+          <tr><td>A</td><td style="font-size: 12pt">B</td></tr>
+        </tbody></table>
+      </div>
+    HTML
+
+    assert_equal [18, 12], table.rows.first.map(&:font_size)
+    assert_equal [30, 30], table.rows.first.map(&:line_height)
+    assert_equal %w[right right], table.rows.first.map(&:align)
+  end
+
   private
 
   def parser

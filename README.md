@@ -62,6 +62,10 @@ Use inline `text-align` on a `th` or `td` to align the text in that cell.
 Top-level `<style>` blocks support single tag and class selectors for
 headings, paragraphs, and cells. Class rules override tag rules, and inline
 styles override both. Later rules win at the same priority.
+Text size, line height, and alignment inherit through div containers and table
+structures. A child's own declarations take precedence over inherited values.
+Cells also accept font-size and line-height. Div containers accept these three
+text properties; their own box styles are not yet supported.
 Render ERB in your application before passing the generated HTML to Kumihan.
 
 ```sh

@@ -9,10 +9,11 @@ module Kumihan
     class Parser
       PARAGRAPH_TAGS = %w[h1 h2 p].freeze
       STYLE_ATTRIBUTES = %w[style class].freeze
+      INHERITED_KEYS = %i[size line_height align].freeze
       Paragraph = Data.define(:tag, :text, :style)
       PAGE_BREAK_KEYS = %i[page_break_before page_break_after].freeze
       Table = Data.define(:header, :rows, :column_widths, :style)
-      Cell = Data.define(:text, :width, :align)
+      Cell = Data.define(:text, :width, :align, :font_size, :line_height)
 
       def parse(source)
         validate_source(source)
@@ -41,8 +42,11 @@ module Kumihan
       end
 
       def resolve_style(element)
-        @stylesheet.resolve(tag: element.name, classes: element.attributes["class"].to_s.split,
-                            inline: element.attributes["style"])
+        parent = element.parent
+        inherited = parent.is_a?(REXML::Element) ? resolve_style(parent).slice(*INHERITED_KEYS) : {}
+        own = @stylesheet.resolve(tag: element.name, classes: element.attributes["class"].to_s.split,
+                                  inline: element.attributes["style"])
+        inherited.merge(own).freeze
       end
 
       def validate_source(source)
@@ -54,15 +58,24 @@ module Kumihan
 
       def parse_block(element)
         case tag(element, allowed_attributes: block_attributes(element))
-        when "div" then children(element).flat_map { |child| parse_block(child) }
+        when "div" then parse_container(element)
         when *PARAGRAPH_TAGS then [parse_paragraph(element)]
         when "table" then [parse_table(element)]
         else raise Error, "Unsupported HTML block <#{element.name}>"
         end
       end
 
+      def parse_container(element)
+        validate_style_keys(resolve_style(element), INHERITED_KEYS, "div")
+        children(element).flat_map { |child| parse_block(child) }
+      end
+
+      def validate_style_keys(style, allowed, label)
+        raise Error, "Unsupported CSS properties on #{label}" unless (style.keys - allowed).empty?
+      end
+
       def block_attributes(element)
-        PARAGRAPH_TAGS.include?(element.name) || element.name == "table" ? STYLE_ATTRIBUTES : []
+        (%w[div table] + PARAGRAPH_TAGS).include?(element.name) ? STYLE_ATTRIBUTES : []
       end
 
       def parse_paragraph(element)
@@ -79,10 +92,9 @@ module Kumihan
 
       def table_style(element)
         style = resolve_style(element)
-        raise Error, "Tables support only CSS page-break-before and page-break-after" unless
-          (style.keys - PAGE_BREAK_KEYS).empty?
+        validate_style_keys(style, PAGE_BREAK_KEYS + INHERITED_KEYS, "table")
 
-        style
+        style.slice(*PAGE_BREAK_KEYS)
       end
 
       def build_table(header, rows, style)
@@ -107,7 +119,7 @@ module Kumihan
       end
 
       def parse_header(section)
-        tag(section)
+        validate_table_container(section)
         rows = children(section)
         raise Error, "<thead> must contain one row" unless rows.one?
 
@@ -115,15 +127,21 @@ module Kumihan
       end
 
       def parse_body(element)
-        return children(element).map { |row| parse_row(row, "td") } if tag(element) == "tbody"
+        return children(element).map { |row| parse_row(row, "td") } if validate_table_container(element) == "tbody"
 
         [parse_row(element, "td")]
       end
 
       def parse_row(element, cell_tag)
-        raise Error, "Expected <tr> in table" unless tag(element) == "tr"
+        raise Error, "Expected <tr> in table" unless validate_table_container(element) == "tr"
 
         children(element).map { |cell| parse_cell(cell, cell_tag) }
+      end
+
+      def validate_table_container(element)
+        name = tag(element, allowed_attributes: STYLE_ATTRIBUTES)
+        validate_style_keys(resolve_style(element), INHERITED_KEYS, name)
+        name
       end
 
       def parse_cell(cell, cell_tag)
@@ -131,9 +149,9 @@ module Kumihan
         raise Error, "Expected <#{cell_tag}> in table row" unless actual_tag == cell_tag
 
         style = resolve_style(cell)
-        raise Error, "Table cells support only CSS width and text-align" unless (style.keys - %i[width align]).empty?
+        validate_style_keys(style, [:width, *INHERITED_KEYS], "table cell")
 
-        Cell.new(inline_text(cell), style[:width], style[:align])
+        Cell.new(inline_text(cell), style[:width], style[:align], style[:size], style[:line_height])
       end
 
       def inline_text(element)

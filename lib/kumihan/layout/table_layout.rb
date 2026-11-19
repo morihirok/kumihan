@@ -8,7 +8,18 @@ module Kumihan
     class TableLayout
       PADDING = 4
       Column = Data.define(:x_offset, :width, :text_box)
-      CellText = Data.define(:text, :align)
+      # Text and optional per-cell overrides for table measurement.
+      class CellText
+        attr_reader :text, :align, :font_size, :line_height
+
+        def initialize(text, align, font_size: nil, line_height: nil)
+          @text = text
+          @align = align
+          @font_size = font_size
+          @line_height = line_height
+          freeze
+        end
+      end
       Cell = Data.define(:x_offset, :width, :text_layout)
       Row = Data.define(:cells, :y_offset, :height)
       Result = Data.define(:rows, :height, :header)
@@ -68,12 +79,13 @@ module Kumihan
       def layout_cell(column, value)
         return column.text_box.layout(value) unless value.is_a?(CellText)
 
-        box = value.align.to_s == "left" ? column.text_box : text_box(column.width, align: value.align)
+        box = text_box(column.width, align: value.align, font_size: value.font_size || @font_size,
+                                     line_height: value.line_height)
         box.layout(value.text)
       end
 
-      def text_box(width, align: :left)
-        TextBox.new(metrics: @metrics, font_size: @font_size, width: width - (2 * PADDING), align:)
+      def text_box(width, **style)
+        TextBox.new(metrics: @metrics, font_size: @font_size, width: width - (2 * PADDING), **style)
       end
 
       def cell_height(text_layout)

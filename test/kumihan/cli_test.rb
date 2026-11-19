@@ -317,6 +317,18 @@ class KumihanCLITest < Minitest::Test
     end
   end
 
+  def test_html_inherited_size_and_line_height_affect_table_rows
+    pdf = render_html(<<~HTML, "--width", "100")
+      <div style="font-size: 24pt; line-height: 40pt; text-align: right">
+        <table><tr><td>1<br />2</td></tr></table>
+      </div>
+    HTML
+
+    assert_includes pdf_page_contents(pdf).first, "/F1 24 Tf"
+    assert_includes pdf_page_contents(pdf).first, "72 632 100 88 re S"
+    assert_includes pdf_page_contents(pdf).first, "652 Td <0002> Tj"
+  end
+
   private
 
   def encoded_pages(pdf)

@@ -64,7 +64,10 @@ module Kumihan
       end
 
       def table_cells(row)
-        row.map { |cell| Layout::TableLayout::CellText.new(cell.text, cell.align || :left) }
+        row.map do |cell|
+          Layout::TableLayout::CellText.new(cell.text, cell.align || :left,
+                                            font_size: cell.font_size, line_height: cell.line_height)
+        end
       end
 
       def resolve_columns(widths)

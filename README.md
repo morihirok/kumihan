@@ -63,6 +63,9 @@ Use `colspan` to merge adjacent columns. Set CSS column widths on cells
 that span a single column.
 Table cells accept `background-color` with `#RGB`, `#RRGGBB`, or `transparent`.
 The `background` shorthand accepts the same color-only values.
+Cells also accept uniform `padding` and `border`, such as
+`padding: 2pt; border: 1pt solid` or `border: none`. Their widths
+include padding and any explicit border.
 Top-level `<style>` blocks support single tag and class selectors for
 headings, paragraphs, and cells. Class rules override tag rules, and inline
 styles override both. Later rules win at the same priority.

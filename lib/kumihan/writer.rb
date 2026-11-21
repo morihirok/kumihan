@@ -170,8 +170,8 @@ module Kumihan
       row.cells.each do |cell|
         left = x + cell.x_offset
         draw_cell_box(cell, x: left, y: top - row.height, height: row.height)
-        padding = Layout::TableLayout::PADDING
-        draw_text_box(cell.text_layout, x: left + padding, y: top - padding - cell.text_layout.font_size)
+        inset = cell.inset
+        draw_text_box(cell.text_layout, x: left + inset, y: top - inset - cell.text_layout.font_size)
       end
     end
 
@@ -179,7 +179,16 @@ module Kumihan
       if cell.background
         current_page.content_stream.fill_rect(x:, y:, width: cell.width, height:, color: cell.background)
       end
-      rect(x:, y:, width: cell.width, height:)
+      draw_cell_border(x:, y:, width: cell.width, height:, border: cell.border)
+    end
+
+    def draw_cell_border(x:, y:, width:, height:, border:)
+      return rect(x:, y:, width:, height:) if border.nil?
+      return if border.zero?
+
+      half = border / 2
+      current_page.content_stream.rect(x: x + half, y: y + half, width: width - border,
+                                       height: height - border, stroke_width: border)
     end
 
     def build_block_layout(style, size)

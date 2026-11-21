@@ -15,7 +15,7 @@ module Kumihan
       Paragraph = Data.define(:tag, :text, :style)
       PAGE_BREAK_KEYS = %i[page_break_before page_break_after].freeze
       Table = Data.define(:header, :rows, :column_widths, :style)
-      Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background)
+      Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background, :padding, :border)
 
       def parse(source)
         validate_source(source)
@@ -156,7 +156,7 @@ module Kumihan
         raise Error, "Expected <#{cell_tag}> in table row" unless actual_tag == cell_tag
 
         style = resolve_style(cell)
-        validate_style_keys(style, [:width, :background, *INHERITED_KEYS], "table cell")
+        validate_style_keys(style, [:width, :background, :padding, :border, *INHERITED_KEYS], "table cell")
 
         build_cell(cell, style)
       end
@@ -166,7 +166,7 @@ module Kumihan
         raise Error, "Set CSS width on single-column cells" if span > 1 && style.key?(:width)
 
         Cell.new(inline_text(cell), style[:width], style[:align], style[:size], style[:line_height], span,
-                 style[:background])
+                 style[:background], style[:padding], style[:border])
       end
 
       def column_span(raw)

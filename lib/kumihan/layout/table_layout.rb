@@ -7,10 +7,10 @@ module Kumihan
     # Measures fixed-width columns before placing each row.
     class TableLayout
       PADDING = 4
-      Column = Data.define(:x_offset, :width, :text_box)
+      Column = Data.define(:x_offset, :width)
       # Text and optional per-cell overrides for table measurement.
       class CellText
-        attr_reader :text, :align, :font_size, :line_height, :colspan, :background
+        attr_reader :text, :align, :font_size, :line_height, :colspan, :background, :padding, :border
 
         def initialize(text, align, colspan: 1, **style)
           raise Error, "colspan must be a positive integer" unless colspan.is_a?(Integer) && colspan.positive?
@@ -24,13 +24,26 @@ module Kumihan
 
         private
 
-        def initialize_style(font_size: nil, line_height: nil, background: nil)
+        def initialize_style(font_size: nil, line_height: nil, background: nil, padding: nil, border: nil)
           @font_size = font_size
           @line_height = line_height
           @background = background
+          @padding = padding.nil? ? PADDING : nonnegative_points(padding)
+          @border = nonnegative_points(border) unless border.nil?
+        end
+
+        def nonnegative_points(value)
+          points = Float(value, exception: false)
+          return points if points&.finite? && !points.negative?
+
+          raise Error, "Cell padding and border must be nonnegative finite lengths"
         end
       end
-      Cell = Data.define(:x_offset, :width, :text_layout, :background)
+      Cell = Data.define(:x_offset, :width, :text_layout, :background, :inset, :border) do
+        def height
+          [text_layout.height, text_layout.line_height].max + (2 * inset)
+        end
+      end
       Row = Data.define(:cells, :y_offset, :height)
       Result = Data.define(:rows, :height, :header)
 
@@ -59,7 +72,7 @@ module Kumihan
         x_offset = 0
         widths.map do |value|
           width = column_width(value)
-          column = Column.new(x_offset, width, text_box(width))
+          column = Column.new(x_offset, width)
           x_offset += width
           column
         end
@@ -67,15 +80,14 @@ module Kumihan
 
       def column_width(value)
         width = Float(value, exception: false)
-        return width if width&.finite? && width > 2 * PADDING
+        return width if width&.finite? && width.positive?
 
-        raise Error, "Table column widths must be finite and greater than #{2 * PADDING} pt"
+        raise Error, "Table column widths must be positive finite lengths"
       end
 
       def measure_row(values, offset)
         cells = measure_cells(values)
-        height = cells.map { |cell| cell_height(cell.text_layout) }.max
-        Row.new(cells.freeze, offset, height + (2 * PADDING))
+        Row.new(cells.freeze, offset, cells.map(&:height).max)
       end
 
       def measure_cells(values)
@@ -91,26 +103,19 @@ module Kumihan
       end
 
       def measure_cell(columns, value)
-        first = columns.first
+        value = CellText.new(value, :left) unless value.is_a?(CellText)
         width = columns.sum(&:width)
-        background = value.background if value.is_a?(CellText)
-        Cell.new(first.x_offset, width, layout_cell(first, width, value), background)
+        inset = value.padding + (value.border || 0)
+        text = layout_cell(width - (2 * inset), value)
+        Cell.new(columns.first.x_offset, width, text, value.background, inset, value.border)
       end
 
-      def layout_cell(column, width, value)
-        return column.text_box.layout(value) unless value.is_a?(CellText)
+      def layout_cell(width, value)
+        raise Error, "Table cell has no content width after padding and border" unless width.positive?
 
-        box = text_box(width, align: value.align, font_size: value.font_size || @font_size,
-                              line_height: value.line_height)
+        box = TextBox.new(metrics: @metrics, width:, align: value.align, font_size: value.font_size || @font_size,
+                          line_height: value.line_height)
         box.layout(value.text)
-      end
-
-      def text_box(width, **style)
-        TextBox.new(metrics: @metrics, font_size: @font_size, width: width - (2 * PADDING), **style)
-      end
-
-      def cell_height(text_layout)
-        [text_layout.height, text_layout.line_height].max
       end
     end
   end

@@ -353,6 +353,19 @@ class KumihanCLITest < Minitest::Test
     assert_includes second, "q 0.07059 0.20392 0.33725 rg"
   end
 
+  def test_html_cell_padding_and_border_affect_wrapping_and_drawing
+    pdf = render_html(<<~HTML, "--width", "72")
+      <table><tr><td style="width: 32pt; padding: 4pt; border: 1pt solid">\u8acb\u6c42\u66f8</td>
+        <td style="padding: 0; border: none">123</td></tr></table>
+    HTML
+    page = pdf_page_contents(pdf).first
+
+    assert_includes page, "q 1 w 72.5 667.3 31 52.2 re S Q"
+    assert_includes page, "77 674.2 Td <0003> Tj"
+    assert_includes page, "104 708 Td <000400050006> Tj"
+    assert_equal 1, page.scan(" re S").size
+  end
+
   private
 
   def shaded_table

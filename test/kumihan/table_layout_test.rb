@@ -24,7 +24,7 @@ class KumihanTableLayoutTest < Minitest::Test
   end
 
   def test_rejects_a_column_with_no_room_for_text
-    assert_raises(Kumihan::Error) { table_layout(columns: [8]) }
+    assert_raises(Kumihan::Error) { table_layout(columns: [8]).layout([["A"]]) }
   end
 
   private

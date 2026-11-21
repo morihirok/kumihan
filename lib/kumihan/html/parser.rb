@@ -13,7 +13,7 @@ module Kumihan
       Paragraph = Data.define(:tag, :text, :style)
       PAGE_BREAK_KEYS = %i[page_break_before page_break_after].freeze
       Table = Data.define(:header, :rows, :column_widths, :style)
-      Cell = Data.define(:text, :width, :align, :font_size, :line_height)
+      Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan)
 
       def parse(source)
         validate_source(source)
@@ -105,17 +105,21 @@ module Kumihan
       end
 
       def column_widths(rows)
-        count = rows.first.length
-        unless count.positive? && rows.all? { |row| row.length == count }
-          raise Error, "HTML table rows must have the same nonzero number of cells"
-        end
-
-        rows.transpose.map do |cells|
-          widths = cells.filter_map(&:width).uniq
+        grid = rows.map { |row| row.flat_map { |cell| [cell.width, *Array.new(cell.colspan - 1)] } }
+        validate_column_grid(grid)
+        grid.transpose.map do |cells|
+          widths = cells.compact.uniq
           raise Error, "Conflicting CSS widths in the same table column" if widths.length > 1
 
           widths.first
         end
+      end
+
+      def validate_column_grid(rows)
+        count = rows.first.length
+        return if count.positive? && rows.all? { |row| row.length == count }
+
+        raise Error, "HTML table rows must cover the same nonzero number of columns"
       end
 
       def parse_header(section)
@@ -145,13 +149,29 @@ module Kumihan
       end
 
       def parse_cell(cell, cell_tag)
-        actual_tag = tag(cell, allowed_attributes: STYLE_ATTRIBUTES)
+        actual_tag = tag(cell, allowed_attributes: [*STYLE_ATTRIBUTES, "colspan"])
         raise Error, "Expected <#{cell_tag}> in table row" unless actual_tag == cell_tag
 
         style = resolve_style(cell)
         validate_style_keys(style, [:width, *INHERITED_KEYS], "table cell")
 
-        Cell.new(inline_text(cell), style[:width], style[:align], style[:size], style[:line_height])
+        build_cell(cell, style)
+      end
+
+      def build_cell(cell, style)
+        span = column_span(cell.attributes["colspan"])
+        raise Error, "Set CSS width on single-column cells" if span > 1 && style.key?(:width)
+
+        Cell.new(inline_text(cell), style[:width], style[:align], style[:size], style[:line_height], span)
+      end
+
+      def column_span(raw)
+        return 1 unless raw
+
+        span = raw.to_i if raw.match?(/\A[0-9]{1,4}\z/)
+        return span if span&.between?(1, 1000)
+
+        raise Error, "colspan must be an integer from 1 to 1000"
       end
 
       def inline_text(element)

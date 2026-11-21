@@ -10,13 +10,16 @@ module Kumihan
       Column = Data.define(:x_offset, :width, :text_box)
       # Text and optional per-cell overrides for table measurement.
       class CellText
-        attr_reader :text, :align, :font_size, :line_height
+        attr_reader :text, :align, :font_size, :line_height, :colspan
 
-        def initialize(text, align, font_size: nil, line_height: nil)
+        def initialize(text, align, font_size: nil, line_height: nil, colspan: 1)
+          raise Error, "colspan must be a positive integer" unless colspan.is_a?(Integer) && colspan.positive?
+
           @text = text
           @align = align
           @font_size = font_size
           @line_height = line_height
+          @colspan = colspan
           freeze
         end
       end
@@ -69,18 +72,28 @@ module Kumihan
       end
 
       def measure_cells(values)
-        raise Error, "Table rows must have #{@columns.length} cells" unless values.length == @columns.length
+        spans = values.map { |value| value.is_a?(CellText) ? value.colspan : 1 }
+        raise Error, "Table rows must cover #{@columns.length} columns" unless spans.sum == @columns.length
 
-        @columns.zip(values).map do |column, value|
-          Cell.new(column.x_offset, column.width, layout_cell(column, value))
+        column_index = 0
+        values.zip(spans).map do |value, span|
+          columns = @columns.slice(column_index, span)
+          column_index += span
+          measure_cell(columns, value)
         end
       end
 
-      def layout_cell(column, value)
+      def measure_cell(columns, value)
+        first = columns.first
+        width = columns.sum(&:width)
+        Cell.new(first.x_offset, width, layout_cell(first, width, value))
+      end
+
+      def layout_cell(column, width, value)
         return column.text_box.layout(value) unless value.is_a?(CellText)
 
-        box = text_box(column.width, align: value.align, font_size: value.font_size || @font_size,
-                                     line_height: value.line_height)
+        box = text_box(width, align: value.align, font_size: value.font_size || @font_size,
+                              line_height: value.line_height)
         box.layout(value.text)
       end
 

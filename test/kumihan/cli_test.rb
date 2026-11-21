@@ -329,6 +329,20 @@ class KumihanCLITest < Minitest::Test
     assert_includes pdf_page_contents(pdf).first, "652 Td <0002> Tj"
   end
 
+  def test_html_colspan_draws_one_rectangle_across_two_columns
+    pdf = render_html(<<~HTML, "--width", "100")
+      <table>
+        <tr><td style="width: 20pt">1</td><td>2</td><td>3</td></tr>
+        <tr><td colspan="2">123</td><td>1</td></tr>
+      </table>
+    HTML
+
+    page = pdf_page_contents(pdf).first
+    assert_includes page, "72 675.2 60 22.4 re S"
+    assert_includes page, "132 675.2 40 22.4 re S"
+    assert_equal 5, page.scan(" re S").size
+  end
+
   private
 
   def encoded_pages(pdf)

@@ -126,6 +126,12 @@ class KumihanHtmlParserTest < Minitest::Test
     assert_equal %w[right right], table.rows.first.map(&:align)
   end
 
+  def test_rejects_invalid_colspan_and_inconsistent_row_coverage
+    assert_raises(Kumihan::Error) { parser.parse('<table><tr><td colspan="0">A</td></tr></table>') }
+    source = '<table><tr><td colspan="2">A</td></tr><tr><td>B</td></tr></table>'
+    assert_raises(Kumihan::Error) { parser.parse(source) }
+  end
+
   private
 
   def parser

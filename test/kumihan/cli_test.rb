@@ -366,6 +366,20 @@ class KumihanCLITest < Minitest::Test
     assert_equal 1, page.scan(" re S").size
   end
 
+  def test_borderless_columns_align_and_clear_space_for_the_following_table
+    pdf = render_html(<<~HTML, "--width", "100")
+      <table><tr><td style="width: 40pt; padding: 0; border: none">\u8acb\u6c42\u66f8\u8acb\u6c42\u66f8</td>
+        <td style="padding: 0; border: none">1</td></tr></table>
+      <table><tr><td>2</td></tr></table>
+    HTML
+    page = pdf_page_contents(pdf).first
+
+    assert_includes page, "112 708 Td <0004> Tj"
+    assert_includes page, "72 693.6 Td <000100020003> Tj"
+    assert_includes page, "76 669.2 Td <0005> Tj"
+    assert_equal 1, page.scan(" re S").size
+  end
+
   private
 
   def shaded_table

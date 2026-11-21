@@ -10,20 +10,27 @@ module Kumihan
       Column = Data.define(:x_offset, :width, :text_box)
       # Text and optional per-cell overrides for table measurement.
       class CellText
-        attr_reader :text, :align, :font_size, :line_height, :colspan
+        attr_reader :text, :align, :font_size, :line_height, :colspan, :background
 
-        def initialize(text, align, font_size: nil, line_height: nil, colspan: 1)
+        def initialize(text, align, colspan: 1, **style)
           raise Error, "colspan must be a positive integer" unless colspan.is_a?(Integer) && colspan.positive?
 
           @text = text
           @align = align
-          @font_size = font_size
-          @line_height = line_height
           @colspan = colspan
+          initialize_style(**style)
           freeze
         end
+
+        private
+
+        def initialize_style(font_size: nil, line_height: nil, background: nil)
+          @font_size = font_size
+          @line_height = line_height
+          @background = background
+        end
       end
-      Cell = Data.define(:x_offset, :width, :text_layout)
+      Cell = Data.define(:x_offset, :width, :text_layout, :background)
       Row = Data.define(:cells, :y_offset, :height)
       Result = Data.define(:rows, :height, :header)
 
@@ -86,7 +93,8 @@ module Kumihan
       def measure_cell(columns, value)
         first = columns.first
         width = columns.sum(&:width)
-        Cell.new(first.x_offset, width, layout_cell(first, width, value))
+        background = value.background if value.is_a?(CellText)
+        Cell.new(first.x_offset, width, layout_cell(first, width, value), background)
       end
 
       def layout_cell(column, width, value)

@@ -32,12 +32,13 @@ module Kumihan
       @commands << (stroke_width ? "q #{format_number(stroke_width)} w #{command} Q" : command)
     end
 
-    def fill_rect(x:, y:, width:, height:)
-      @commands << [
+    def fill_rect(x:, y:, width:, height:, color: nil)
+      command = [
         "#{format_number(x)} #{format_number(y)}",
         "#{format_number(width)} #{format_number(height)} re",
         "f"
       ].join(" ")
+      @commands << (color ? "q #{rgb_components(color)} rg #{command} Q" : command)
     end
 
     def line_width(width)
@@ -69,6 +70,10 @@ module Kumihan
     end
 
     private
+
+    def rgb_components(color)
+      color.map { |component| format("%.5f", component).sub(/\.?0+\z/, "") }.join(" ")
+    end
 
     def draw_text(operand, x:, y:, size:)
       @commands << "BT /F1 #{format_number(size)} Tf #{format_number(x)} #{format_number(y)} Td #{operand} Tj ET"

@@ -26,6 +26,22 @@ module Kumihan
       end
 
       def apply(style, property, value)
+        return style[:background] = background(value) if %w[background background-color].include?(property)
+
+        apply_layout(style, property, value)
+      end
+
+      def background(value)
+        return nil if value == "transparent"
+
+        case value
+        when /\A#[0-9a-f]{3}\z/ then value.delete_prefix("#").chars.map { |digit| digit.to_i(16).fdiv(15) }.freeze
+        when /\A#[0-9a-f]{6}\z/ then value.scan(/[0-9a-f]{2}/).map { |pair| pair.to_i(16).fdiv(255) }.freeze
+        else raise Error, "Background color must be #RGB, #RRGGBB, or transparent"
+        end
+      end
+
+      def apply_layout(style, property, value)
         case property
         when *LENGTH_KEYS.keys then style[LENGTH_KEYS.fetch(property)] = points(property, value)
         when "text-align" then style[:align] = alignment(value)

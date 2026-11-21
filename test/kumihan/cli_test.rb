@@ -343,7 +343,28 @@ class KumihanCLITest < Minitest::Test
     assert_equal 5, page.scan(" re S").size
   end
 
+  def test_html_repeats_header_background_without_coloring_other_cells
+    pdf = render_html(shaded_table, "--y", "120", "--width", "100")
+    first, second = pdf_page_contents(pdf)
+
+    assert_includes first, "q 0.93333 0.93333 0.93333 rg 72 97.6 100 22.4 re f Q"
+    assert_includes second, "q 0.93333 0.93333 0.93333 rg 72 747.49 100 22.4 re f Q"
+    assert_equal 1, first.scan(" re f Q").size
+    assert_includes second, "q 0.07059 0.20392 0.33725 rg"
+  end
+
   private
+
+  def shaded_table
+    <<~HTML
+      <style>th { background-color: #eee } td { background-color: #123456 }</style>
+      <table>
+        <thead><tr><th>No.</th></tr></thead>
+        <tr><td style="background-color: transparent">1</td></tr>
+        <tr><td>2</td></tr>
+      </table>
+    HTML
+  end
 
   def encoded_pages(pdf)
     pdf_page_contents(pdf).map { |page| page.scan(/<([0-9A-F]+)> Tj/).flatten }

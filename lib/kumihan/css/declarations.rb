@@ -27,6 +27,7 @@ module Kumihan
 
       def apply(style, property, value)
         return style[:background] = background(value) if %w[background background-color].include?(property)
+        return style[:border_color] = hex_color(value) if property == "border-color"
 
         apply_layout(style, property, value)
       end
@@ -34,10 +35,14 @@ module Kumihan
       def background(value)
         return nil if value == "transparent"
 
+        hex_color(value)
+      end
+
+      def hex_color(value)
         case value
         when /\A#[0-9a-f]{3}\z/ then value.delete_prefix("#").chars.map { |digit| digit.to_i(16).fdiv(15) }.freeze
         when /\A#[0-9a-f]{6}\z/ then value.scan(/[0-9a-f]{2}/).map { |pair| pair.to_i(16).fdiv(255) }.freeze
-        else raise Error, "Background color must be #RGB, #RRGGBB, or transparent"
+        else raise Error, "Color must be #RGB or #RRGGBB"
         end
       end
 

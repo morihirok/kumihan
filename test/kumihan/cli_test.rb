@@ -380,6 +380,20 @@ class KumihanCLITest < Minitest::Test
     assert_equal 1, page.scan(" re S").size
   end
 
+  def test_html_cell_border_color_is_scoped_to_its_stroke
+    pdf = render_html(<<~HTML, "--width", "100")
+      <table><tr>
+        <td style="border: 1pt solid; border-color: #ccc">1</td>
+        <td>2</td>
+      </tr></table>
+    HTML
+
+    page = pdf_page_contents(pdf).first
+    assert_includes page, "q 0.8 0.8 0.8 RG\nq 1 w 72.5 696.1 49 23.4 re S Q\nQ\nBT"
+    assert_includes page, "122 695.6 50 24.4 re S"
+    assert_equal 1, page.scan(" RG").size
+  end
+
   private
 
   def shaded_table

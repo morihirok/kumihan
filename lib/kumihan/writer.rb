@@ -179,7 +179,10 @@ module Kumihan
       if cell.background
         current_page.content_stream.fill_rect(x:, y:, width: cell.width, height:, color: cell.background)
       end
-      draw_cell_border(x:, y:, width: cell.width, height:, border: cell.border)
+      geometry = { x:, y:, width: cell.width, height:, border: cell.border }
+      return draw_cell_border(**geometry) unless cell.border_color
+
+      current_page.content_stream.with_stroke_color(cell.border_color) { draw_cell_border(**geometry) }
     end
 
     def draw_cell_border(x:, y:, width:, height:, border:)

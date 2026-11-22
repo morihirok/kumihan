@@ -68,7 +68,7 @@ module Kumihan
           Layout::TableLayout::CellText.new(cell.text, cell.align || :left,
                                             font_size: cell.font_size, line_height: cell.line_height,
                                             colspan: cell.colspan, background: cell.background,
-                                            padding: cell.padding, border: cell.border)
+                                            padding: cell.padding, border: cell.border, border_color: cell.border_color)
         end
       end
 

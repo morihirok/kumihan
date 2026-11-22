@@ -10,7 +10,7 @@ module Kumihan
       Column = Data.define(:x_offset, :width)
       # Text and optional per-cell overrides for table measurement.
       class CellText
-        attr_reader :text, :align, :font_size, :line_height, :colspan, :background, :padding, :border
+        attr_reader :text, :align, :font_size, :line_height, :colspan, :background, :padding, :border, :border_color
 
         def initialize(text, align, colspan: 1, **style)
           raise Error, "colspan must be a positive integer" unless colspan.is_a?(Integer) && colspan.positive?
@@ -24,12 +24,17 @@ module Kumihan
 
         private
 
-        def initialize_style(font_size: nil, line_height: nil, background: nil, padding: nil, border: nil)
+        def initialize_style(font_size: nil, line_height: nil, background: nil, padding: nil, **stroke)
           @font_size = font_size
           @line_height = line_height
           @background = background
           @padding = padding.nil? ? PADDING : nonnegative_points(padding)
+          initialize_stroke(**stroke)
+        end
+
+        def initialize_stroke(border: nil, border_color: nil)
           @border = nonnegative_points(border) unless border.nil?
+          @border_color = border_color
         end
 
         def nonnegative_points(value)
@@ -39,7 +44,7 @@ module Kumihan
           raise Error, "Cell padding and border must be nonnegative finite lengths"
         end
       end
-      Cell = Data.define(:x_offset, :width, :text_layout, :background, :inset, :border) do
+      Cell = Data.define(:x_offset, :width, :text_layout, :background, :inset, :border, :border_color) do
         def height
           [text_layout.height, text_layout.line_height].max + (2 * inset)
         end
@@ -107,7 +112,7 @@ module Kumihan
         width = columns.sum(&:width)
         inset = value.padding + (value.border || 0)
         text = layout_cell(width - (2 * inset), value)
-        Cell.new(columns.first.x_offset, width, text, value.background, inset, value.border)
+        Cell.new(columns.first.x_offset, width, text, value.background, inset, value.border, value.border_color)
       end
 
       def layout_cell(width, value)

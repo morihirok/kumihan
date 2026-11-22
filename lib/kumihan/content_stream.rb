@@ -45,6 +45,13 @@ module Kumihan
       @commands << "#{format_number(width)} w"
     end
 
+    def with_stroke_color(color)
+      @commands << "q #{rgb_components(color)} RG"
+      yield
+    ensure
+      @commands << "Q"
+    end
+
     def stroke_color(red:, green:, blue:)
       @commands << [
         format_number(red),

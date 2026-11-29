@@ -11,13 +11,14 @@ module Kumihan
       STYLE_ATTRIBUTES = %w[style class].freeze
       INHERITED_KEYS = %i[size line_height align].freeze
       CELL_STYLE_KEYS = [*INHERITED_KEYS, :width, :background, :padding, :border, :border_color].freeze
+      CELL_EDGE_KEYS = Css::Declarations::EDGE_KEYS.values.freeze
       PARAGRAPH_STYLE_KEYS = %i[size line_height align width margin padding border page_break_before
                                 page_break_after].freeze
       Paragraph = Data.define(:tag, :text, :style)
       PAGE_BREAK_KEYS = %i[page_break_before page_break_after].freeze
       Table = Data.define(:header, :rows, :column_widths, :style)
       Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background, :padding, :border,
-                         :border_color)
+                         :border_color, :edges)
 
       def parse(source)
         validate_source(source)
@@ -158,7 +159,7 @@ module Kumihan
         raise Error, "Expected <#{cell_tag}> in table row" unless actual_tag == cell_tag
 
         style = resolve_style(cell)
-        validate_style_keys(style, CELL_STYLE_KEYS, "table cell")
+        validate_style_keys(style, CELL_STYLE_KEYS + CELL_EDGE_KEYS, "table cell")
 
         build_cell(cell, style)
       end
@@ -167,8 +168,9 @@ module Kumihan
         span = column_span(cell.attributes["colspan"])
         raise Error, "Set CSS width on single-column cells" if span > 1 && style.key?(:width)
 
-        Cell.new(inline_text(cell), style[:width], style[:align], style[:size], style[:line_height], span,
-                 style[:background], style[:padding], style[:border], style[:border_color])
+        Cell.new(inline_text(cell), *style.values_at(:width, :align, :size, :line_height), span,
+                 *style.values_at(:background, :padding, :border, :border_color),
+                 style.slice(*CELL_EDGE_KEYS).freeze)
       end
 
       def column_span(raw)

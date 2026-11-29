@@ -170,8 +170,7 @@ module Kumihan
       row.cells.each do |cell|
         left = x + cell.x_offset
         draw_cell_box(cell, x: left, y: top - row.height, height: row.height)
-        inset = cell.inset
-        draw_text_box(cell.text_layout, x: left + inset, y: top - inset - cell.text_layout.font_size)
+        draw_cell_text(cell, x: left, top:)
       end
     end
 
@@ -179,10 +178,49 @@ module Kumihan
       if cell.background
         current_page.content_stream.fill_rect(x:, y:, width: cell.width, height:, color: cell.background)
       end
-      geometry = { x:, y:, width: cell.width, height:, border: cell.border }
-      return draw_cell_border(**geometry) unless cell.border_color
+      geometry = { x:, y:, width: cell.width, height: }
+      return draw_cell_edges(cell, geometry) unless cell.edges.empty?
 
-      current_page.content_stream.with_stroke_color(cell.border_color) { draw_cell_border(**geometry) }
+      draw_uniform_cell_border(geometry.merge(border: cell.border), cell.border_color)
+    end
+
+    def draw_cell_text(cell, x:, top:)
+      baseline = top - cell.insets[:top] - cell.text_layout.font_size
+      draw_text_box(cell.text_layout, x: x + cell.insets[:left], y: baseline)
+    end
+
+    def draw_uniform_cell_border(geometry, color)
+      return draw_cell_border(**geometry) unless color
+
+      current_page.content_stream.with_stroke_color(color) { draw_cell_border(**geometry) }
+    end
+
+    def draw_cell_edges(cell, geometry)
+      %i[top right bottom left].each do |side|
+        width, pattern, color = cell.edges.fetch(:"border_#{side}", [cell.border || 0, "solid"])
+        next if width.zero?
+
+        draw_edge(side, geometry, width:, pattern:, color: color || cell.border_color || [0, 0, 0])
+      end
+    end
+
+    def draw_edge(side, geometry, width:, pattern:, color:)
+      stripe = pattern == "double" ? width.fdiv(3) : width
+      offsets = pattern == "double" ? [0, width - stripe] : [0]
+      offsets.each do |offset|
+        box = edge_rectangle(side, geometry, offset, stripe)
+        current_page.content_stream.fill_rect(**box, color:)
+      end
+    end
+
+    def edge_rectangle(side, geometry, offset, stripe)
+      x, y, width, height = geometry.values_at(:x, :y, :width, :height)
+      case side
+      when :top then { x:, y: y + height - offset - stripe, width:, height: stripe }
+      when :right then { x: x + width - offset - stripe, y:, width: stripe, height: }
+      when :bottom then { x:, y: y + offset, width:, height: stripe }
+      when :left then { x: x + offset, y:, width: stripe, height: }
+      end
     end
 
     def draw_cell_border(x:, y:, width:, height:, border:)

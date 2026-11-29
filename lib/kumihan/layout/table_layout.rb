@@ -10,7 +10,8 @@ module Kumihan
       Column = Data.define(:x_offset, :width)
       # Text and optional per-cell overrides for table measurement.
       class CellText
-        attr_reader :text, :align, :font_size, :line_height, :colspan, :background, :padding, :border, :border_color
+        attr_reader :text, :align, :font_size, :line_height, :colspan, :background, :padding, :border, :border_color,
+                    :edges
 
         def initialize(text, align, colspan: 1, **style)
           raise Error, "colspan must be a positive integer" unless colspan.is_a?(Integer) && colspan.positive?
@@ -32,9 +33,10 @@ module Kumihan
           initialize_stroke(**stroke)
         end
 
-        def initialize_stroke(border: nil, border_color: nil)
+        def initialize_stroke(border: nil, border_color: nil, edges: {})
           @border = nonnegative_points(border) unless border.nil?
           @border_color = border_color
+          @edges = edges.dup.freeze
         end
 
         def nonnegative_points(value)
@@ -44,9 +46,9 @@ module Kumihan
           raise Error, "Cell padding and border must be nonnegative finite lengths"
         end
       end
-      Cell = Data.define(:x_offset, :width, :text_layout, :background, :inset, :border, :border_color) do
+      Cell = Data.define(:x_offset, :width, :text_layout, :background, :insets, :border, :border_color, :edges) do
         def height
-          [text_layout.height, text_layout.line_height].max + (2 * inset)
+          [text_layout.height, text_layout.line_height].max + insets[:top] + insets[:bottom]
         end
       end
       Row = Data.define(:cells, :y_offset, :height)
@@ -110,9 +112,17 @@ module Kumihan
       def measure_cell(columns, value)
         value = CellText.new(value, :left) unless value.is_a?(CellText)
         width = columns.sum(&:width)
-        inset = value.padding + (value.border || 0)
-        text = layout_cell(width - (2 * inset), value)
-        Cell.new(columns.first.x_offset, width, text, value.background, inset, value.border, value.border_color)
+        insets = cell_insets(value)
+        text = layout_cell(width - insets[:left] - insets[:right], value)
+        Cell.new(columns.first.x_offset, width, text, value.background, insets, value.border, value.border_color,
+                 value.edges)
+      end
+
+      def cell_insets(value)
+        %i[top right bottom left].to_h do |side|
+          width = value.edges.fetch(:"border_#{side}", [value.border || 0]).first
+          [side, value.padding + width]
+        end.freeze
       end
 
       def layout_cell(width, value)

@@ -67,6 +67,10 @@ Cells also accept uniform `padding` and `border`, such as
 `padding: 2pt; border: 1pt solid` or `border: none`. Their widths
 include padding and any explicit border.
 Use `border-color: #ccc` to set a cell's stroke color.
+Cell edges accept `border-top`, `border-right`, `border-bottom`, and
+`border-left` with values such as `3pt double #ccc`, `1pt solid`, or
+`none`. An edge overrides the uniform cell border. If only individual
+edges are specified, the other edges are left open.
 Top-level `<style>` blocks support single tag and class selectors for
 headings, paragraphs, and cells. Class rules override tag rules, and inline
 styles override both. Later rules win at the same priority.

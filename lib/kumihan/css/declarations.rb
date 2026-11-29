@@ -6,6 +6,7 @@ module Kumihan
     class Declarations
       LENGTH_KEYS = { "font-size" => :size, "line-height" => :line_height, "width" => :width }.freeze
       BREAK_KEYS = { "page-break-before" => :page_break_before, "page-break-after" => :page_break_after }.freeze
+      EDGE_KEYS = %w[top right bottom left].to_h { |side| ["border-#{side}", :"border_#{side}"] }.freeze
 
       def parse(source)
         source.to_s.split(";").each_with_object({}) do |declaration, style|
@@ -28,8 +29,20 @@ module Kumihan
       def apply(style, property, value)
         return style[:background] = background(value) if %w[background background-color].include?(property)
         return style[:border_color] = hex_color(value) if property == "border-color"
+        return style[EDGE_KEYS.fetch(property)] = edge_border(value) if EDGE_KEYS.key?(property)
 
         apply_layout(style, property, value)
+      end
+
+      def edge_border(value)
+        return [0, "solid"].freeze if value == "none"
+
+        width, pattern, color, extra = value.split
+        unless %w[solid double].include?(pattern) && !extra
+          raise Error, "Cell edge border must be none or a pt width followed by solid or double and optional hex color"
+        end
+
+        [spacing("border", width), pattern, color && hex_color(color)].freeze
       end
 
       def background(value)

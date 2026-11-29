@@ -394,6 +394,20 @@ class KumihanCLITest < Minitest::Test
     assert_equal 1, page.scan(" RG").size
   end
 
+  def test_html_cell_draws_double_top_and_solid_right_edges
+    pdf = render_html(<<~HTML, "--width", "100")
+      <table><tr>
+        <td style="border-top: 3pt double #ccc; border-right: 2pt solid">1</td>
+      </tr></table>
+    HTML
+    page = pdf_page_contents(pdf).first
+
+    assert_includes page, "q 0.8 0.8 0.8 rg 72 719 100 1 re f Q"
+    assert_includes page, "q 0.8 0.8 0.8 rg 72 717 100 1 re f Q"
+    assert_includes page, "q 0 0 0 rg 170 694.6 2 25.4 re f Q"
+    assert_includes page, "76 701 Td <0001> Tj"
+  end
+
   private
 
   def shaded_table

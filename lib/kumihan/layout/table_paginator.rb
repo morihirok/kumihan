@@ -9,28 +9,38 @@ module Kumihan
         @continuation_height = continuation_height
       end
 
-      def paginate(rows, header: nil)
-        return paginate_rows(rows, @first_height, @continuation_height) unless header
-        return paginate([header]) if rows.empty?
+      def paginate(rows, header: nil, repeat_header: true)
+        groups = rows.map { |row| [row] }
+        return paginate_groups(groups, @first_height, @continuation_height) unless header
+        return paginate([header]) if groups.empty?
+        return paginate_once(groups, header) unless repeat_header
 
-        pages = paginate_rows(rows, @first_height - header.height, @continuation_height - header.height)
+        pages = paginate_groups(groups, @first_height - header.height, @continuation_height - header.height)
         pages.each { |page| page.unshift(header) unless page.empty? }
       end
 
       private
 
-      def paginate_rows(rows, first_height, continuation_height)
-        remaining = first_height
-        rows.each_with_object([[]]) do |row, pages|
-          if exceeds?(row.height, remaining)
-            raise Error, "Not enough page space for table row" if exceeds?(row.height, continuation_height)
+      def paginate_once(groups, header)
+        groups.first.unshift(header)
+        paginate_groups(groups, @first_height, @continuation_height)
+      end
 
-            pages << []
-            remaining = continuation_height
-          end
-          pages.last << row
-          remaining -= row.height
+      def paginate_groups(groups, first_height, continuation_height)
+        remaining = first_height
+        groups.each_with_object([[]]) do |group, pages|
+          height = group.sum(&:height)
+          remaining = start_page(pages, height, continuation_height) if exceeds?(height, remaining)
+          pages.last.concat(group)
+          remaining -= height
         end
+      end
+
+      def start_page(pages, height, available)
+        raise Error, "Not enough page space for table row" if exceeds?(height, available)
+
+        pages << []
+        available
       end
 
       def exceeds?(height, available)

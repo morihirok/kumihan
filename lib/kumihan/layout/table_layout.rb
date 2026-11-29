@@ -52,7 +52,7 @@ module Kumihan
         end
       end
       Row = Data.define(:cells, :y_offset, :height)
-      Result = Data.define(:rows, :height, :header)
+      Result = Data.define(:rows, :height, :header, :repeat_header)
 
       def initialize(metrics:, columns:, font_size:)
         raise Error, "Expected at least one table column" if columns.empty?
@@ -62,7 +62,7 @@ module Kumihan
         @columns = build_columns(columns).freeze
       end
 
-      def layout(values, header: nil)
+      def layout(values, header: nil, repeat_header: true)
         header_row = measure_row(header, 0) if header
         height = header_row ? header_row.height : 0
         rows = values.map do |values_for_row|
@@ -70,7 +70,7 @@ module Kumihan
           height += row.height
           row
         end
-        Result.new(rows.freeze, height, header_row)
+        Result.new(rows.freeze, height, header_row, repeat_header)
       end
 
       private

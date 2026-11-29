@@ -16,7 +16,7 @@ module Kumihan
                                 page_break_after].freeze
       Paragraph = Data.define(:tag, :text, :style)
       PAGE_BREAK_KEYS = %i[page_break_before page_break_after].freeze
-      Table = Data.define(:header, :rows, :column_widths, :style)
+      Table = Data.define(:header, :rows, :column_widths, :style, :repeat_header)
       Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background, :padding, :border,
                          :border_color, :edges)
 
@@ -91,9 +91,11 @@ module Kumihan
 
       def parse_table(element)
         sections = children(element)
-        header = parse_header(sections.shift) if sections.first&.name == "thead"
+        section = sections.shift if sections.first&.name == "thead"
+        header = parse_header(section) if section
+        repeat_header = !section || resolve_style(section)[:display] != "table-row-group"
         rows = sections.flat_map { |section| parse_body(section) }
-        build_table(header, rows, table_style(element))
+        build_table(header, rows, table_style(element), repeat_header:)
       end
 
       def table_style(element)
@@ -103,11 +105,11 @@ module Kumihan
         style.slice(*PAGE_BREAK_KEYS)
       end
 
-      def build_table(header, rows, style)
+      def build_table(header, rows, style, repeat_header:)
         raise Error, "HTML table requires at least one body row" if rows.empty?
 
         widths = column_widths([header, *rows].compact)
-        Table.new(header, rows, widths, style)
+        Table.new(header, rows, widths, style, repeat_header)
       end
 
       def column_widths(rows)
@@ -129,7 +131,7 @@ module Kumihan
       end
 
       def parse_header(section)
-        validate_table_container(section)
+        validate_table_container(section, extra_styles: [:display])
         rows = children(section)
         raise Error, "<thead> must contain one row" unless rows.one?
 
@@ -148,9 +150,9 @@ module Kumihan
         children(element).map { |cell| parse_cell(cell, cell_tag) }
       end
 
-      def validate_table_container(element)
+      def validate_table_container(element, extra_styles: [])
         name = tag(element, allowed_attributes: STYLE_ATTRIBUTES)
-        validate_style_keys(resolve_style(element), INHERITED_KEYS, name)
+        validate_style_keys(resolve_style(element), INHERITED_KEYS + extra_styles, name)
         name
       end
 

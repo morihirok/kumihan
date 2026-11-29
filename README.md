@@ -50,6 +50,8 @@ You can interleave headings, paragraphs, and tables. Tables break between
 rows. Headings and paragraphs that fit on a fresh page move as whole
 blocks when necessary. Longer blocks split between lines, repeating any
 margin, padding, and border on each fragment.
+Set `display: table-row-group` on `thead` to show the header only on the
+first page of its table.
 Set `page-break-before: always` or `page-break-after: always` on headings,
 paragraphs, or tables to start a new page between blocks.
 Headings and paragraphs accept inline `font-size` and `line-height` in pt,

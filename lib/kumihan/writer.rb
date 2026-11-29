@@ -113,10 +113,10 @@ module Kumihan
       store.to_pdf(root: objects.catalog)
     end
 
-    def measure_table(rows, columns:, size: 12, header: nil)
+    def measure_table(rows, columns:, size: 12, header: nil, repeat_header: true)
       raise Error, "Tables require an embedded TrueType font" unless @font
 
-      Layout::TableLayout.new(metrics: @font.metrics, columns:, font_size: size).layout(rows, header:)
+      Layout::TableLayout.new(metrics: @font.metrics, columns:, font_size: size).layout(rows, header:, repeat_header:)
     end
 
     # Returns the table's bottom edge on the current (last) page.
@@ -124,7 +124,7 @@ module Kumihan
       validate_layout_size(table_text_layouts(layout), size)
       paginator = Layout::TablePaginator.new(first_height: available_height(y),
                                              continuation_height: available_height(content_top))
-      pages = paginator.paginate(layout.rows, header: layout.header)
+      pages = paginator.paginate(layout.rows, header: layout.header, repeat_header: layout.repeat_header)
       draw_page_fragments(pages, top: y) do |page_rows, top|
         draw_table_page(page_rows, x:, top:)
       end

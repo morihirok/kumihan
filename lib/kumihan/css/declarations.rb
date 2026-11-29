@@ -29,9 +29,16 @@ module Kumihan
       def apply(style, property, value)
         return style[:background] = background(value) if %w[background background-color].include?(property)
         return style[:border_color] = hex_color(value) if property == "border-color"
+        return style[:display] = header_display(value) if property == "display"
         return style[EDGE_KEYS.fetch(property)] = edge_border(value) if EDGE_KEYS.key?(property)
 
         apply_layout(style, property, value)
+      end
+
+      def header_display(value)
+        return value if %w[table-header-group table-row-group].include?(value)
+
+        raise Error, "display must be table-header-group or table-row-group"
       end
 
       def edge_border(value)

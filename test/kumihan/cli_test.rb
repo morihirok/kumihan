@@ -408,6 +408,17 @@ class KumihanCLITest < Minitest::Test
     assert_includes page, "76 701 Td <0001> Tj"
   end
 
+  def test_html_draws_nonrepeating_header_only_on_first_table_page
+    pdf = render_html(<<~HTML, "--y", "130", "--width", "100")
+      <style>thead { display: table-row-group }</style>
+      <table><thead><tr><th>No.</th></tr></thead>
+        <tr><td>1</td></tr><tr><td>2</td></tr>
+      </table>
+    HTML
+
+    assert_equal [%w[000100020003 0004], %w[0005]], encoded_pages(pdf)
+  end
+
   private
 
   def shaded_table

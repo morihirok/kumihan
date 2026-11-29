@@ -59,7 +59,7 @@ module Kumihan
         validate_page_width(x, columns.sum, "HTML table")
         rows = table.rows.map { |row| table_cells(row) }
         header = table_cells(table.header) if table.header
-        layout = @writer.measure_table(rows, columns:, size:, header:)
+        layout = @writer.measure_table(rows, columns:, size:, header:, repeat_header: table.repeat_header)
         @writer.draw_table(layout, x:, y:)
       end
 

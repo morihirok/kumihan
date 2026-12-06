@@ -49,7 +49,7 @@ module Kumihan
       end
 
       def validate_page_width(x, width, label)
-        return if x >= 0 && x + width <= Page::WIDTH + 1e-9
+        return if x >= 0 && x + width <= @writer.page_width + 1e-9
 
         raise Error, "#{label} exceeds the page width"
       end

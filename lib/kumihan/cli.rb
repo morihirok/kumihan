@@ -70,7 +70,6 @@ module Kumihan
     def default_pdf_options
       {
         x: 72,
-        y: 720,
         size: 12,
         blocks: [],
         debug_shapes: false,
@@ -92,6 +91,8 @@ module Kumihan
     end
 
     def define_page_options(opts, options)
+      opts.on("--page-width POINTS", Float) { |value| options[:page_width] = value }
+      opts.on("--page-height POINTS", Float) { |value| options[:page_height] = value }
       opts.on("--page-margin-top POINTS", Float) { |value| options[:page_margin_top] = value }
       opts.on("--page-margin-bottom POINTS", Float) { |value| options[:page_margin_bottom] = value }
     end
@@ -133,12 +134,20 @@ module Kumihan
     end
 
     def sample_pdf(options)
-      writer = Kumihan::Writer.new(**options.slice(:font_path, :page_margin_top, :page_margin_bottom))
+      writer = build_writer(options)
       draw_debug_shapes(writer) if options[:debug_shapes]
       draw_first_page(writer, options)
       write_second_page(writer, options) if options[:second_page]
 
       writer.render
+    end
+
+    def build_writer(options)
+      page_options = options.slice(:font_path, :page_width, :page_height, :page_margin_top, :page_margin_bottom)
+      writer = Kumihan::Writer.new(**page_options)
+      top = writer.page_height - options.fetch(:page_margin_top, Writer::PAGE_MARGIN)
+      options[:y] ||= options.key?(:page_height) ? [720, top].min : 720
+      writer
     end
 
     def draw_first_page(writer, options)
@@ -158,7 +167,8 @@ module Kumihan
     def draw_html(writer, options)
       source = File.read(options.fetch(:html), encoding: "UTF-8")
       elements = Html::Parser.new.parse(source)
-      Html::Renderer.new(writer, width: options.fetch(:width, 450)).draw(elements, **options.slice(:x, :y, :size))
+      width = options.fetch(:width) { [450, writer.page_width - options[:x]].min }
+      Html::Renderer.new(writer, width:).draw(elements, **options.slice(:x, :y, :size))
     rescue SystemCallError => e
       raise Error, "Cannot read HTML input: #{e.message}"
     end
@@ -199,6 +209,8 @@ module Kumihan
           --font PATH     Embed a standalone TrueType font.
           --x POINTS      Text x position in pt. Default: 72
           --y POINTS      Text y position in pt. Default: 720
+          --page-width POINTS, --page-height POINTS
+                          Set the PDF page dimensions in pt. Default: A4
           --page-margin-top POINTS
                           Top margin on continuation pages. Default: 72
           --page-margin-bottom POINTS

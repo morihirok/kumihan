@@ -434,6 +434,22 @@ class KumihanCLITest < Minitest::Test
     assert_cli_error("tmp/invalid-margins.pdf", "no usable height", "--page-margin-top", "842")
   end
 
+  def test_custom_page_size_controls_page_boxes_and_pagination
+    pdf = render_html("<table><tr><td>1</td></tr><tr><td>2</td></tr></table>",
+                      "--page-width", "100", "--page-height", "130", "--x", "10", "--y", "45",
+                      "--page-margin-top", "20", "--page-margin-bottom", "10")
+    assert_equal [%w[0001], %w[0002]], encoded_pages(pdf)
+    assert_equal 2, pdf.scan("/MediaBox [0 0 100 130]").size
+    assert_includes pdf_page_contents(pdf).last, "14 94 Td"
+  end
+
+  def test_small_page_defaults_keep_html_on_the_page
+    pdf = render_html("<p>1</p>", "--page-width", "100", "--page-height", "130",
+                      "--page-margin-top", "10", "--page-margin-bottom", "10")
+
+    assert_includes pdf_page_contents(pdf).first, "72 108 Td"
+  end
+
   private
 
   def shaded_table

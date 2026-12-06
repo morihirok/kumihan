@@ -55,6 +55,8 @@ first page of its table.
 Use `--page-margin-top` and `--page-margin-bottom` to set pagination margins
 in pt. The top margin applies to new pages created by layout, and `--y`
 sets the first block's position.
+Use `--page-width` and `--page-height` to select a custom paper size in pt.
+For 80 × 190 mm, use 226.77 × 538.58 pt.
 Set `page-break-before: always` or `page-break-after: always` on headings,
 paragraphs, or tables to start a new page between blocks.
 Headings and paragraphs accept inline `font-size` and `line-height` in pt,

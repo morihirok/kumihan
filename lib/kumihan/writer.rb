@@ -16,13 +16,14 @@ module Kumihan
     PdfObjects = Data.define(:catalog, :pages, :font, :page_entries)
     PageEntry = Data.define(:page, :object, :content)
 
-    def initialize(font_path: nil, page_margin_top: PAGE_MARGIN, page_margin_bottom: PAGE_MARGIN)
-      @page_margin_top = page_margin(page_margin_top)
-      @page_margin_bottom = page_margin(page_margin_bottom)
-      raise Error, "Page margins leave no usable height" if @page_margin_top + @page_margin_bottom >= Page::HEIGHT
+    attr_reader :page_width, :page_height
 
+    def initialize(font_path: nil, page_width: Page::WIDTH, page_height: Page::HEIGHT, **margins)
+      @page_width = page_dimension(page_width)
+      @page_height = page_dimension(page_height)
+      initialize_margins(**margins)
       @font = Font::EmbeddedTrueType.new(font_path) if font_path
-      @pages = [Page.new(font: @font)]
+      @pages = [build_page]
     end
 
     def text(value, x:, y:, size: 12)
@@ -97,7 +98,7 @@ module Kumihan
     end
 
     def new_page
-      Page.new(font: @font).tap { |page| @pages << page }
+      build_page.tap { |page| @pages << page }
     end
 
     def new_content_page
@@ -135,6 +136,23 @@ module Kumihan
     end
 
     private
+
+    def initialize_margins(page_margin_top: PAGE_MARGIN, page_margin_bottom: PAGE_MARGIN)
+      @page_margin_top = page_margin(page_margin_top)
+      @page_margin_bottom = page_margin(page_margin_bottom)
+      raise Error, "Page margins leave no usable height" if @page_margin_top + @page_margin_bottom >= @page_height
+    end
+
+    def build_page
+      Page.new(width: @page_width, height: @page_height, font: @font)
+    end
+
+    def page_dimension(value)
+      dimension = Float(value, exception: false)
+      return dimension if dimension&.finite? && dimension.positive?
+
+      raise Error, "Page dimensions must be positive finite lengths"
+    end
 
     def table_text_layouts(layout)
       [layout.header, *layout.rows].compact.flat_map { |row| row.cells.map(&:text_layout) }

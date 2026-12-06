@@ -16,7 +16,11 @@ module Kumihan
     PdfObjects = Data.define(:catalog, :pages, :font, :page_entries)
     PageEntry = Data.define(:page, :object, :content)
 
-    def initialize(font_path: nil)
+    def initialize(font_path: nil, page_margin_top: PAGE_MARGIN, page_margin_bottom: PAGE_MARGIN)
+      @page_margin_top = page_margin(page_margin_top)
+      @page_margin_bottom = page_margin(page_margin_bottom)
+      raise Error, "Page margins leave no usable height" if @page_margin_top + @page_margin_bottom >= Page::HEIGHT
+
       @font = Font::EmbeddedTrueType.new(font_path) if font_path
       @pages = [Page.new(font: @font)]
     end
@@ -143,11 +147,18 @@ module Kumihan
     end
 
     def content_top
-      current_page.height - PAGE_MARGIN
+      current_page.height - @page_margin_top
     end
 
     def available_height(top)
-      top - PAGE_MARGIN
+      top - @page_margin_bottom
+    end
+
+    def page_margin(value)
+      margin = Float(value, exception: false)
+      return margin if margin&.finite? && !margin.negative?
+
+      raise Error, "Page margins must be nonnegative finite lengths"
     end
 
     def draw_page_fragments(fragments, top:)

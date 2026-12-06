@@ -86,8 +86,14 @@ module Kumihan
         define_block_options(opts, options)
         define_table_options(opts, options)
         define_debug_options(opts, options)
+        define_page_options(opts, options)
         opts.on("--html PATH") { |path| options[:html] = path }
       end
+    end
+
+    def define_page_options(opts, options)
+      opts.on("--page-margin-top POINTS", Float) { |value| options[:page_margin_top] = value }
+      opts.on("--page-margin-bottom POINTS", Float) { |value| options[:page_margin_bottom] = value }
     end
 
     def define_table_options(opts, options)
@@ -127,7 +133,7 @@ module Kumihan
     end
 
     def sample_pdf(options)
-      writer = Kumihan::Writer.new(font_path: options[:font_path])
+      writer = Kumihan::Writer.new(**options.slice(:font_path, :page_margin_top, :page_margin_bottom))
       draw_debug_shapes(writer) if options[:debug_shapes]
       draw_first_page(writer, options)
       write_second_page(writer, options) if options[:second_page]
@@ -193,6 +199,10 @@ module Kumihan
           --font PATH     Embed a standalone TrueType font.
           --x POINTS      Text x position in pt. Default: 72
           --y POINTS      Text y position in pt. Default: 720
+          --page-margin-top POINTS
+                          Top margin on continuation pages. Default: 72
+          --page-margin-bottom POINTS
+                          Bottom margin for automatic pagination. Default: 72
           --size POINTS   Font size in pt. Default: 12
           --width POINTS  Wrap text to this width in pt (requires --font).
           --block TEXT    Append a paragraph on the first page (requires --width; repeatable).

@@ -419,6 +419,21 @@ class KumihanCLITest < Minitest::Test
     assert_equal [%w[000100020003 0004], %w[0005]], encoded_pages(pdf)
   end
 
+  def test_html_uses_configured_margins_for_continuation_pages
+    pdf = render_html(<<~HTML, "--y", "70", "--page-margin-top", "30", "--page-margin-bottom", "20")
+      <table><tr><td>1</td></tr><tr><td>2</td></tr><tr><td>3</td></tr></table><p>No.</p>
+    HTML
+    first, second = pdf_page_contents(pdf)
+
+    assert_equal [%w[0001 0002], %w[0003 000400050006]], encoded_pages(pdf)
+    assert_includes first, "76 54 Td"
+    assert_includes second, "76 795.89 Td"
+  end
+
+  def test_rejects_page_margins_that_leave_no_content_area
+    assert_cli_error("tmp/invalid-margins.pdf", "no usable height", "--page-margin-top", "842")
+  end
+
   private
 
   def shaded_table

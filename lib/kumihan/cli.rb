@@ -41,11 +41,17 @@ module Kumihan
 
     def write_pdf(arguments)
       options = parse_pdf_options(arguments)
-      pdf = sample_pdf(options)
-      FileUtils.mkdir_p(File.dirname(options[:output]))
-      File.binwrite(options[:output], pdf)
-      @stdout.puts "Wrote #{options[:output]}"
+      path = options.fetch(:output)
+      write_output(path, sample_pdf(options))
+      @stdout.puts "Wrote #{path}"
       0
+    end
+
+    def write_output(path, pdf)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.binwrite(path, pdf)
+    rescue SystemCallError, IOError => e
+      raise Error, "Cannot write PDF output: #{e.message}"
     end
 
     def parse_pdf_options(arguments)
@@ -69,8 +75,6 @@ module Kumihan
 
     def default_pdf_options
       {
-        x: 72,
-        size: 12,
         blocks: [],
         debug_shapes: false,
         second_page: nil
@@ -84,7 +88,7 @@ module Kumihan
         define_text_box_options(opts, options)
         define_block_options(opts, options)
         define_table_options(opts, options)
-        define_debug_options(opts, options)
+        define_auxiliary_options(opts, options)
         define_page_options(opts, options)
         opts.on("--html PATH") { |path| options[:html] = path }
       end
@@ -129,8 +133,14 @@ module Kumihan
       opts.on("--second-page TEXT", "Add a second page with text") { |text| options[:second_page] = text }
     end
 
-    def define_debug_options(opts, options)
+    def define_auxiliary_options(opts, options)
       opts.on("--debug-shapes", "Draw sample line and rectangle") { options[:debug_shapes] = true }
+      define_font_variants(opts, options)
+    end
+
+    def define_font_variants(opts, options)
+      opts.on("--bold-font PATH", "TrueType font for HTML strong text") { |path| options[:bold_font_path] = path }
+      opts.on("--italic-font PATH", "TrueType font for HTML em text") { |path| options[:italic_font_path] = path }
     end
 
     def sample_pdf(options)
@@ -143,11 +153,9 @@ module Kumihan
     end
 
     def build_writer(options)
-      page_options = options.slice(:font_path, :page_width, :page_height, :page_margin_top, :page_margin_bottom)
-      writer = Kumihan::Writer.new(**page_options)
-      top = writer.page_height - options.fetch(:page_margin_top, Writer::PAGE_MARGIN)
-      options[:y] ||= options.key?(:page_height) ? [720, top].min : 720
-      writer
+      page_options = options.slice(:font_path, :page_width, :page_height, :page_margin_top, :page_margin_bottom,
+                                   *Writer::FONT_OPTIONS)
+      Kumihan::Writer.new(**page_options)
     end
 
     def draw_first_page(writer, options)
@@ -161,14 +169,12 @@ module Kumihan
 
       raise Error, "Table output requires --columns and at least one --row" unless columns && rows
 
-      writer.table(rows, columns:, **options.slice(:x, :y, :size, :header))
+      writer.table(rows, columns:, **position_options(writer, options), **options.slice(:header))
     end
 
     def draw_html(writer, options)
       source = File.read(options.fetch(:html), encoding: "UTF-8")
-      elements = Html::Parser.new.parse(source)
-      width = options.fetch(:width) { [450, writer.page_width - options[:x]].min }
-      Html::Renderer.new(writer, width:).draw(elements, **options.slice(:x, :y, :size))
+      Html::Renderer.draw_source(source, writer:, **options.slice(:width, :x, :y, :size))
     rescue SystemCallError => e
       raise Error, "Cannot read HTML input: #{e.message}"
     end
@@ -179,13 +185,18 @@ module Kumihan
     end
 
     def draw_text(writer, paragraphs, options)
-      position = { x: options[:x], y: options[:y], size: options[:size] }
+      position = position_options(writer, options)
       style = options.slice(:width, :line_height, :align, :margin, :padding, :border)
       return writer.text(paragraphs.first, **position) if style.empty? && paragraphs.one?
 
       raise Error, "Text box and block options require --width" unless style.key?(:width)
 
       writer.text_blocks(paragraphs, **position, **style)
+    end
+
+    def position_options(writer, options)
+      top = options.key?(:page_height) ? [720, writer.content_top].min : 720
+      { x: 72, y: top, size: 12 }.merge(options.slice(:x, :y, :size))
     end
 
     def draw_debug_shapes(writer)
@@ -207,12 +218,14 @@ module Kumihan
           --text TEXT     Text to draw. Default: #{DEFAULT_TEXT}
           --html PATH     Read an XML-compatible HTML fragment (requires --font).
           --font PATH     Embed a standalone TrueType font.
+          --bold-font PATH, --italic-font PATH
+                          Optional TrueType faces for HTML strong and em text.
           --x POINTS      Text x position in pt. Default: 72
-          --y POINTS      Text y position in pt. Default: 720
+          --y POINTS      Initial y position in pt. Default: 720 or lower to fit an HTML page.
           --page-width POINTS, --page-height POINTS
                           Set the PDF page dimensions in pt. Default: A4
           --page-margin-top POINTS
-                          Top margin on continuation pages. Default: 72
+                          Top margin for continuation pages and the default HTML position. Default: 72
           --page-margin-bottom POINTS
                           Bottom margin for automatic pagination. Default: 72
           --size POINTS   Font size in pt. Default: 12

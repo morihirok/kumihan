@@ -2,63 +2,126 @@
 
 require "rexml/document"
 require_relative "../css/stylesheet"
+require_relative "../layout/inline_text"
 
 module Kumihan
   module Html
     # Converts an XML-compatible HTML fragment into report elements.
     class Parser
       PARAGRAPH_TAGS = %w[h1 h2 p].freeze
+      CELL_HEADINGS = %w[h1 h2 h3 h4 h5 h6].freeze
       STYLE_ATTRIBUTES = %w[style class].freeze
+      XML_CHARACTER_REFERENCES = %w[&amp; &apos; &gt; &lt; &quot;].freeze
+      MARKUP_TOKEN = /<!--.*?-->|<!\[CDATA\[.*?\]\]>|<(?:"[^"]*"|'[^']*'|[^<>"'])*>/m
       INHERITED_KEYS = %i[size line_height align].freeze
       CELL_STYLE_KEYS = [*INHERITED_KEYS, :width, :background, :padding, :border, :border_color].freeze
       CELL_EDGE_KEYS = Css::Declarations::EDGE_KEYS.values.freeze
-      PARAGRAPH_STYLE_KEYS = %i[size line_height align width margin padding border page_break_before
-                                page_break_after].freeze
+      CELL_PADDING_KEYS = Css::Declarations::PADDING_KEYS.values.freeze
+      PARAGRAPH_STYLE_KEYS = %i[size line_height align width margin margin_top margin_bottom padding border
+                                background page_break_before page_break_after].freeze
       Paragraph = Data.define(:tag, :text, :style)
+      InlinePart = Data.define(:text, :group, :face, :scale)
+      INLINE_SPACE = /[ \t\r\f]/
       PAGE_BREAK_KEYS = %i[page_break_before page_break_after].freeze
+      PercentageWidth = Data.define(:percent) do
+        def points(base)
+          base * (percent / 100.0)
+        end
+      end
       Table = Data.define(:header, :rows, :column_widths, :style, :repeat_header)
       Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background, :padding, :border,
-                         :border_color, :edges)
+                         :border_color, :edges, :padding_edges)
 
       def parse(source)
-        validate_source(source)
-        root = REXML::Document.new("<fragment>#{source}</fragment>").root
-        blocks = parse_fragment(root)
+        source = normalize_source(source)
+        blocks = parse_markup(source)
         raise Error, "HTML input must contain a report block" if blocks.empty?
 
         blocks
       rescue REXML::ParseException => e
         raise Error, "Invalid HTML fragment: #{e.message.lines.first&.strip}"
+      rescue EncodingError => e
+        raise Error, "Invalid HTML encoding: #{e.message}"
       end
 
       private
 
-      def parse_fragment(root)
+      def parse_markup(source)
+        if source.match?(/\A\s*<html(?:\s|>)/)
+          parse_document(REXML::Document.new(source).root)
+        else
+          parse_fragment(REXML::Document.new("<fragment>#{source}</fragment>").root)
+        end
+      end
+
+      def parse_document(root)
+        tag(root, allowed_attributes: ["lang"])
+        elements = children(root)
+        head = elements.shift if elements.first&.name == "head"
+        body = elements.first
+        raise Error, "Expected html with optional head and one body" unless elements.one? && body.name == "body"
+
+        tag(body, allowed_attributes: STYLE_ATTRIBUTES)
+        parse_fragment(body, head_styles(head))
+      end
+
+      def head_styles(head)
+        return [] unless head
+
+        tag(head)
+        children(head).filter_map do |element|
+          case element.name
+          when "style" then element
+          when "meta", "title" then nil
+          else raise Error, "Unsupported HTML head element <#{element.name}>"
+          end
+        end
+      end
+
+      def parse_fragment(root, head_styles = [])
         styles, content = children(root).partition { |element| element.name == "style" }
-        @stylesheet = Css::Stylesheet.new(styles.map { |element| stylesheet_text(element) })
+        @stylesheet = Css::Stylesheet.new((head_styles + styles).map { |element| stylesheet_text(element) })
         content.flat_map { |element| parse_block(element) }
       end
 
       def stylesheet_text(element)
-        tag(element)
+        tag(element, allowed_attributes: ["type"])
+        type = element.attributes["type"]
+        raise Error, "Expected a CSS style element" if type && type.downcase != "text/css"
         raise Error, "<style> must contain CSS text" unless element.children.all?(REXML::Text)
 
         element.texts.map(&:value).join
       end
 
-      def resolve_style(element)
+      def resolve_style(element, presentation: {})
         parent = element.parent
         inherited = parent.is_a?(REXML::Element) ? resolve_style(parent).slice(*INHERITED_KEYS) : {}
         own = @stylesheet.resolve(tag: element.name, classes: element.attributes["class"].to_s.split,
                                   inline: element.attributes["style"])
-        inherited.merge(own).freeze
+        inherited.merge(presentation, own).freeze
       end
 
-      def validate_source(source)
-        raise Error, "HTML input must be valid UTF-8" unless source.valid_encoding?
-        return unless source.match?(/<!DOCTYPE|<\?|<%/)
+      def normalize_source(source)
+        raise Error, "HTML input must be a String" unless source.is_a?(String)
 
-        raise Error, "HTML input cannot contain a doctype, processing instruction, or ERB"
+        source = source.encode(Encoding::UTF_8)
+        raise Error, "HTML input must be valid UTF-8" unless source.valid_encoding?
+
+        source = source.sub(/\A\s*<!doctype\s+html\s*>(?=\s*<html(?:\s|>))/i, "")
+        raise Error, "Unsupported doctype, processing instruction, or ERB" if source.match?(/<!DOCTYPE|<\?|<%/i)
+
+        normalize_void_elements(source)
+      end
+
+      def normalize_void_elements(source)
+        # Scan whole tokens so markup-like text in comments, CDATA, or attributes stays untouched.
+        source.gsub(MARKUP_TOKEN) do |token|
+          if token.match?(/\A<(?:br|meta)(?=[\s>])/) && !token.end_with?("/>")
+            "#{token.delete_suffix(">")}/>"
+          else
+            token
+          end
+        end
       end
 
       def parse_block(element)
@@ -80,7 +143,9 @@ module Kumihan
       end
 
       def block_attributes(element)
-        (%w[div table] + PARAGRAPH_TAGS).include?(element.name) ? STYLE_ATTRIBUTES : []
+        return [*STYLE_ATTRIBUTES, "width"] if element.name == "table"
+
+        (["div"] + PARAGRAPH_TAGS).include?(element.name) ? STYLE_ATTRIBUTES : []
       end
 
       def parse_paragraph(element)
@@ -94,20 +159,28 @@ module Kumihan
         section = sections.shift if sections.first&.name == "thead"
         header = parse_header(section) if section
         repeat_header = !section || resolve_style(section)[:display] != "table-row-group"
-        rows = sections.flat_map { |section| parse_body(section) }
+        rows = parse_table_rows(sections)
         build_table(header, rows, table_style(element), repeat_header:)
       end
 
-      def table_style(element)
-        style = resolve_style(element)
-        validate_style_keys(style, PAGE_BREAK_KEYS + INHERITED_KEYS, "table")
+      def parse_table_rows(sections)
+        footers, body = sections.partition { |section| section.name == "tfoot" }
+        raise Error, "HTML table accepts only one <tfoot>" if footers.length > 1
 
-        style.slice(*PAGE_BREAK_KEYS)
+        rows = body.flat_map { |section| parse_body(section) }
+        raise Error, "HTML table requires at least one body row" if rows.empty?
+
+        rows + footers.flat_map { |section| parse_row_group(section) }
+      end
+
+      def table_style(element)
+        style = resolve_style(element, presentation: percentage_width(element))
+        validate_style_keys(style, [*PAGE_BREAK_KEYS, *INHERITED_KEYS, :width], "table")
+
+        style.slice(:width, *PAGE_BREAK_KEYS)
       end
 
       def build_table(header, rows, style, repeat_header:)
-        raise Error, "HTML table requires at least one body row" if rows.empty?
-
         widths = column_widths([header, *rows].compact)
         Table.new(header, rows, widths, style, repeat_header)
       end
@@ -139,9 +212,14 @@ module Kumihan
       end
 
       def parse_body(element)
-        return children(element).map { |row| parse_row(row, "td") } if validate_table_container(element) == "tbody"
+        return parse_row_group(element) if element.name == "tbody"
 
         [parse_row(element, "td")]
+      end
+
+      def parse_row_group(element)
+        validate_table_container(element)
+        children(element).map { |row| parse_row(row, "td") }
       end
 
       def parse_row(element, cell_tag)
@@ -151,28 +229,54 @@ module Kumihan
       end
 
       def validate_table_container(element, extra_styles: [])
-        name = tag(element, allowed_attributes: STYLE_ATTRIBUTES)
+        attributes = element.name == "tr" ? [*STYLE_ATTRIBUTES, "valign"] : STYLE_ATTRIBUTES
+        name = tag(element, allowed_attributes: attributes)
+        valign = element.attributes["valign"]
+        raise Error, "Table row valign must be top" if valign && !valign.casecmp?("top")
+
         validate_style_keys(resolve_style(element), INHERITED_KEYS + extra_styles, name)
         name
       end
 
       def parse_cell(cell, cell_tag)
-        actual_tag = tag(cell, allowed_attributes: [*STYLE_ATTRIBUTES, "colspan"])
+        actual_tag = tag(cell, allowed_attributes: [*STYLE_ATTRIBUTES, "align", "colspan", "width"])
         raise Error, "Expected <#{cell_tag}> in table row" unless actual_tag == cell_tag
 
-        style = resolve_style(cell)
-        validate_style_keys(style, CELL_STYLE_KEYS + CELL_EDGE_KEYS, "table cell")
+        style = resolve_style(cell, presentation: cell_alignment(cell).merge(percentage_width(cell)))
+        validate_style_keys(style, CELL_STYLE_KEYS + CELL_EDGE_KEYS + CELL_PADDING_KEYS, "table cell")
 
         build_cell(cell, style)
       end
 
+      def cell_alignment(cell)
+        raw = cell.attributes["align"]
+        return {} unless raw
+
+        align = raw.downcase
+        raise Error, "Cell align must be left, center, or right" unless %w[left center right].include?(align)
+
+        { align: }
+      end
+
+      def percentage_width(element)
+        raw = element.attributes["width"]
+        return {} unless raw
+
+        percent = Float(raw.delete_suffix("%"), exception: false) if raw.match?(/\A\d+(?:\.\d+)?%\z/)
+        unless percent&.finite? && percent.positive? && percent <= 100
+          raise Error, "HTML width attribute must be a percentage greater than 0% and at most 100%"
+        end
+
+        { width: PercentageWidth.new(percent) }
+      end
+
       def build_cell(cell, style)
         span = column_span(cell.attributes["colspan"])
-        raise Error, "Set CSS width on single-column cells" if span > 1 && style.key?(:width)
+        raise Error, "Set width on single-column cells" if span > 1 && style.key?(:width)
 
-        Cell.new(inline_text(cell), *style.values_at(:width, :align, :size, :line_height), span,
+        Cell.new(cell_text(cell), *style.values_at(:width, :align, :size, :line_height), span,
                  *style.values_at(:background, :padding, :border, :border_color),
-                 style.slice(*CELL_EDGE_KEYS).freeze)
+                 style.slice(*CELL_EDGE_KEYS).freeze, style.slice(*CELL_PADDING_KEYS).freeze)
       end
 
       def column_span(raw)
@@ -185,23 +289,170 @@ module Kumihan
       end
 
       def inline_text(element)
-        element.children.map { |node| inline_node(node) }.join
-               .split("\n", -1).map { |line| line.gsub(/[ \t\r\f]+/, " ").strip }.join("\n")
+        normalize_parts(element.children.flat_map { |node| inline_node(node) })
+      end
+
+      def cell_text(cell)
+        chunks = cell.children.chunk_while { |left, right| !cell_heading?(left) && !cell_heading?(right) }
+        parts = chunks.filter_map do |nodes|
+          text = cell_chunk_text(nodes)
+          text unless text.empty?
+        end
+        join_cell_parts(parts)
+      end
+
+      def cell_heading?(node)
+        node.is_a?(REXML::Element) && CELL_HEADINGS.include?(node.name)
+      end
+
+      def cell_chunk_text(nodes)
+        heading = nodes.first
+        return normalize_parts(nodes.flat_map { |node| inline_node(node) }) unless cell_heading?(heading)
+
+        tag(heading, allowed_attributes: ["class"])
+        inline_text(heading)
+      end
+
+      def inline_lines(part)
+        return part.lines unless part.is_a?(String)
+
+        part.split("\n", -1).map { |line| line.chars.freeze }
+      end
+
+      def join_cell_parts(parts)
+        return parts.join("\n") if parts.all?(String)
+
+        Layout::InlineText.new(parts.flat_map { |part| inline_lines(part) }.freeze)
+      end
+
+      def normalize_parts(parts)
+        return normalize_lines(parts.join) if parts.all?(String)
+
+        tokens = parts.flat_map { |part| inline_tokens(part) }
+        Layout::InlineText.new(normalized_token_lines(tokens).freeze)
+      end
+
+      def normalized_token_lines(tokens)
+        lines = tokens.slice_after { |char, _group| char == "\n" }.map do |line|
+          line.pop if line.last.first == "\n"
+          normalize_inline_line(line)
+        end
+        lines << [].freeze if tokens.last&.first == "\n"
+        lines
+      end
+
+      def inline_tokens(part)
+        return part.chars.map { |char| [char, nil, nil, nil] } if part.is_a?(String)
+
+        part.text.chars.map { |char| [char, part.group, part.face, part.scale] }
+      end
+
+      def normalize_inline_line(tokens)
+        trimmed = collapse_inline_spaces(tokens).drop_while { |char, _| char == " " }
+        trimmed.pop if trimmed.last&.first == " "
+        inline_units(trimmed)
+      end
+
+      def inline_units(tokens)
+        runs = tokens.chunk_while { |left, right| left[1]&.equal?(right[1]) }
+        runs.map { |run| inline_unit(run) }.freeze
+      end
+
+      def inline_unit(tokens)
+        return tokens.map(&:first).join.freeze unless styled_tokens?(tokens)
+
+        spans = tokens.chunk { |token| inline_style(token) }.map do |(face, scale), run|
+          Layout::InlineSpan.new(run.map(&:first).join.freeze, face, scale)
+        end
+        Layout::InlineUnit.new(spans.freeze)
+      end
+
+      def styled_tokens?(tokens)
+        tokens.any? { |_, _, face, scale| face || scale }
+      end
+
+      def inline_style(token)
+        [token[2] || :regular, token[3] || 1.0]
+      end
+
+      def collapse_inline_spaces(tokens)
+        runs = tokens.chunk_while { |left, right| INLINE_SPACE.match?(left.first) && INLINE_SPACE.match?(right.first) }
+        runs.map do |run|
+          char, group, face, scale = run.first
+          [INLINE_SPACE.match?(char) ? " " : char, group, face, scale]
+        end
+      end
+
+      def normalize_lines(text)
+        text.split("\n", -1).map { |line| line.gsub(/[ \t\r\f]+/, " ").strip }.join("\n")
       end
 
       def inline_node(node)
         case node
-        when REXML::Text then node.value.tr("\r\n", " ")
+        when REXML::Text then decoded_text(node).tr("\r\n", " ")
         when REXML::Comment then ""
         else inline_element(node)
         end
       end
 
+      def decoded_text(node)
+        return node.value if node.is_a?(REXML::CData)
+
+        # Work on escaped text so &amp;nbsp; is decoded only once.
+        source = node.to_s.gsub(REXML::Text::REFERENCE) { |reference| xml_character_reference(reference) }
+        REXML::Text.unnormalize(source)
+      end
+
+      def xml_character_reference(reference)
+        return "&#160;" if reference == "&nbsp;"
+        return reference if reference.start_with?("&#") || XML_CHARACTER_REFERENCES.include?(reference)
+
+        raise Error, "Unsupported HTML character reference #{reference}"
+      end
+
       def inline_element(element)
-        case tag(element)
-        when "span" then element.children.map { |node| inline_node(node) }.join
-        when "br" then line_break(element)
+        case element.name
+        when "span" then inline_span(element)
+        when "small", "strong", "em" then styled_inline(element)
+        when "br"
+          tag(element)
+          line_break(element)
         else raise Error, "Unsupported inline element <#{element.name}>"
+        end
+      end
+
+      def styled_inline(element)
+        tag(element, allowed_attributes: ["class"])
+        face = { "strong" => :bold, "em" => :italic }[element.name]
+        element.children.flat_map { |node| inline_node(node) }.map do |part|
+          part = InlinePart.new(part, nil, nil, nil) if part.is_a?(String)
+          decorate_inline(part, face)
+        end
+      end
+
+      def decorate_inline(part, face)
+        return part.with(face: part.face || face) if face
+
+        part.with(scale: (part.scale || 1.0) * 0.8)
+      end
+
+      def inline_span(element)
+        tag(element, allowed_attributes: %w[class style])
+        parts = element.children.flat_map { |node| inline_node(node) }
+        style = element.attributes["style"]
+        return parts unless style
+
+        unless style.match?(/\A\s*white-space\s*:\s*nowrap\s*;?\s*\z/i)
+          raise Error, "A span style only supports white-space: nowrap"
+        end
+
+        unbreakable_parts(parts)
+      end
+
+      def unbreakable_parts(parts)
+        group = Object.new
+        parts.map do |part|
+          part.is_a?(String) ? InlinePart.new(part, group, nil, nil) : part.with(group:)
         end
       end
 

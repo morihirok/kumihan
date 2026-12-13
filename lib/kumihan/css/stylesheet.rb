@@ -8,6 +8,7 @@ module Kumihan
     # Resolves simple tag and class selectors, then applies inline declarations.
     class Stylesheet
       Rule = Data.define(:selector, :style)
+      COMMENT_OR_STRING = %r{"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|/\*.*?\*/}m
 
       def initialize(sources)
         @declarations = Declarations.new
@@ -28,7 +29,8 @@ module Kumihan
       end
 
       def parse(source)
-        scanner = StringScanner.new(source)
+        uncommented = source.gsub(COMMENT_OR_STRING) { |token| token.start_with?("/*") ? " " : token }
+        scanner = StringScanner.new(uncommented)
         rules = []
         loop do
           scanner.skip(/\s+/)

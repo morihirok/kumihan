@@ -29,6 +29,17 @@ class KumihanCLITest < Minitest::Test
     assert_includes result[:stdout], "kumihan [OUTPUT] [options]"
   end
 
+  def test_reports_an_output_path_that_is_a_directory
+    Dir.mktmpdir do |dir|
+      result = run_cli(dir)
+
+      assert_equal 1, result[:status]
+      assert_empty result[:stdout]
+      assert_includes result[:stderr], "Cannot write PDF output"
+      assert_equal 1, result[:stderr].lines.size
+    end
+  end
+
   def test_debug_shapes_option_draws_line_and_rectangle
     output = File.expand_path("../tmp/cli-debug-shapes.pdf", __dir__)
     FileUtils.rm_f(output)
@@ -366,6 +377,39 @@ class KumihanCLITest < Minitest::Test
     assert_equal 1, page.scan(" re S").size
   end
 
+  def test_html_cell_side_padding_affects_text_wrap_and_row_height
+    pdf = render_html(<<~HTML, "--width", "32")
+      <table><tr><td style="padding: 0; padding-left: 8px; padding-right: 4px;
+                            padding-top: 4px; padding-bottom: 8px">\u8acb\u6c42\u66f8</td></tr></table>
+      <p>1</p>
+    HTML
+
+    page = pdf_page_contents(pdf).first
+    assert_includes page, "78 705 Td <0001>"
+    assert_includes page, "78 676.2 Td <0003>"
+    assert_includes page, "72 649.8 Td <0004>"
+  end
+
+  def test_html_block_background_stays_inside_margin_and_precedes_border_and_text
+    source = '<h1 style="font-size: 12pt; width: 30pt; margin: 3pt; padding: 4pt; border: 2pt solid; ' \
+             'background-color: #f00">1</h1>'
+    page = pdf_page_contents(render_html(source)).first
+
+    assert_match(/1 0 0 rg 76 691\.6 40 24\.4 re f Q\nq 2 w .* re S Q\nBT .* 81 699 Td/, page)
+  end
+
+  def test_html_paints_the_background_of_each_paragraph_fragment
+    pdf = render_html(<<~HTML, "--page-height", "150", "--page-margin-top", "20", "--page-margin-bottom", "50")
+      <p style="width: 30pt; line-height: 40pt; padding: 4pt; background: #f00">1<br>2</p>
+    HTML
+
+    assert_equal [%w[0001], %w[0002]], encoded_pages(pdf)
+    pdf_page_contents(pdf).each do |page|
+      assert_includes page, "1 0 0 rg 72 82 38 48 re f Q"
+      refute_includes page, " re S"
+    end
+  end
+
   def test_borderless_columns_align_and_clear_space_for_the_following_table
     pdf = render_html(<<~HTML, "--width", "100")
       <table><tr><td style="width: 40pt; padding: 0; border: none">\u8acb\u6c42\u66f8\u8acb\u6c42\u66f8</td>
@@ -408,6 +452,34 @@ class KumihanCLITest < Minitest::Test
     assert_includes page, "76 701 Td <0001> Tj"
   end
 
+  def test_html_places_vertical_margins_in_pixels_without_shifting_x
+    pdf = render_html('<p style="margin-top: 40px; margin-bottom: 8px">1</p><p>2</p>')
+
+    page = pdf_page_contents(pdf).first
+    assert_includes page, "72 678 Td <0001>"
+    assert_includes page, "72 651.6 Td <0002>"
+  end
+
+  def test_html_reserves_vertical_margins_when_splitting_a_paragraph
+    pdf = render_html(<<~HTML, "--page-height", "150", "--page-margin-top", "20", "--page-margin-bottom", "50")
+      <p style="line-height: 20pt; margin-top: 40px; margin-bottom: 8px">1<br>2<br>3</p>
+    HTML
+
+    assert_equal [%w[0001 0002], %w[0003]], encoded_pages(pdf)
+  end
+
+  def test_html_draws_footer_once_after_body_across_pages
+    pdf = render_html(<<~HTML, "--y", "130")
+      <table>
+        <thead><tr><th>No.</th></tr></thead>
+        <tfoot><tr><td>3</td></tr></tfoot>
+        <tbody><tr><td>1</td></tr><tr><td>2</td></tr></tbody>
+      </table>
+    HTML
+
+    assert_equal [%w[000100020003 0004], %w[000100020003 0005 0006]], encoded_pages(pdf)
+  end
+
   def test_html_draws_nonrepeating_header_only_on_first_table_page
     pdf = render_html(<<~HTML, "--y", "130", "--width", "100")
       <style>thead { display: table-row-group }</style>
@@ -448,6 +520,46 @@ class KumihanCLITest < Minitest::Test
                       "--page-margin-top", "10", "--page-margin-bottom", "10")
 
     assert_includes pdf_page_contents(pdf).first, "72 108 Td"
+  end
+
+  def test_html_draws_cell_headings_and_inline_text_on_separate_lines
+    pdf = render_html(<<~HTML)
+      <table><tr><td><h4 class="heading">1</h4><strong>2</strong><br><small><em>3</em></small></td></tr></table>
+    HTML
+
+    page = pdf_page_contents(pdf).first
+    assert_includes page, "76 704 Td <0001>"
+    assert_includes page, "76 689.6 Td <0002>"
+    assert_includes page, "76 675.2 Td <0003>"
+  end
+
+  def test_html_wraps_cell_text_around_a_nowrap_span
+    pdf = render_html(<<~HTML, "--width", "20")
+      <table><tr><td>1<span style="white-space: nowrap"><span>2</span>3</span>1</td></tr></table>
+    HTML
+
+    assert_equal [%w[0001 00020003 0001]], encoded_pages(pdf)
+  end
+
+  def test_html_resolves_percentage_columns_against_the_table_width
+    pdf = render_html(<<~HTML, "--width", "200")
+      <table width="100%" style="width: 100pt">
+        <tr><td width="20%">1</td><td width="50%" style="width: 30pt">2</td><td>3</td></tr>
+      </table>
+    HTML
+
+    page = pdf_page_contents(pdf).first
+    assert_includes page, "76 704 Td <0001>"
+    assert_includes page, "96 704 Td <0002>"
+    assert_includes page, "126 704 Td <0003>"
+  end
+
+  def test_html_default_position_matches_the_ruby_api_with_a_large_top_margin
+    source = "<p>1</p>"
+    pdf = render_html(source, "--page-margin-top", "200")
+
+    assert_includes pdf_page_contents(pdf).first, "72 629.89 Td"
+    assert_equal Kumihan.render(source, font_path: japanese_font, page_margin_top: 200), pdf
   end
 
   private

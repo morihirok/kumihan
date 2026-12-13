@@ -7,6 +7,10 @@ module Kumihan
       LENGTH_KEYS = { "font-size" => :size, "line-height" => :line_height, "width" => :width }.freeze
       BREAK_KEYS = { "page-break-before" => :page_break_before, "page-break-after" => :page_break_after }.freeze
       EDGE_KEYS = %w[top right bottom left].to_h { |side| ["border-#{side}", :"border_#{side}"] }.freeze
+      PADDING_KEYS = %w[top right bottom left].to_h { |side| ["padding-#{side}", :"padding_#{side}"] }.freeze
+      SPACING_KEYS = PADDING_KEYS.merge("margin" => :margin, "margin-top" => :margin_top,
+                                        "margin-bottom" => :margin_bottom, "padding" => :padding).freeze
+      POINTS_PER_UNIT = { "pt" => 1.0, "px" => 0.75 }.freeze
 
       def parse(source)
         source.to_s.split(";").each_with_object({}) do |declaration, style|
@@ -70,7 +74,7 @@ module Kumihan
         case property
         when *LENGTH_KEYS.keys then style[LENGTH_KEYS.fetch(property)] = points(property, value)
         when "text-align" then style[:align] = alignment(value)
-        when "margin", "padding" then style[property.to_sym] = spacing(property, value)
+        when *SPACING_KEYS.keys then style[SPACING_KEYS.fetch(property)] = spacing(property, value)
         when "border" then style[:border] = border(value)
         when *BREAK_KEYS.keys then apply_page_break(style, property, value)
         else raise Error, "Unsupported CSS property: #{property}"
@@ -84,10 +88,11 @@ module Kumihan
       end
 
       def points(property, value, allow_zero: false)
-        number = value[/\A([+]?(?:[0-9]+|[0-9]*\.[0-9]+))pt\z/, 1]&.to_f
+        match = /\A([+]?(?:[0-9]+|[0-9]*\.[0-9]+))(pt|px)\z/.match(value)
+        number = match[1].to_f * POINTS_PER_UNIT.fetch(match[2]) if match
         return number if number&.finite? && (allow_zero || number.positive?)
 
-        raise Error, "#{property} must be a #{allow_zero ? "nonnegative" : "positive"} length in pt"
+        raise Error, "#{property} must be a #{allow_zero ? "nonnegative" : "positive"} length in pt or px"
       end
 
       def spacing(property, value)

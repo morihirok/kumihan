@@ -10,6 +10,28 @@ module Kumihan
     class Renderer
       HEADING_SCALE = { "h1" => 2, "h2" => 1.5 }.freeze
 
+      def self.draw_source(source, writer:, width: nil, **position)
+        elements = Parser.new.parse(source)
+        position = initial_position(writer, position)
+        width ||= [450, writer.page_width - position.fetch(:x)].min
+        new(writer, width:).draw(elements, **position)
+      end
+
+      def self.initial_position(writer, overrides)
+        position = { x: 72, y: [720, writer.content_top].min }.merge(overrides.compact)
+        position.merge(x: page_coordinate(position.fetch(:x), :x, writer.page_width),
+                       y: page_coordinate(position.fetch(:y), :y, writer.page_height))
+      end
+
+      def self.page_coordinate(value, axis, limit)
+        point = Float(value, exception: false)
+        return point if point&.finite? && point.between?(0, limit)
+
+        dimension = axis == :x ? "width" : "height"
+        raise Error, "HTML #{axis} must be a finite number between 0 and the page #{dimension} (#{limit} pt)"
+      end
+      private_class_method :initial_position, :page_coordinate
+
       def initialize(writer, width:)
         @writer = writer
         @width = width
@@ -55,7 +77,7 @@ module Kumihan
       end
 
       def draw_table(table, x:, y:, size:)
-        columns = resolve_columns(table.column_widths)
+        columns = resolve_columns(table)
         validate_page_width(x, columns.sum, "HTML table")
         rows = table.rows.map { |row| table_cells(row) }
         header = table_cells(table.header) if table.header
@@ -69,17 +91,23 @@ module Kumihan
                                             font_size: cell.font_size, line_height: cell.line_height,
                                             colspan: cell.colspan, background: cell.background,
                                             padding: cell.padding, border: cell.border, border_color: cell.border_color,
-                                            edges: cell.edges)
+                                            edges: cell.edges, padding_edges: cell.padding_edges)
         end
       end
 
-      def resolve_columns(widths)
-        remaining = @width - widths.compact.sum
-        raise Error, "CSS column widths exceed the available table width" if remaining < -1e-9
+      def resolve_columns(table)
+        width = resolve_width(table.style[:width], @width) || @width
+        widths = table.column_widths.map { |value| resolve_width(value, width) }
+        remaining = width - widths.compact.sum
+        raise Error, "Column widths exceed the available table width" if remaining < -1e-9
         return widths unless widths.include?(nil)
 
         fallback = remaining.fdiv(widths.count(nil))
         widths.map { |width| width || fallback }
+      end
+
+      def resolve_width(value, base)
+        value.is_a?(Parser::PercentageWidth) ? value.points(base) : value
       end
     end
   end

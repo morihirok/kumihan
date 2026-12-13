@@ -10,6 +10,43 @@ class KumihanHtmlParserTest < Minitest::Test
     assert_equal ["A & B", "One two\nthree"], blocks.map(&:text)
   end
 
+  def test_decodes_character_references_once_without_altering_cdata
+    block = parser.parse("<p>A<span>&nbsp;</span>B &amp;nbsp; &#160; <![CDATA[&nbsp;]]></p>").first
+
+    assert_equal "A\u00a0B &nbsp; \u00a0 &nbsp;", block.text
+  end
+
+  def test_rejects_an_unsupported_named_character_reference_in_a_cell
+    error = assert_raises(Kumihan::Error) { parser.parse("<table><tr><td>&unknown;</td></tr></table>") }
+
+    assert_includes error.message, "Unsupported HTML character reference &unknown;"
+  end
+
+  def test_preserves_text_in_cell_headings_and_inline_formatting
+    table = parser.parse(<<~HTML).first
+      <table><tr><td>
+        <h6><strong>Heading</strong></h6>
+        <h4 class="label">Subheading</h4>
+        A <strong>B<span class="suffix">C</span></strong><br><small><em>D</em></small>
+        <h3>Closing</h3>
+      </td></tr></table>
+    HTML
+
+    assert_equal "Heading\nSubheading\nA BC\nD\nClosing", table.rows.first.first.text.to_s
+  end
+
+  def test_normalizes_spaces_and_preserves_explicit_breaks_inside_nowrap
+    block = parser.parse(<<~HTML).first
+      <p> A  <span style="white-space: nowrap;">B <span>C</span><br>D E</span>  F </p>
+    HTML
+
+    assert_equal [["A", " ", "B C"], ["D E", " ", "F"]], block.text.lines
+  end
+
+  def test_still_rejects_unsupported_span_styles
+    assert_raises(Kumihan::Error) { parser.parse('<p><span style="float: right">A</span></p>') }
+  end
+
   def test_reads_a_table_header_and_body
     source = <<~HTML
       <table>
@@ -24,9 +61,17 @@ class KumihanHtmlParserTest < Minitest::Test
   end
 
   def test_rejects_malformed_or_unsupported_markup
-    ["<p><br></p>", "<p><%= code %></p>", "<!DOCTYPE html><p>A</p>", "<p style='color:red'>A</p>"].each do |input|
+    ["<p>A<br></br></p>", "<p><%= code %></p>", "<!DOCTYPE html><p>A</p>", "<p style='color:red'>A</p>"].each do |input|
       assert_raises(Kumihan::Error) { parser.parse(input) }
     end
+  end
+
+  def test_normalizes_void_elements_without_rewriting_literal_text
+    block = parser.parse(<<~HTML).first
+      <p>A<!-- <br> --><br>B<br />C &lt;br&gt; <![CDATA[<br>]]></p>
+    HTML
+
+    assert_equal "A\nB\nC <br> <br>", block.text
   end
 
   def test_parses_supported_inline_styles
@@ -36,7 +81,7 @@ class KumihanHtmlParserTest < Minitest::Test
   end
 
   def test_rejects_unsupported_css_and_invalid_values
-    ["color: red", "font-size: 12px", "line-height: 0pt", "text-align: justify"].each do |style|
+    ["color: red", "font-size: 12em", "line-height: 0pt", "text-align: justify"].each do |style|
       assert_raises(Kumihan::Error) { parser.parse(%(<p style="#{style}">Text</p>)) }
     end
   end
@@ -75,6 +120,26 @@ class KumihanHtmlParserTest < Minitest::Test
 
     assert_equal 1, blocks.length
     assert_equal({ size: 20.0, align: "right", line_height: 28.0 }, blocks.first.style)
+  end
+
+  def test_reads_stylesheet_with_multiline_comments
+    block = parser.parse(<<~HTML).first
+      <style>
+        /* comment with { braces }
+           and multiple lines */
+        p /* selector comment */ { font-size: /* value comment */ 18pt }
+      </style>
+      <p>A</p>
+    HTML
+
+    assert_equal 18, block.style[:size]
+  end
+
+  def test_accepts_explicit_top_row_alignment_only
+    source = '<table><tr valign="TOP"><td>A</td></tr></table>'
+
+    assert_equal "A", parser.parse(source).first.rows.first.first.text
+    assert_raises(Kumihan::Error) { parser.parse(source.sub("TOP", "bottom")) }
   end
 
   def test_rejects_unsupported_stylesheet_syntax
@@ -124,6 +189,37 @@ class KumihanHtmlParserTest < Minitest::Test
     assert_equal [18, 12], table.rows.first.map(&:font_size)
     assert_equal [30, 30], table.rows.first.map(&:line_height)
     assert_equal %w[right right], table.rows.first.map(&:align)
+  end
+
+  def test_cell_alignment_attribute_overrides_inheritance_but_not_css
+    table = parser.parse(<<~HTML).first
+      <style>.amount { text-align: right }</style>
+      <table style="text-align: left">
+        <thead><tr><th align="CENTER" colspan="3">Heading</th></tr></thead>
+        <tr><td align="center">A</td><td align="center" class="amount">B</td>
+          <td align="right" style="text-align: left">C</td></tr>
+      </table>
+    HTML
+
+    assert_equal "center", table.header.first.align
+    assert_equal %w[center right left], table.rows.first.map(&:align)
+  end
+
+  def test_rejects_invalid_table_width_attributes
+    %w[0% 101% 10].each do |width|
+      html = %(<table width="#{width}"><tr><td>A</td></tr></table>)
+      assert_raises(Kumihan::Error) { parser.parse(html) }
+    end
+  end
+
+  def test_rejects_unknown_cell_alignment_attribute
+    assert_raises(Kumihan::Error) { parser.parse('<table><tr><td align="diagonal">A</td></tr></table>') }
+  end
+
+  def test_rejects_a_footer_without_body_rows_or_with_an_inconsistent_grid
+    footer = "<tfoot><tr><td>A</td></tr></tfoot>"
+    assert_raises(Kumihan::Error) { parser.parse("<table>#{footer}</table>") }
+    assert_raises(Kumihan::Error) { parser.parse("<table><tr><td>A</td><td>B</td></tr>#{footer}</table>") }
   end
 
   def test_rejects_invalid_colspan_and_inconsistent_row_coverage

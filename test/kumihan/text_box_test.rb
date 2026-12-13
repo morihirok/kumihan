@@ -3,6 +3,30 @@
 require "test_helper"
 
 class KumihanTextBoxTest < Minitest::Test
+  def test_measures_unbreakable_text_with_the_font_used_by_each_span
+    box, expected_width = mixed_font_box
+    lines = box.layout(mixed_font_text).lines
+
+    assert_equal %w[A 11], lines.map(&:text)
+    assert_in_delta expected_width, lines.last.width
+    assert_equal :bold, lines.last.segments.first.face
+  end
+
+  def mixed_font_box
+    regular = Kumihan::Font::Metrics.load(fixture_path("fonts", "minimal.ttf"))
+    bold = Kumihan::Font::Metrics.load(fixture_path("fonts", "zen-kaku-gothic-new-subset.ttf"))
+    width = bold.string_width("11", font_size: 10)
+    [Kumihan::Layout::TextBox.new(metrics: { regular:, bold: }, width: width + 1, font_size: 10), width]
+  end
+
+  def mixed_font_text
+    span = Kumihan::Layout::InlineSpan.new("1", :bold, 1.0)
+    unit = Kumihan::Layout::InlineUnit.new([span, span])
+    Kumihan::Layout::InlineText.new([["A", unit]])
+  end
+
+  private :mixed_font_box, :mixed_font_text
+
   def test_wraps_by_measured_width_and_reports_height
     result = text_box(width: 11).layout("ABC")
 

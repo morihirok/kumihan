@@ -27,6 +27,18 @@ class KumihanTableLayoutTest < Minitest::Test
     assert_raises(Kumihan::Error) { table_layout(columns: [8]).layout([["A"]]) }
   end
 
+  def test_checks_overflow_against_the_width_after_padding
+    error = assert_raises(Kumihan::Error) { table_layout(columns: [12]).layout([["A"]]) }
+
+    assert_includes error.message, "exceeds the cell content width"
+  end
+
+  def test_allows_text_to_fill_the_exact_content_width
+    cell = table_layout(columns: [13]).layout([["A"]]).rows.first.cells.first
+
+    assert_equal 5, cell.text_layout.lines.first.width
+  end
+
   private
 
   def table_layout(columns: [19, 30])

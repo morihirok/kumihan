@@ -11,7 +11,7 @@ module Kumihan
       # Text and optional per-cell overrides for table measurement.
       class CellText
         attr_reader :text, :align, :font_size, :line_height, :colspan, :background, :padding, :border, :border_color,
-                    :edges
+                    :edges, :padding_edges
 
         def initialize(text, align, colspan: 1, **style)
           raise Error, "colspan must be a positive integer" unless colspan.is_a?(Integer) && colspan.positive?
@@ -25,11 +25,16 @@ module Kumihan
 
         private
 
-        def initialize_style(font_size: nil, line_height: nil, background: nil, padding: nil, **stroke)
+        def initialize_style(font_size: nil, line_height: nil, background: nil, **box_style)
           @font_size = font_size
           @line_height = line_height
           @background = background
+          initialize_box_style(**box_style)
+        end
+
+        def initialize_box_style(padding: nil, padding_edges: {}, **stroke)
           @padding = padding.nil? ? PADDING : nonnegative_points(padding)
+          @padding_edges = padding_edges.transform_values { |value| nonnegative_points(value) }.freeze
           initialize_stroke(**stroke)
         end
 
@@ -121,7 +126,7 @@ module Kumihan
       def cell_insets(value)
         %i[top right bottom left].to_h do |side|
           width = value.edges.fetch(:"border_#{side}", [value.border || 0]).first
-          [side, value.padding + width]
+          [side, value.padding_edges.fetch(:"padding_#{side}", value.padding) + width]
         end.freeze
       end
 
@@ -130,7 +135,12 @@ module Kumihan
 
         box = TextBox.new(metrics: @metrics, width:, align: value.align, font_size: value.font_size || @font_size,
                           line_height: value.line_height)
-        box.layout(value.text)
+        layout = box.layout(value.text)
+        if layout.lines.any? { |line| line.x_offset + line.width - width > 1e-9 }
+          raise Error, "Table cell text exceeds the cell content width"
+        end
+
+        layout
       end
     end
   end

@@ -13,16 +13,18 @@ module Kumihan
   # Builds a small PDF document directly from PDF objects and content streams.
   class Writer
     PAGE_MARGIN = 72
+    FONT_RESOURCES = { regular: "F1", bold: "F2", italic: "F3" }.freeze
+    FONT_OPTIONS = %i[bold_font_path italic_font_path].freeze
     PdfObjects = Data.define(:catalog, :pages, :font, :page_entries)
     PageEntry = Data.define(:page, :object, :content)
 
     attr_reader :page_width, :page_height
 
-    def initialize(font_path: nil, page_width: Page::WIDTH, page_height: Page::HEIGHT, **margins)
+    def initialize(font_path: nil, page_width: Page::WIDTH, page_height: Page::HEIGHT, **options)
       @page_width = page_dimension(page_width)
       @page_height = page_dimension(page_height)
-      initialize_margins(**margins)
-      @font = Font::EmbeddedTrueType.new(font_path) if font_path
+      initialize_margins(**options.except(*FONT_OPTIONS))
+      initialize_fonts(font_path, **options.slice(*FONT_OPTIONS))
       @pages = [build_page]
     end
 
@@ -110,6 +112,10 @@ module Kumihan
       @pages.length
     end
 
+    def content_top
+      current_page.height - @page_margin_top
+    end
+
     def render
       store = ObjectStore.new
       objects = reserve_objects(store)
@@ -121,7 +127,7 @@ module Kumihan
     def measure_table(rows, columns:, size: 12, header: nil, repeat_header: true)
       raise Error, "Tables require an embedded TrueType font" unless @font
 
-      Layout::TableLayout.new(metrics: @font.metrics, columns:, font_size: size).layout(rows, header:, repeat_header:)
+      Layout::TableLayout.new(metrics: @font_metrics, columns:, font_size: size).layout(rows, header:, repeat_header:)
     end
 
     # Returns the table's bottom edge on the current (last) page.
@@ -136,6 +142,15 @@ module Kumihan
     end
 
     private
+
+    def initialize_fonts(font_path, bold_font_path: nil, italic_font_path: nil)
+      raise Error, "Font variants require a regular TrueType font" if !font_path && (bold_font_path || italic_font_path)
+
+      paths = { regular: font_path, bold: bold_font_path, italic: italic_font_path }.compact
+      @fonts = paths.transform_values { |path| Font::EmbeddedTrueType.new(path) }
+      @font = @fonts[:regular]
+      @font_metrics = @fonts.transform_values(&:metrics).freeze
+    end
 
     def initialize_margins(page_margin_top: PAGE_MARGIN, page_margin_bottom: PAGE_MARGIN)
       @page_margin_top = page_margin(page_margin_top)
@@ -162,10 +177,6 @@ module Kumihan
       return if size.nil? || text_layouts.all? { |text| text.font_size == size }
 
       raise Error, "Drawing font size must match the measured layout"
-    end
-
-    def content_top
-      current_page.height - @page_margin_top
     end
 
     def available_height(top)
@@ -262,32 +273,44 @@ module Kumihan
     end
 
     def build_block_layout(style, size)
-      box_style = style.slice(:margin, :padding, :border)
+      box_style = style.slice(:margin, :margin_top, :margin_bottom, :padding, :border, :background)
       text_box = build_text_box(style.except(*box_style.keys), size)
       Layout::BlockLayout.new(text_box, **box_style)
     end
 
     def draw_block(block, x:, y:)
-      draw_block_border(block.border_box, x:, top: y + block.text_layout.font_size) if block.border_box
+      draw_block_box(block, x:, top: y + block.text_layout.font_size) if block.border_box
       draw_text_box(block.text_layout, x: x + block.x_offset, y: y - block.y_offset)
     end
 
-    def draw_block_border(box, x:, top:)
-      current_page.content_stream.rect(x: x + box.x_offset, y: top - box.top_offset - box.height,
-                                       width: box.width, height: box.height, stroke_width: box.stroke_width)
+    def draw_block_box(block, x:, top:)
+      box = block.border_box
+      geometry = box.geometry(x:, top:)
+      stream = current_page.content_stream
+      stream.fill_rect(**geometry, color: block.background) if block.background
+      stream.rect(**geometry, stroke_width: box.stroke_width) if box.stroke_width.positive?
     end
 
     def build_text_box(style, size)
       raise Error, "Text boxes require an embedded TrueType font" unless @font
 
-      Layout::TextBox.new(**style, metrics: @font.metrics, font_size: size)
+      Layout::TextBox.new(**style, metrics: @font_metrics, font_size: size)
     end
 
     def draw_text_box(layout, x:, y:)
       layout.lines.each_with_index do |line, index|
         next if line.text.empty?
 
-        text(line.text, x: x + line.x_offset, y: y - (index * layout.line_height), size: layout.font_size)
+        draw_text_line(line, x: x + line.x_offset, y: y - (index * layout.line_height))
+      end
+    end
+
+    def draw_text_line(line, x:, y:)
+      stream = current_page.content_stream
+      line.segments.each do |segment|
+        hex = @fonts.fetch(segment.face).encode(segment.text)
+        stream.encoded_text(hex, x:, y:, size: segment.size, font: FONT_RESOURCES.fetch(segment.face))
+        x += segment.width
       end
     end
 
@@ -305,9 +328,13 @@ module Kumihan
     end
 
     def add_font(store)
-      return @font.add_to(store) if @font
+      return embedded_font_resources(store) if @font
 
       store.add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    end
+
+    def embedded_font_resources(store)
+      @fonts.to_h { |face, font| [FONT_RESOURCES.fetch(face), font.add_to(store)] }
     end
 
     def reserve_page_entries(store)

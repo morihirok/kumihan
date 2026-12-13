@@ -34,14 +34,14 @@ module Kumihan
 
       def line_capacity(block, available)
         text = block.text_layout
-        text_height = available - (2 * block.x_offset) - text.height_adjustment
+        text_height = available - block.vertical_insets - text.height_adjustment
         capacity = (text_height + TOLERANCE).fdiv(text.line_height)
         capacity.clamp(0, text.lines.length).floor
       end
 
       def fragment(block, lines)
         fragment = block.with_lines(lines)
-        BlockLayout::Result.new([fragment].freeze, fragment.text_layout.height + (2 * block.x_offset))
+        BlockLayout::Result.new([fragment].freeze, fragment.height)
       end
     end
   end

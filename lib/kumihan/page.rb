@@ -52,13 +52,19 @@ module Kumihan
         "<< /Type /Page",
         "/Parent #{parent.reference}",
         "/MediaBox [0 0 #{format_number(width)} #{format_number(height)}]",
-        "/Resources << /Font << /F1 #{font.reference} >> >>",
+        "/Resources << /Font << #{font_resources(font)} >> >>",
         "/Contents #{content.reference}",
         ">>"
       ].join(" ")
     end
 
     private
+
+    def font_resources(font)
+      return "/F1 #{font.reference}" unless font.is_a?(Hash)
+
+      font.map { |name, object| "/#{name} #{object.reference}" }.join(" ")
+    end
 
     def format_number(value)
       return value.to_s if value.is_a?(Integer)

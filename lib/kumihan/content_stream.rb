@@ -8,11 +8,11 @@ module Kumihan
     end
 
     def text(value, x:, y:, size: 12)
-      draw_text("(#{escape_text(value)})", x:, y:, size:)
+      draw_text("(#{escape_text(value)})", x:, y:, size:, font: "F1")
     end
 
-    def encoded_text(hex, x:, y:, size:)
-      draw_text("<#{hex}>", x:, y:, size:)
+    def encoded_text(hex, x:, y:, size:, font: "F1")
+      draw_text("<#{hex}>", x:, y:, size:, font:)
     end
 
     def line(x1:, y1:, x2:, y2:)
@@ -82,8 +82,8 @@ module Kumihan
       color.map { |component| format("%.5f", component).sub(/\.?0+\z/, "") }.join(" ")
     end
 
-    def draw_text(operand, x:, y:, size:)
-      @commands << "BT /F1 #{format_number(size)} Tf #{format_number(x)} #{format_number(y)} Td #{operand} Tj ET"
+    def draw_text(operand, x:, y:, size:, font:)
+      @commands << "BT /#{font} #{format_number(size)} Tf #{format_number(x)} #{format_number(y)} Td #{operand} Tj ET"
     end
 
     def escape_text(value)

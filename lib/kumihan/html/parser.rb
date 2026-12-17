@@ -29,7 +29,8 @@ module Kumihan
       Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background, :padding, :border,
                          :border_color, :edges, :padding_edges, :valign, :text_style)
 
-      def initialize(base_size: 12, zoom: 1, **)
+      def initialize(base_size: 12, zoom: 1, css: nil, **)
+        @external_css = css
         @base_size = base_size
         @policy = Css::Policy.new(**)
         @declarations = Css::Declarations.new(policy: @policy, zoom:)
@@ -92,8 +93,20 @@ module Kumihan
       def parse_fragment(root, head_styles = [])
         styles, content = children(root).partition { |element| element.name == "style" }
         sources = (head_styles + styles).map { |element| stylesheet_text(element) }
+        sources.unshift(external_stylesheet) unless @external_css.nil?
         @stylesheet = Css::Stylesheet.new(sources, policy: @policy, declarations: @declarations)
         content.flat_map { |element| parse_block(element) }
+      end
+
+      def external_stylesheet
+        raise Error, "Expected CSS text" unless @external_css.is_a?(String)
+
+        source = @external_css.encode(Encoding::UTF_8)
+        raise Error, "Invalid CSS encoding" unless source.valid_encoding?
+
+        source
+      rescue EncodingError
+        raise Error, "Invalid CSS encoding"
       end
 
       def stylesheet_text(element)

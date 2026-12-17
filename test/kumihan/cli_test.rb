@@ -187,6 +187,18 @@ class KumihanCLITest < Minitest::Test
     end
   end
 
+  def test_external_css_matches_ruby_api
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "report.css")
+      css = "p { font-size: 15pt }"
+      File.write(path, css)
+      pdf = render_html("<p>1</p>", "--css", path, "--zoom", "1.2")
+
+      assert_equal Kumihan.render("<p>1</p>", font_path: japanese_font, css:, zoom: 1.2), pdf
+      assert_includes pdf_page_contents(pdf).first, "18 Tf 72 702 Td"
+    end
+  end
+
   def test_html_zoom_matches_ruby_api
     html = "<p>1</p>"
     pdf = render_html(html, "--zoom", "1.28")

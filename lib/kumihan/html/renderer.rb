@@ -12,12 +12,12 @@ module Kumihan
       HEADING_SCALE = { "h1" => 2, "h2" => 1.5 }.freeze
 
       def self.draw_source(source, writer:, width: nil, zoom: 1, **options)
-        css = options.slice(:unsupported_css, :on_warning)
+        css = options.slice(:css, :unsupported_css, :on_warning)
         images = options.slice(:images, :asset_root, :image_resolver)
         position = initial_position(writer, options.except(*images.keys, *css.keys))
         width ||= [450, writer.page_width - position.fetch(:x)].min
         renderer = new(writer, width:, zoom:, **images)
-        renderer.draw_source(source, css:, **position)
+        renderer.draw_source(source, parser_options: css, **position)
       end
 
       def self.initial_position(writer, overrides)
@@ -44,12 +44,12 @@ module Kumihan
         @width = width
       end
 
-      def draw_source(source, css:, x:, y:, size: 12)
+      def draw_source(source, parser_options:, x:, y:, size: 12)
         base = Float(size, exception: false)
         raise Error, "Invalid HTML font size" unless base&.finite? && base.positive?
 
         scaled = base * @zoom
-        elements = Parser.new(base_size: scaled, zoom: @zoom, **css).parse(source)
+        elements = Parser.new(base_size: scaled, zoom: @zoom, **parser_options).parse(source)
         draw(elements, x:, y:, size: scaled)
       end
 

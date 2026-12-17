@@ -174,8 +174,27 @@ An optional `head` may contain `style`, `title`, and `meta`.
 - Close all non-void tags. Both `br` and `meta` accept self-closing forms.
 - Use XML character references or `&nbsp;` (U+00A0). For other named
   references, use the Unicode character or a numeric reference instead.
-- Embed CSS in a top-level `style` block or use inline styles.
+- Provide CSS separately, embed a top-level `style` block, or use inline styles.
   JavaScript and browser layouts such as flexbox and grid are not supported.
+
+### External CSS
+
+Pass CSS **text** to the Ruby API, not a filename. In Rails or Sinatra,
+let the application resolve its own assets and supply the compiled CSS.
+
+```ruby
+css = File.read("report.css", encoding: "UTF-8")
+pdf = Kumihan.render(html, font_path: font_path, css: css, zoom: 1.28)
+```
+
+The CLI takes a **file path** instead:
+
+```sh
+bundle exec kumihan report.pdf --html report.html --css report.css --font font.ttf --zoom 1.28
+```
+
+External CSS comes before embedded styles in source order. At equal importance
+and specificity, the template's rules win. Kumihan does not fetch linked stylesheets.
 
 ### Migrating existing stylesheets
 

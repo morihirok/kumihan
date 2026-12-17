@@ -71,10 +71,11 @@ module Kumihan
     end
 
     def validate_html_options(options)
-      raise Error, "--zoom requires --html" if options[:zoom] && !options[:html]
-      raise Error, "--asset-root requires --html" if options[:asset_root] && !options[:html]
+      return if options[:html]
 
-      raise Error, "--unsupported-css requires --html" if options[:unsupported_css] && !options[:html]
+      %i[zoom css asset_root unsupported_css].each do |key|
+        raise Error, "--#{key.to_s.tr("_", "-")} requires --html" if options.key?(key)
+      end
     end
 
     def table_input?(options)
@@ -105,6 +106,7 @@ module Kumihan
     def define_html_options(opts, options)
       opts.on("--unsupported-css MODE", Css::Policy::MODES.map(&:to_s)) { |mode| options[:unsupported_css] = mode.to_sym }
       opts.on("--asset-root DIR") { |path| options[:asset_root] = path }
+      opts.on("--css PATH") { |path| options[:css] = path }
       opts.on("--zoom FACTOR", Float) { |value| options[:zoom] = value }
       opts.on("--html PATH") { |path| options[:html] = path }
     end
@@ -189,11 +191,16 @@ module Kumihan
     end
 
     def draw_html(writer, options)
-      source = File.read(options.fetch(:html), encoding: "UTF-8")
+      source = read_source(options.fetch(:html), "HTML")
       settings = options.slice(:width, :x, :y, :size, :asset_root, :unsupported_css, :zoom)
+      settings[:css] = read_source(options[:css], "CSS") if options[:css]
       Html::Renderer.draw_source(source, writer:, **settings, on_warning: ->(warning) { @stderr.puts warning.message })
+    end
+
+    def read_source(path, label)
+      File.read(path, encoding: "UTF-8")
     rescue SystemCallError => e
-      raise Error, "Cannot read HTML input: #{e.message}"
+      raise Error, "Cannot read #{label} input: #{e.message}"
     end
 
     def write_second_page(writer, options)
@@ -235,6 +242,7 @@ module Kumihan
           --text TEXT     Text to draw. Default: #{DEFAULT_TEXT}
           --unsupported-css MODE  Handle unsupported CSS: raise, warn or ignore.
           --asset-root DIR  Resolve HTML image paths under this directory.
+          --css PATH      Read a UTF-8 stylesheet before embedded HTML styles.
           --zoom FACTOR   Scale HTML content before layout (default: 1).
           --html PATH     Read an XML-compatible HTML fragment (requires --font).
           --font PATH     Embed a standalone TrueType font.

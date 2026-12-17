@@ -2,6 +2,8 @@
 
 ### Added
 
+- Supply a stylesheet separately from HTML with `css:` or `--css PATH`.
+
 - Scale HTML content before wrapping and pagination with `zoom:` or `--zoom`.
 
 - Accept physical units for paper dimensions, page margins, and CSS lengths.

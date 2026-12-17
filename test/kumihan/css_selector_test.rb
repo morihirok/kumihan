@@ -3,6 +3,22 @@
 require "test_helper"
 
 class KumihanCssSelectorTest < Minitest::Test
+  def test_external_stylesheet_precedes_embedded_rules_and_respects_specificity
+    css = ".notice { text-align: right } p { font-size: 12pt; color: #ccc !important }"
+    html = %(<style>p { text-align: left; font-size: 15pt }</style><p class="notice" style="color: #000">A</p>)
+    block = parse(html, css:).first
+
+    assert_equal 15, block.style[:size]
+    assert_equal "right", block.style[:align]
+    assert_equal [0.8, 0.8, 0.8], block.style[:color]
+  end
+
+  def test_invalid_external_stylesheet
+    [123, "\xff".b.force_encoding("UTF-8"), "p { color: #000"].each do |css|
+      assert_raises(Kumihan::Error) { parse("<p>A</p>", css:) }
+    end
+  end
+
   def test_descendant_and_child_combinators
     blocks = parse(<<~HTML)
       <style>.report p.item.wide { font-size: 18pt }

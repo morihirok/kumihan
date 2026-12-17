@@ -3,6 +3,36 @@
 require "test_helper"
 
 class KumihanCssValuesTest < Minitest::Test
+  def test_zoom_scales_absolute_sizes_once_and_preserves_relative_dimensions
+    html = <<~HTML
+      <style>p { width: 50%; font-size: 10pt; padding: 2px; line-height: 1.5 }</style>
+      <p style="border: 1pt solid">1<br>2</p>
+      <table style="width: 90pt"><tr><td style="font-size: 50%">3</td></tr></table>
+    HTML
+    scaled = <<~HTML
+      <p style="width: 100pt; font-size: 20pt; padding: 3pt; line-height: 30pt; border: 2pt solid">1<br>2</p>
+      <table style="width: 180pt"><tr><td style="padding: 8pt; font-size: 12pt">3</td></tr></table>
+    HTML
+
+    assert_equal render(scaled, size: 24, width: 200), render(html, zoom: 2, width: 200)
+  end
+
+  def test_zoom_reflows_text_without_scaling_page_margins
+    html = "<p>1<br>2<br>3</p>"
+    options = { page_height: 100, page_margin_top: 20, page_margin_bottom: 20 }
+
+    assert_equal 1, render(html, **options).size
+    pages = render(html, zoom: 2, **options)
+    assert_equal 2, pages.size
+    pages.each { |page| assert_includes page, "24 Tf 72 56 Td" }
+  end
+
+  def test_invalid_zoom
+    [0, -1, nil, Float::INFINITY, Float::NAN, "large"].each do |zoom|
+      assert_raises(Kumihan::Error) { render("<p>1</p>", zoom:) }
+    end
+  end
+
   def test_absolute_units_resolve_before_layout
     html = %(<p style="width: 1in; margin: 2.54cm; padding: 2.54mm">1</p>)
     points = %(<p style="width: 72pt; margin: 72pt; padding: 7.2pt">1</p>)

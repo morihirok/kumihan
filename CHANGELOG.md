@@ -2,6 +2,8 @@
 
 ### Added
 
+- Scale HTML content before wrapping and pagination with `zoom:` or `--zoom`.
+
 - Accept physical units for paper dimensions, page margins, and CSS lengths.
 
 - Support CSS percentage widths and font sizes, unitless line heights,

@@ -71,6 +71,7 @@ module Kumihan
     end
 
     def validate_html_options(options)
+      raise Error, "--zoom requires --html" if options[:zoom] && !options[:html]
       raise Error, "--asset-root requires --html" if options[:asset_root] && !options[:html]
 
       raise Error, "--unsupported-css requires --html" if options[:unsupported_css] && !options[:html]
@@ -104,6 +105,7 @@ module Kumihan
     def define_html_options(opts, options)
       opts.on("--unsupported-css MODE", Css::Policy::MODES.map(&:to_s)) { |mode| options[:unsupported_css] = mode.to_sym }
       opts.on("--asset-root DIR") { |path| options[:asset_root] = path }
+      opts.on("--zoom FACTOR", Float) { |value| options[:zoom] = value }
       opts.on("--html PATH") { |path| options[:html] = path }
     end
 
@@ -188,7 +190,7 @@ module Kumihan
 
     def draw_html(writer, options)
       source = File.read(options.fetch(:html), encoding: "UTF-8")
-      settings = options.slice(:width, :x, :y, :size, :asset_root, :unsupported_css)
+      settings = options.slice(:width, :x, :y, :size, :asset_root, :unsupported_css, :zoom)
       Html::Renderer.draw_source(source, writer:, **settings, on_warning: ->(warning) { @stderr.puts warning.message })
     rescue SystemCallError => e
       raise Error, "Cannot read HTML input: #{e.message}"
@@ -233,6 +235,7 @@ module Kumihan
           --text TEXT     Text to draw. Default: #{DEFAULT_TEXT}
           --unsupported-css MODE  Handle unsupported CSS: raise, warn or ignore.
           --asset-root DIR  Resolve HTML image paths under this directory.
+          --zoom FACTOR   Scale HTML content before layout (default: 1).
           --html PATH     Read an XML-compatible HTML fragment (requires --font).
           --font PATH     Embed a standalone TrueType font.
           --no-subset     Embed full fonts instead of used glyphs only.

@@ -4,6 +4,15 @@ require "test_helper"
 require "tmpdir"
 
 class KumihanRasterImageTest < Minitest::Test
+  def test_zoom_scales_intrinsic_and_explicit_image_sizes
+    html = %(<img src="logo"><img src="logo" width="80">)
+    pdf = Kumihan.render(html, font_path:, images: { "logo" => png }, zoom: 2)
+    page = pdf_page_contents(pdf).first
+
+    assert_includes page, "3 0 0 1.5 72 718.5 cm"
+    assert_includes page, "120 0 0 60 72 646.5 cm"
+  end
+
   def test_reuses_a_transparent_logo_at_different_sizes
     html = '<p style="text-align: right"><img src="logo" width="80"></p><img src="logo" height="10"/>'
     pdf = Kumihan.render(html, font_path:, images: { "logo" => png })

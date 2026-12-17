@@ -23,7 +23,8 @@ module Kumihan
       end
       private_constant :Unsupported
 
-      def initialize(policy: Policy.new)
+      def initialize(policy: Policy.new, zoom: 1)
+        @zoom = zoom
         @policy = policy
       end
 
@@ -161,6 +162,7 @@ module Kumihan
         number = Length.points(value)
         raise Unsupported, "#{property} must be a length in pt, px, mm, cm or in" unless number
 
+        number *= @zoom
         return number if number.finite? && (allow_zero ? number >= 0 : number.positive?)
 
         raise Error, "Invalid #{property} length"

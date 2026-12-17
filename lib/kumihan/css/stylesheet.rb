@@ -11,8 +11,8 @@ module Kumihan
       Rule = Data.define(:selector, :style)
       COMMENT_OR_STRING = %r{"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|/\*.*?\*/}m
 
-      def initialize(sources, policy: Policy.new)
-        @declarations = Declarations.new(policy:)
+      def initialize(sources, policy: Policy.new, declarations: Declarations.new(policy:))
+        @declarations = declarations
         @policy = policy
         rules = sources.flat_map { |source| parse(source) }
         @rules = rules.sort_by.with_index { |rule, index| [rule.selector.specificity, index] }

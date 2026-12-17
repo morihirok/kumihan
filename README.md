@@ -97,10 +97,18 @@ use `page_width: "80mm", page_height: "190mm"` or
 | `x:`, `y:` | `--x`, `--y` | First block position, within the page |
 | `width:` | `--width` | Layout width (default: 450 pt or the space to the right edge, whichever is smaller) |
 | `size:` | `--size` | Base font size (default: 12 pt) |
+| `zoom:` | `--zoom` | Positive HTML content scale (default: 1) |
 
 The first block starts at x = 72 pt and y = 720 pt or the top margin,
 whichever is lower. An explicit `y:` overrides the starting height.
 Subsequent pages start at the top margin.
+
+`zoom: 1.28` scales text, absolute CSS lengths, and images to 128% before
+wrapping and pagination. Paper size, page margins, the starting position,
+and the available layout width stay fixed. Percentages use their normal
+reference size. A fixed-width box can therefore exceed the page after zooming.
+When migrating from wkhtmltopdf, compare the resulting line and page breaks;
+the same zoom factor does not guarantee identical layout.
 
 Use standalone static TrueType fonts with a Unicode `cmap` format 4 table.
 Choose fonts that permit embedding. By default, Kumihan compresses and

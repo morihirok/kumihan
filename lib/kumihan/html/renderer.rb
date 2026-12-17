@@ -11,13 +11,13 @@ module Kumihan
     class Renderer
       HEADING_SCALE = { "h1" => 2, "h2" => 1.5 }.freeze
 
-      def self.draw_source(source, writer:, width: nil, **options)
+      def self.draw_source(source, writer:, width: nil, zoom: 1, **options)
         css = options.slice(:unsupported_css, :on_warning)
-        position = options.except(:images, :asset_root, :image_resolver, *css.keys)
-        elements = Parser.new(base_size: position.fetch(:size, 12), **css).parse(source)
-        position = initial_position(writer, position)
+        images = options.slice(:images, :asset_root, :image_resolver)
+        position = initial_position(writer, options.except(*images.keys, *css.keys))
         width ||= [450, writer.page_width - position.fetch(:x)].min
-        new(writer, width:, **options.slice(:images, :asset_root, :image_resolver)).draw(elements, **position)
+        renderer = new(writer, width:, zoom:, **images)
+        renderer.draw_source(source, css:, **position)
       end
 
       def self.initial_position(writer, overrides)
@@ -35,10 +35,22 @@ module Kumihan
       end
       private_class_method :initial_position, :page_coordinate
 
-      def initialize(writer, width:, **sources)
+      def initialize(writer, width:, zoom: 1, **sources)
+        @zoom = Float(zoom, exception: false)
+        raise Error, "HTML zoom must be a positive finite number" unless @zoom&.finite? && @zoom.positive?
+
         @images = ImageSource.new(**sources)
         @writer = writer
         @width = width
+      end
+
+      def draw_source(source, css:, x:, y:, size: 12)
+        base = Float(size, exception: false)
+        raise Error, "Invalid HTML font size" unless base&.finite? && base.positive?
+
+        scaled = base * @zoom
+        elements = Parser.new(base_size: scaled, zoom: @zoom, **css).parse(source)
+        draw(elements, x:, y:, size: scaled)
       end
 
       def draw(elements, x:, y:, size: 12)
@@ -63,7 +75,7 @@ module Kumihan
 
       def draw_image(element, x:, y:)
         image = @writer.image_resource(element.source) { @images.fetch(element.source) }
-        width, height = image.scaled_size(element.width, element.height)
+        width, height = image.scaled_size(element.width, element.height).map { |length| length * @zoom }
         left = image_left(element, x, width)
         @writer.draw_image(element.source, x: left, y:, width:, height:)
       end
@@ -120,10 +132,15 @@ module Kumihan
                                             font_size: cell.font_size,
                                             line_height: cell_line_height(cell, size),
                                             colspan: cell.colspan, background: cell.background,
-                                            padding: cell.padding, border: cell.border, border_color: cell.border_color,
+                                            padding: cell_padding(cell), border: cell.border,
+                                            border_color: cell.border_color,
                                             valign: cell.valign, text_style: cell.text_style,
                                             edges: cell.edges, padding_edges: cell.padding_edges)
         end
+      end
+
+      def cell_padding(cell)
+        cell.padding || (Layout::TableLayout::PADDING * @zoom)
       end
 
       def cell_line_height(cell, size)

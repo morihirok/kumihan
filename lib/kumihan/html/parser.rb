@@ -29,10 +29,10 @@ module Kumihan
       Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background, :padding, :border,
                          :border_color, :edges, :padding_edges, :valign, :text_style)
 
-      def initialize(base_size: 12, **)
+      def initialize(base_size: 12, zoom: 1, **)
         @base_size = base_size
         @policy = Css::Policy.new(**)
-        @inline_css = Css::Declarations.new(policy: @policy)
+        @declarations = Css::Declarations.new(policy: @policy, zoom:)
       end
 
       def parse(source)
@@ -92,7 +92,7 @@ module Kumihan
       def parse_fragment(root, head_styles = [])
         styles, content = children(root).partition { |element| element.name == "style" }
         sources = (head_styles + styles).map { |element| stylesheet_text(element) }
-        @stylesheet = Css::Stylesheet.new(sources, policy: @policy)
+        @stylesheet = Css::Stylesheet.new(sources, policy: @policy, declarations: @declarations)
         content.flat_map { |element| parse_block(element) }
       end
 
@@ -164,7 +164,7 @@ module Kumihan
 
       def parse_image(element, style = {})
         tag(element, allowed_attributes: %w[src alt width height style])
-        @inline_css.parse(element.attributes["style"], context: "img")
+        @declarations.parse(element.attributes["style"], context: "img")
         source = element.attributes["src"]
         raise Error, "Expected an empty img with src" if source.to_s.empty? || !element.children.empty?
 
@@ -516,7 +516,7 @@ module Kumihan
 
       def styled_inline(element)
         tag(element, allowed_attributes: STYLE_ATTRIBUTES)
-        @inline_css.parse(element.attributes["style"], context: element.name)
+        @declarations.parse(element.attributes["style"], context: element.name)
         face = { "strong" => :bold, "em" => :italic }[element.name]
         element.children.flat_map { |node| inline_node(node) }.map do |part|
           part = InlinePart.new(part, nil, nil, nil) if part.is_a?(String)
@@ -536,7 +536,7 @@ module Kumihan
         style = element.attributes["style"]
         return parts unless style
 
-        @inline_css.parse(style, context: "span")[:nowrap] ? unbreakable_parts(parts) : parts
+        @declarations.parse(style, context: "span")[:nowrap] ? unbreakable_parts(parts) : parts
       end
 
       def unbreakable_parts(parts)

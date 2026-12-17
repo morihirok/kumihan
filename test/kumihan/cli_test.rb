@@ -187,6 +187,14 @@ class KumihanCLITest < Minitest::Test
     end
   end
 
+  def test_html_zoom_matches_ruby_api
+    html = "<p>1</p>"
+    pdf = render_html(html, "--zoom", "1.28")
+
+    assert_equal Kumihan.render(html, font_path: japanese_font, zoom: 1.28), pdf
+    assert_includes pdf_page_contents(pdf).first, "15.36 Tf 72 704.64 Td"
+  end
+
   def test_physical_page_units_match_the_ruby_api
     html = "<p>1</p>"
     pdf = render_html(html, "--page-width", "80mm", "--page-height", "19cm",

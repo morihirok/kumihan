@@ -2,6 +2,15 @@
 
 ### Added
 
+- Support CSS percentage widths and font sizes, unitless line heights,
+  multi-value spacing, horizontal auto margins, and paragraph and table row borders.
+
+- Support CSS selector lists, IDs, compound selectors, descendant and child
+  combinators, specificity, and `!important`.
+
+- Allow unsupported CSS declarations to be skipped with warnings or silently
+  via `unsupported_css:` and `--unsupported-css`. Strict mode remains the default.
+
 - Subset embedded TrueType fonts by default while preserving glyph IDs.
   Use `subset: false` or `--no-subset` to embed full fonts.
 

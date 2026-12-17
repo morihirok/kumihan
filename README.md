@@ -167,6 +167,27 @@ An optional `head` may contain `style`, `title`, and `meta`.
 - Embed CSS in a top-level `style` block or use inline styles.
   JavaScript and browser layouts such as flexbox and grid are not supported.
 
+### Migrating existing stylesheets
+
+By default, unsupported CSS declarations raise `Kumihan::Error`.
+Use `:warn` to skip unsupported properties and values while reviewing
+the resulting PDF. Warnings go to standard error unless you provide a callback.
+
+```ruby
+pdf = Kumihan.render(
+  html,
+  font_path: font_path,
+  unsupported_css: :warn,
+  on_warning: ->(warning) { Rails.logger.warn(warning.message) }
+)
+```
+
+Use `:ignore` to skip the same declarations silently. The CLI accepts
+`--unsupported-css raise`, `--unsupported-css warn`, or `--unsupported-css ignore`
+with `--html`. In relaxed modes, pseudo-classes and pseudo-elements are skipped
+without dropping other selectors in the same list. Malformed CSS, unsupported
+combinators, HTML errors and layout failures still raise errors.
+
 ### Styling a report
 
 ```html
@@ -181,18 +202,50 @@ An optional `head` may contain `style`, `title`, and `meta`.
 </table>
 ```
 
-Descendant selectors such as `.note p` and individual border edges on
-paragraphs (such as `border-bottom`) raise `Kumihan::Error`. Use a class on
-the paragraph itself and a uniform border instead.
+### Selectors and precedence
 
-Single tag and class selectors work on headings, paragraphs, and cells.
-Inline styles override class rules, which override tag rules. Later rules
-win at equal priority. CSS lengths accept pt and px (1px = 0.75pt).
+Use tags, classes, IDs, or a combination of them. Separate selectors with
+commas to share a rule. A space matches descendants; `>` matches only
+direct children.
+
+```css
+.report .amount, #total { text-align: right }
+table > tbody > tr > td.item.wide { font-size: 14pt }
+```
+
+For each property, `!important` beats a normal declaration. Within the same
+priority, inline styles win, then selectors are ranked by the number of
+IDs, classes, and tags, in that order. Later declarations break ties.
+An explicit declaration always wins over an inherited value.
+
+A leading `@charset "UTF-8";` is accepted. Pseudo-classes and pseudo-elements
+raise by default.
+
+### Sizes and spacing
+
+CSS lengths accept pt and px (1px = 0.75pt). A percentage `font-size` uses
+the parent font size. A unitless `line-height` is inherited as a multiplier:
+`1.4` gives a 14pt line height for 10pt text and 28pt for 20pt text.
+
+```css
+p.total {
+  width: 80%;
+  margin: 0 auto;
+  padding: 4px 8px;
+  border-bottom: 2px solid #333;
+}
+```
+
+For headings and paragraphs, percentage widths use the available layout
+width. Horizontal `auto` margins share the space left after width, padding,
+borders, and fixed margins. Use one to four values for `margin` and `padding`
+in CSS order (top, right, bottom, left), or set a side such as `padding-left`.
+Use `border: solid 1px #ccc`, individual edges, or `border: 0` to remove a border.
 
 | Element | Supported styles and behavior |
 | --- | --- |
 | `div` | Passes on text color, weight, `font-size`, `line-height`, and `text-align`. No box styles. |
-| `h1` to `h6`, `p` | Text properties, content `width`, uniform `margin`, `padding`, `border`, and background color. Override vertical margins with `margin-top` and `margin-bottom`. |
+| `h1` to `h6`, `p` | Text properties, content width, margins, padding, borders, and background color. |
 | `br` | Explicit line break |
 | `strong`, `em` | Bold uses a supplied font or a synthetic stroke. Italic falls back to regular. The innermost face wins when nested. |
 | `small` | 80% of the surrounding font size, on the same baseline |
@@ -212,15 +265,16 @@ For headings, paragraphs, and cells, use `background-color` or a color-only
 - **Columns:** Set CSS `width` on a single-column `th` or `td`. Width includes
   padding and explicit borders. Other columns share the remaining space.
   Use `colspan` to merge adjacent columns.
-- **Percentages:** The HTML `width` attribute on `table` is relative to the
+- **Percentages:** CSS and HTML widths on `table` are relative to the
   available width. On cells it is relative to the table. CSS width takes precedence.
 - **Text:** Cells support `font-size`, `line-height`, and `text-align`.
   CSS alignment overrides the legacy `align` attribute.
-- **Padding:** Set uniform `padding` or override individual sides with
+- **Padding:** Set one to four `padding` values or override individual sides with
   `padding-top`, `padding-right`, `padding-bottom`, and `padding-left`.
 - **Borders:** Use `border: 1pt solid`, `border: none`, or `border-color: #ccc`.
   Individual edges such as `border-bottom: 3pt double #ccc` override the
-  uniform border. Without a uniform border, unspecified edges stay open.
+  uniform border when declared later. Borders on `tr` apply to its cells
+  unless the cell specifies its own edge.
 
 Set `valign="top"` (default), `middle`, or `bottom` on a row or cell.
 The cell setting takes precedence.

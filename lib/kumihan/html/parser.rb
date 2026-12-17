@@ -9,7 +9,7 @@ module Kumihan
     # Converts an XML-compatible HTML fragment into report elements.
     class Parser
       PARAGRAPH_TAGS = %w[h1 h2 h3 h4 h5 h6 p].freeze
-      STYLE_ATTRIBUTES = %w[style class].freeze
+      STYLE_ATTRIBUTES = %w[style class id].freeze
       XML_CHARACTER_REFERENCES = %w[&amp; &apos; &gt; &lt; &quot;].freeze
       MARKUP_TOKEN = /<!--.*?-->|<!\[CDATA\[.*?\]\]>|<(?:"[^"]*"|'[^']*'|[^<>"'])*>/m
       INHERITED_KEYS = %i[size line_height align color bold].freeze
@@ -39,6 +39,7 @@ module Kumihan
 
       def parse(source)
         @styles = {}.compare_by_identity
+        @elements = {}.compare_by_identity
         source = normalize_source(source)
         blocks = parse_markup(source)
         raise Error, "HTML input must contain a report block" if blocks.empty?
@@ -61,7 +62,7 @@ module Kumihan
       end
 
       def validate_root(root)
-        allowed = ["lang"]
+        allowed = %w[lang id class]
         allowed << "xmlns" if root.attributes["xmlns"] == "http://www.w3.org/1999/xhtml"
         tag(root, allowed_attributes: allowed)
       end
@@ -107,12 +108,19 @@ module Kumihan
       end
 
       def resolve_style(element, presentation: {})
-        parent = element.parent
-        inherited = parent.is_a?(REXML::Element) ? resolve_style(parent).slice(*INHERITED_KEYS) : {}
-        classes = element.attributes["class"].to_s.split
-        own = @styles[element] ||= @stylesheet.resolve(tag: element.name, classes:,
-                                                       inline: element.attributes["style"])
+        return {} unless css_element(element)
+
+        inherited = resolve_style(element.parent).slice(*INHERITED_KEYS)
+        own = @styles[element] ||= @stylesheet.resolve(css_element(element), inline: element.attributes["style"])
         inherited.merge(presentation, own).freeze
+      end
+
+      def css_element(element)
+        return unless element.is_a?(REXML::Element) && !element.is_a?(REXML::Document) && element.name != "fragment"
+
+        @elements[element] ||= Css::Selector::Element.new(
+          element.name, element.attributes["id"], element.attributes["class"].to_s.split, css_element(element.parent)
+        )
       end
 
       def normalize_source(source)

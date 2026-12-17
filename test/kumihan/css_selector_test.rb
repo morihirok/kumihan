@@ -1,0 +1,95 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class KumihanCssSelectorTest < Minitest::Test
+  def test_descendant_and_child_combinators
+    blocks = parse(<<~HTML)
+      <style>.report p.item.wide { font-size: 18pt }
+        #main > p { text-align: right }</style>
+      <div class="report" id="main">
+        <p class="wide item">A</p>
+        <div><p class="item wide">B</p></div>
+        <p class="item">C</p>
+      </div>
+      <p class="wide item">D</p>
+    HTML
+
+    assert_equal [{ size: 18, align: "right" }, { size: 18 }, { align: "right" }, {}], blocks.map(&:style)
+  end
+
+  def test_child_constraint_can_match_an_earlier_ancestor
+    blocks = parse(<<~HTML)
+      <style>.outer>.middle p { font-size: 20pt }</style>
+      <div class="outer"><div class="middle"><div class="middle"><p>A</p></div></div></div>
+    HTML
+
+    assert_equal 20, blocks.first.style[:size]
+  end
+
+  def test_only_matching_list_entries_affect_specificity
+    blocks = parse(<<~HTML)
+      <style>
+        #first, p { font-size: 10pt }
+        .item { font-size: 12pt }
+        .item, h1 { font-size: 14pt }
+      </style>
+      <p id="first" class="item">A</p><p class="item">B</p><h1>C</h1>
+    HTML
+
+    assert_equal([10, 14, 14], blocks.map { |block| block.style[:size] })
+  end
+
+  def test_important_is_per_property_and_respects_inline_priority
+    block = parse(<<~HTML).first
+      <style>
+        #title { font-size: 20pt; text-align: right !important; color: #000 !important }
+        p { text-align: left !important }
+      </style>
+      <p id="title" style="font-size: 10pt; text-align: center; color: #fff !IMPORTANT; color: #000">A</p>
+    HTML
+
+    assert_equal 10, block.style[:size]
+    assert_equal "right", block.style[:align]
+    assert_equal [1, 1, 1], block.style[:color]
+  end
+
+  def test_table_ancestors_and_inheritance
+    table = parse(<<~HTML).first
+      <style>
+        .report table > tbody { font-size: 16pt !important }
+        tr > td.amount { font-size: 10pt; text-align: right }
+      </style>
+      <div class="report"><table><tbody><tr><td>A</td><td class="amount">B</td></tr></tbody></table></div>
+    HTML
+
+    assert_equal [16, 10], table.rows.first.map(&:font_size)
+    assert_equal "right", table.rows.first.last.align
+  end
+
+  def test_charset_and_pseudo_selector_policy
+    html = <<~HTML
+      <style>@charset "UTF-8"; .line::after { content: ""; clear: both }
+      p:not(.a, .b), p { font-size: 14pt }</style><p>A</p>
+    HTML
+    warnings = []
+    assert_raises(Kumihan::Error) { parse(html) }
+    blocks = parse(html, unsupported_css: :warn, on_warning: warnings.method(:<<))
+
+    assert_equal 14, blocks.first.style[:size]
+    assert_equal 2, warnings.size
+  end
+
+  def test_rejects_malformed_selectors_even_when_ignoring_declarations
+    ["p,", "div >> p", ".a.", "> p"].each do |selector|
+      html = "<style>#{selector} { color: #000 }</style><p>A</p>"
+      assert_raises(Kumihan::Error) { parse(html, unsupported_css: :ignore) }
+    end
+  end
+
+  private
+
+  def parse(html, **)
+    Kumihan::Html::Parser.new(**).parse(html)
+  end
+end

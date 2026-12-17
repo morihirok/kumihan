@@ -21,11 +21,19 @@ module Kumihan
         @policy = policy
       end
 
+      Layers = Data.define(:normal, :important)
+
       def parse(source, context: nil)
-        source.to_s.split(";").each_with_object({}) do |declaration, style|
+        result = layers(source, context:)
+        result.normal.merge(result.important).freeze
+      end
+
+      def layers(source, context: nil)
+        source.to_s.split(";").each_with_object(Layers.new({}, {})) do |declaration, result|
           next if declaration.strip.empty?
 
           property, value = split_declaration(declaration)
+          style = layer_for(result, property, value)
 
           context ? apply_inline(style, property, value, context) : apply(style, property, value)
         rescue Unsupported => e
@@ -34,6 +42,13 @@ module Kumihan
       end
 
       private
+
+      def layer_for(result, property, value)
+        important = value.sub!(/\s*!\s*important\z/, "")
+        raise Error, "Missing CSS value for #{property}" if value.empty?
+
+        important ? result.important : result.normal
+      end
 
       def split_declaration(declaration)
         property, separator, value = declaration.partition(":").map(&:strip)

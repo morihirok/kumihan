@@ -2,52 +2,90 @@
 
 require "strscan"
 require_relative "declarations"
+require_relative "selector"
 
 module Kumihan
   module Css
-    # Resolves simple tag and class selectors, then applies inline declarations.
+    # Resolves matching rules by importance, specificity and source order.
     class Stylesheet
       Rule = Data.define(:selector, :style)
       COMMENT_OR_STRING = %r{"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|/\*.*?\*/}m
 
       def initialize(sources, policy: Policy.new)
         @declarations = Declarations.new(policy:)
+        @policy = policy
         rules = sources.flat_map { |source| parse(source) }
-        @class_rules, @tag_rules = rules.partition { |rule| rule.selector.start_with?(".") }
+        @rules = rules.sort_by.with_index { |rule, index| [rule.selector.specificity, index] }
       end
 
-      def resolve(tag:, classes:, inline:)
-        style = matching_tag_styles(tag)
-        @class_rules.each { |rule| style.merge!(rule.style) if classes.include?(rule.selector.delete_prefix(".")) }
-        style.merge!(@declarations.parse(inline)).freeze
+      def resolve(element, inline:)
+        normal = {}
+        important = {}
+        @rules.each do |rule|
+          next unless rule.selector.match?(element)
+
+          normal.merge!(rule.style.normal)
+          important.merge!(rule.style.important)
+        end
+        local = @declarations.layers(inline)
+        normal.merge!(local.normal, important, local.important).freeze
       end
 
       private
 
-      def matching_tag_styles(tag)
-        @tag_rules.each_with_object({}) { |rule, style| style.merge!(rule.style) if rule.selector == tag }
-      end
-
       def parse(source)
         uncommented = source.gsub(COMMENT_OR_STRING) { |token| token.start_with?("/*") ? " " : token }
         scanner = StringScanner.new(uncommented)
+        scanner.skip(/\s*@charset\s+"utf-8"\s*;/i)
         rules = []
         loop do
           scanner.skip(/\s+/)
           return rules if scanner.eos?
 
-          rules << read_rule(scanner)
+          rules.concat(read_rule(scanner))
         end
       end
 
       def read_rule(scanner)
-        selector = scanner.scan(/(?:[a-z][a-z0-9-]*|\.[a-zA-Z_][a-zA-Z_0-9-]*)\s*\{/)
-        raise Error, "Expected a CSS tag or class selector followed by {" unless selector
+        header = scanner.scan(/[^{};]+\{/)
+        raise Error, "Expected CSS selectors followed by {" unless header
 
         body = scanner.scan(/[^{}]*\}/)
         raise Error, "Expected CSS declarations followed by }" unless body
 
-        Rule.new(selector.delete_suffix("{").strip, @declarations.parse(body.delete_suffix("}")))
+        selectors = parse_selectors(header.delete_suffix("{"))
+        return [] if selectors.empty?
+
+        style = @declarations.layers(body.delete_suffix("}"))
+        selectors.map { |selector| Rule.new(selector, style) }
+      end
+
+      # Commas inside pseudo-class arguments do not start another selector.
+      def selector_list(header)
+        depth = 0
+        selectors = [+""]
+
+        header.each_char do |char|
+          depth += 1 if char == "("
+          depth -= 1 if char == ")"
+          raise Error, "Unbalanced CSS selector" if depth.negative?
+
+          char == "," && depth.zero? ? selectors << +"" : selectors.last << char
+        end
+        raise Error, "Unbalanced CSS selector" unless depth.zero?
+
+        selectors
+      end
+
+      def parse_selectors(header)
+        selector_list(header).filter_map do |source|
+          if source.include?(":")
+            @policy.unsupported("Unsupported CSS pseudo-selector: #{source.strip}")
+            next
+          end
+
+          Selector.new(source)
+        end
       end
     end
   end

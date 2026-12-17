@@ -143,7 +143,7 @@ class KumihanHtmlParserTest < Minitest::Test
   end
 
   def test_rejects_unsupported_stylesheet_syntax
-    assert_raises(Kumihan::Error) { parser.parse("<style>div p { width: 20pt }</style><p>A</p>") }
+    assert_raises(Kumihan::Error) { parser.parse("<style>div + p { width: 20pt }</style><p>A</p>") }
     assert_raises(Kumihan::Error) { parser.parse("<style>p { width: 20pt </style><p>A</p>") }
   end
 

@@ -65,6 +65,8 @@ module Kumihan
     end
 
     def validate_input_mode(options)
+      raise Error, "--asset-root requires --html" if options[:asset_root] && !options[:html]
+
       modes = [options.key?(:html), table_input?(options), options.key?(:text) || !options[:blocks].empty?]
       raise Error, "HTML, table, and text input options cannot be combined" if modes.count(true) > 1
     end
@@ -90,8 +92,13 @@ module Kumihan
         define_table_options(opts, options)
         define_auxiliary_options(opts, options)
         define_page_options(opts, options)
-        opts.on("--html PATH") { |path| options[:html] = path }
+        define_html_options(opts, options)
       end
+    end
+
+    def define_html_options(opts, options)
+      opts.on("--asset-root DIR") { |path| options[:asset_root] = path }
+      opts.on("--html PATH") { |path| options[:html] = path }
     end
 
     def define_page_options(opts, options)
@@ -174,7 +181,7 @@ module Kumihan
 
     def draw_html(writer, options)
       source = File.read(options.fetch(:html), encoding: "UTF-8")
-      Html::Renderer.draw_source(source, writer:, **options.slice(:width, :x, :y, :size))
+      Html::Renderer.draw_source(source, writer:, **options.slice(:width, :x, :y, :size, :asset_root))
     rescue SystemCallError => e
       raise Error, "Cannot read HTML input: #{e.message}"
     end
@@ -216,6 +223,7 @@ module Kumihan
         Options:
           -h, --help      Show this help.
           --text TEXT     Text to draw. Default: #{DEFAULT_TEXT}
+          --asset-root DIR  Resolve HTML image paths under this directory.
           --html PATH     Read an XML-compatible HTML fragment (requires --font).
           --font PATH     Embed a standalone TrueType font.
           --bold-font PATH, --italic-font PATH

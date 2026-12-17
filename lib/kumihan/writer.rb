@@ -233,11 +233,9 @@ module Kumihan
     end
 
     def draw_cell_box(cell, x:, y:, height:)
-      if cell.background
-        current_page.content_stream.fill_rect(x:, y:, width: cell.width, height:, color: cell.background)
-      end
       geometry = { x:, y:, width: cell.width, height: }
-      return draw_cell_edges(cell, geometry) unless cell.edges.empty?
+      fill_background(geometry, cell.background)
+      return draw_edges(cell.edges, geometry, cell.border_color, cell.border) unless cell.edges.empty?
 
       draw_uniform_cell_border(geometry.merge(border: cell.border), cell.border_color)
     end
@@ -253,12 +251,12 @@ module Kumihan
       current_page.content_stream.with_stroke_color(color) { draw_cell_border(**geometry) }
     end
 
-    def draw_cell_edges(cell, geometry)
+    def draw_edges(edges, geometry, border_color, border = nil)
       %i[top right bottom left].each do |side|
-        width, pattern, color = cell.edges.fetch(:"border_#{side}", [cell.border || 0, "solid"])
+        width, pattern, color = edges.fetch(:"border_#{side}", [border || 0, "solid"])
         next if width.zero?
 
-        draw_edge(side, geometry, width:, pattern:, color: color || cell.border_color || [0, 0, 0])
+        draw_edge(side, geometry, width:, pattern:, color: color || border_color || [0, 0, 0])
       end
     end
 
@@ -291,7 +289,7 @@ module Kumihan
     end
 
     def build_block_layout(style, size)
-      box_style = style.slice(:margin, :margin_top, :margin_bottom, :padding, :border, :background)
+      box_style = style.slice(*Layout::BlockLayout::STYLE_KEYS)
       text_box = build_text_box(style.except(*box_style.keys), size)
       Layout::BlockLayout.new(text_box, **box_style)
     end
@@ -304,9 +302,22 @@ module Kumihan
     def draw_block_box(block, x:, top:)
       box = block.border_box
       geometry = box.geometry(x:, top:)
+      fill_background(geometry, block.background)
+      return draw_edges(block.edges, geometry, block.border_color) unless block.edges.empty?
+      return unless box.stroke_width.positive?
+
+      draw_uniform_block_border(geometry, box.stroke_width, block.border_color)
+    end
+
+    def fill_background(geometry, color)
+      current_page.content_stream.fill_rect(**geometry, color:) if color
+    end
+
+    def draw_uniform_block_border(geometry, width, color)
       stream = current_page.content_stream
-      stream.fill_rect(**geometry, color: block.background) if block.background
-      stream.rect(**geometry, stroke_width: box.stroke_width) if box.stroke_width.positive?
+      return stream.rect(**geometry, stroke_width: width) unless color
+
+      stream.with_stroke_color(color) { stream.rect(**geometry, stroke_width: width) }
     end
 
     def build_text_box(style, size)

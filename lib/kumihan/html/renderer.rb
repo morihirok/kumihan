@@ -14,7 +14,7 @@ module Kumihan
       def self.draw_source(source, writer:, width: nil, **options)
         css = options.slice(:unsupported_css, :on_warning)
         position = options.except(:images, :asset_root, :image_resolver, *css.keys)
-        elements = Parser.new(**css).parse(source)
+        elements = Parser.new(base_size: position.fetch(:size, 12), **css).parse(source)
         position = initial_position(writer, position)
         width ||= [450, writer.page_width - position.fetch(:x)].min
         new(writer, width:, **options.slice(:images, :asset_root, :image_resolver)).draw(elements, **position)
@@ -79,15 +79,23 @@ module Kumihan
 
       def draw_paragraph(paragraph, x:, y:, size:)
         font_size = paragraph.style.fetch(:size) { size * HEADING_SCALE.fetch(paragraph.tag, 1) }
-        style = { width: @width }.merge(paragraph.style.except(:size, *Parser::PAGE_BREAK_KEYS))
+        style = paragraph_style(paragraph, font_size)
         layout = @writer.measure_text_blocks([paragraph.text], size: font_size, **style)
         validate_paragraph_width(layout.blocks.first, Float(style.fetch(:width)), x)
         @writer.draw_paragraph(layout, x:, y:)
       end
 
+      def paragraph_style(paragraph, font_size)
+        style = paragraph.style.except(:size, *Parser::PAGE_BREAK_KEYS)
+        style[:width] = resolve_length(style[:width], @width) || @width
+        style[:line_height] = resolve_length(style[:line_height], font_size)
+        style[:available_width] = @width
+        style
+      end
+
       def validate_paragraph_width(block, width, x)
         actual_width = block.text_layout.lines.map { |line| line.x_offset + line.width }.max || 0
-        outer_width = width + (2 * block.x_offset)
+        outer_width = width + block.horizontal_insets
         validate_page_width(x, [outer_width, block.x_offset + actual_width].max, "HTML paragraph")
       end
 
@@ -100,16 +108,17 @@ module Kumihan
       def draw_table(table, x:, y:, size:)
         columns = resolve_columns(table)
         validate_page_width(x, columns.sum, "HTML table")
-        rows = table.rows.map { |row| table_cells(row) }
-        header = table_cells(table.header) if table.header
+        rows = table.rows.map { |row| table_cells(row, size) }
+        header = table_cells(table.header, size) if table.header
         layout = @writer.measure_table(rows, columns:, size:, header:, repeat_header: table.repeat_header)
         @writer.draw_table(layout, x:, y:)
       end
 
-      def table_cells(row)
+      def table_cells(row, size)
         row.map do |cell|
           Layout::TableLayout::CellText.new(cell.text, cell.align || :left,
-                                            font_size: cell.font_size, line_height: cell.line_height,
+                                            font_size: cell.font_size,
+                                            line_height: cell_line_height(cell, size),
                                             colspan: cell.colspan, background: cell.background,
                                             padding: cell.padding, border: cell.border, border_color: cell.border_color,
                                             valign: cell.valign, text_style: cell.text_style,
@@ -117,9 +126,13 @@ module Kumihan
         end
       end
 
+      def cell_line_height(cell, size)
+        resolve_length(cell.line_height, cell.font_size || size)
+      end
+
       def resolve_columns(table)
-        width = resolve_width(table.style[:width], @width) || @width
-        widths = table.column_widths.map { |value| resolve_width(value, width) }
+        width = resolve_length(table.style[:width], @width) || @width
+        widths = table.column_widths.map { |value| resolve_length(value, width) }
         remaining = width - widths.compact.sum
         raise Error, "Column widths exceed the available table width" if remaining < -1e-9
         return widths unless widths.include?(nil)
@@ -128,8 +141,8 @@ module Kumihan
         widths.map { |width| width || fallback }
       end
 
-      def resolve_width(value, base)
-        value.is_a?(Parser::PercentageWidth) ? value.points(base) : value
+      def resolve_length(value, base)
+        value.is_a?(Parser::Relative) ? value.points(base) : value
       end
     end
   end

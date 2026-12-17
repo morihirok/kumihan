@@ -1,0 +1,79 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class KumihanCssValuesTest < Minitest::Test
+  def test_nested_percent_font_sizes_and_inherited_unitless_line_height
+    html = '<div style="font-size: 150%; line-height: 1.4"><p style="font-size: 50%">1<br>2</p></div>'
+    page = render(html, size: 20).first
+
+    assert_includes page, "15 Tf 72 705 Td"
+    assert_includes page, "15 Tf 72 684 Td"
+  end
+
+  def test_percentage_width_and_auto_margins_center_the_outer_box
+    html = '<p style="width: 50%; margin: 0 auto; padding: 2pt 5pt; border: solid 1pt #ccc">1</p>'
+    page = render(html, width: 200).first
+
+    assert_includes page, "122 705 Td"
+    assert_includes page, "0.8 0.8 0.8 RG"
+    assert_includes page, "116.5 700.1 111 19.4 re"
+  end
+
+  def test_shorthand_order_and_important_sides
+    html = <<~HTML
+      <style>p { padding-left: 8pt !important; margin-bottom: 30pt }</style>
+      <p style="margin: 4px 0 2pt; padding: 1pt 2pt 3pt 4pt">1</p><p>2</p>
+    HTML
+    page = render(html).first
+
+    assert_includes page, "80 704 Td"
+    assert_includes page, "80 678.6 Td"
+  end
+
+  def test_border_shorthands_are_equivalent
+    expected = render('<p style="border: 1px solid #ccc">1</p>')
+
+    assert_equal expected, render('<p style="border: #ccc solid 1px">1</p>')
+    assert_equal render("<p>1</p>"), render('<p style="border: 0">1</p>')
+  end
+
+  def test_splits_a_paragraph_with_asymmetric_insets_and_border
+    html = '<h3 style="line-height: 20pt; padding: 1pt 2pt 3pt 4pt; border-bottom: 2pt solid #f00">1<br>2</h3>'
+    pages = render(html, width: 60, page_height: 80, page_margin_top: 20, page_margin_bottom: 15)
+
+    assert_equal 2, pages.size
+    pages.each do |page|
+      assert_includes page, "76 47 Td"
+      assert_includes page, "1 0 0 rg 72 34 66 2 re f"
+    end
+  end
+
+  def test_row_border_and_relative_cell_widths
+    html = <<~HTML
+      <table style="width: 80%; line-height: 1.5"><tr style="border-top: 3px double #ccc">
+        <td style="width: 62.5%; padding: 2pt 4pt; font-size: 150%">1<br>2</td>
+        <td style="border: 0; padding: 0">3</td></tr></table>
+    HTML
+    page = render(html, width: 200).first
+
+    assert_equal 2, page.scan("0.8 0.8 0.8 rg").size
+    assert_includes page, "18 Tf 76 697.75 Td"
+    assert_includes page, "18 Tf 76 670.75 Td"
+    assert_includes page, "12 Tf 172 708 Td"
+  end
+
+  def test_invalid_lengths_do_not_produce_invalid_geometry
+    ["margin: 1pt 2pt 3pt 4pt 5pt", "padding: 0 auto", "width: 0%", "line-height: 0",
+     "border: 1pt solid double", "width: 20pt; margin-right: 600pt"].each do |css|
+      assert_raises(Kumihan::Error) { render(%(<p style="#{css}">1</p>)) }
+    end
+  end
+
+  private
+
+  def render(html, **)
+    font_path = fixture_path("fonts", "zen-kaku-gothic-new-subset.ttf")
+    pdf_page_contents(Kumihan.render(html, font_path:, **))
+  end
+end

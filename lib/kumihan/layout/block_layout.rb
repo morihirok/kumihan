@@ -4,7 +4,8 @@ module Kumihan
   module Layout
     # Stacks measured text boxes using offsets down from the first baseline.
     class BlockLayout
-      Block = Data.define(:text_layout, :y_offset, :x_offset, :border_box, :vertical_insets, :background) do
+      Block = Data.define(:text_layout, :y_offset, :x_offset, :border_box, :vertical_insets, :background,
+                          :horizontal_insets, :edges, :border_color) do
         def height
           text_layout.height + vertical_insets
         end
@@ -22,12 +23,20 @@ module Kumihan
       end
       Result = Data.define(:blocks, :height)
 
-      def initialize(text_box, margin: 0, padding: 0, border: 0, **style)
+      SIDES = %i[top right bottom left].freeze
+      EDGE_KEYS = SIDES.map { |side| :"border_#{side}" }.freeze
+      STYLE_KEYS = (%i[margin padding border background border_color available_width] + EDGE_KEYS +
+                    SIDES.flat_map { |side| [:"padding_#{side}", :"margin_#{side}"] }).freeze
+
+      def initialize(text_box, **style)
         @text_box = text_box
-        @margin = nonnegative_points(margin, "Margin")
-        @padding = nonnegative_points(padding, "Padding")
-        @border = nonnegative_points(border, "Border")
-        initialize_box_style(**style)
+        @border = nonnegative_points(style.fetch(:border, 0), "Border")
+        @edges = style.slice(*EDGE_KEYS).freeze
+        @border_color = style[:border_color]
+        @background = style[:background]
+        @padding = sides(style, :padding)
+        @margin = sides(style, :margin)
+        distribute_margins(style[:available_width]) if @margin.value?(:auto)
       end
 
       def layout(paragraphs)
@@ -42,29 +51,49 @@ module Kumihan
 
       private
 
-      def initialize_box_style(margin_top: @margin, margin_bottom: @margin, background: nil)
-        @margin_top = nonnegative_points(margin_top, "Top margin")
-        @margin_bottom = nonnegative_points(margin_bottom, "Bottom margin")
-        @background = background
+      def sides(style, property)
+        SIDES.to_h do |side|
+          value = style.fetch(:"#{property}_#{side}", style.fetch(property, 0))
+          auto = property == :margin && %i[left right].include?(side) && value == :auto
+          [side, auto ? :auto : nonnegative_points(value, property.capitalize)]
+        end
+      end
+
+      def distribute_margins(available)
+        fixed = @margin.values_at(:left, :right).reject { |value| value == :auto }
+        space = available - @text_box.width - inner(:left) - inner(:right) - fixed.sum
+        share = [space, 0].max.fdiv(2 - fixed.size)
+        @margin.transform_values! { |value| value == :auto ? share : value }
+      end
+
+      def inner(side)
+        edge = @edges[:"border_#{side}"]
+        @padding.fetch(side) + (edge ? edge.first : @border)
+      end
+
+      def inset(side)
+        @margin.fetch(side) + inner(side)
       end
 
       def place(paragraph, offset)
-        text_layout = @text_box.layout(paragraph)
-        top = @margin_top + @padding + @border
-        total = top + @margin_bottom + @padding + @border
-        Block.new(text_layout, offset + top, inset, border_box(offset, text_layout.height), total, @background)
+        text = @text_box.layout(paragraph)
+        top = inset(:top)
+        left = inset(:left)
+        Block.new(text, offset + top, left, border_box(offset, text.height), top + inset(:bottom),
+                  @background, left + inset(:right), @edges, @border_color)
       end
 
-      def inset
-        @margin + @padding + @border
+      def extra(first, last)
+        inner(first) + inner(last) - @border
       end
 
       def border_box(offset, height)
-        return if @border.zero? && !@background
+        return if @border.zero? && !@background && @edges.empty?
 
-        edge = @margin + (@border / 2)
-        extra = (2 * @padding) + @border
-        BorderBox.new(edge, offset + @margin_top + (@border / 2), @text_box.width + extra, height + extra, @border)
+        half = @border / 2
+        width = @text_box.width + extra(:left, :right)
+        height += extra(:top, :bottom)
+        BorderBox.new(@margin[:left] + half, offset + @margin[:top] + half, width, height, @border)
       end
 
       def nonnegative_points(value, label)

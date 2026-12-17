@@ -10,9 +10,15 @@ module Kumihan
       BREAK_KEYS = { "page-break-before" => :page_break_before, "page-break-after" => :page_break_after }.freeze
       EDGE_KEYS = %w[top right bottom left].to_h { |side| ["border-#{side}", :"border_#{side}"] }.freeze
       PADDING_KEYS = %w[top right bottom left].to_h { |side| ["padding-#{side}", :"padding_#{side}"] }.freeze
-      SPACING_KEYS = PADDING_KEYS.merge("margin" => :margin, "margin-top" => :margin_top,
-                                        "margin-bottom" => :margin_bottom, "padding" => :padding).freeze
+      MARGIN_KEYS = %w[top right bottom left].to_h { |side| ["margin-#{side}", :"margin_#{side}"] }.freeze
+      SPACING_KEYS = PADDING_KEYS.merge(MARGIN_KEYS).freeze
       POINTS_PER_UNIT = { "pt" => 1.0, "px" => 0.75 }.freeze
+      Relative = Data.define(:factor) do
+        def points(base)
+          base * factor
+        end
+      end
+
       class Unsupported < StandardError
       end
       private_constant :Unsupported
@@ -97,15 +103,21 @@ module Kumihan
       end
 
       def edge_border(value)
-        return [0, "solid"].freeze if value == "none"
+        return [0, "solid", nil].freeze if %w[none 0].include?(value)
 
-        width, pattern, color, extra = value.split
-        unless %w[solid double].include?(pattern) && !extra
-          raise Unsupported,
-                "Cell edge border must be none or a pt width followed by solid or double and optional hex color"
+        width, pattern, color = border_parts(value.split)
+        [spacing("border", width), pattern, color && hex_color(color)].freeze
+      end
+
+      def border_parts(parts)
+        pattern = parts.find { |part| %w[solid double].include?(part) }
+        color = parts.find { |part| part.start_with?("#") }
+        width = parts - [pattern, color]
+        unless pattern && width.one? && parts.size == (color ? 3 : 2)
+          raise Unsupported, "Expected border width, solid or double and optional hex color"
         end
 
-        [spacing("border", width), pattern, color && hex_color(color)].freeze
+        [width.first, pattern, color]
       end
 
       def background(value)
@@ -124,13 +136,19 @@ module Kumihan
 
       def apply_layout(style, property, value)
         case property
-        when *LENGTH_KEYS.keys then style[LENGTH_KEYS.fetch(property)] = points(property, value)
+        when *LENGTH_KEYS.keys then style[LENGTH_KEYS.fetch(property)] = length(property, value)
         when "text-align" then style[:align] = alignment(value)
         when *SPACING_KEYS.keys then style[SPACING_KEYS.fetch(property)] = spacing(property, value)
-        when "border" then style[:border] = border(value)
+        when "margin", "padding" then expand_spacing(style, property, value)
+        when "border" then expand_border(style, value)
         when *BREAK_KEYS.keys then apply_page_break(style, property, value)
         else raise Unsupported, "Unsupported CSS property: #{property}"
         end
+      end
+
+      def expand_border(style, value)
+        edge = edge_border(value)
+        EDGE_KEYS.each_value { |key| style[key] = edge }
       end
 
       def apply_page_break(style, property, value)
@@ -150,16 +168,39 @@ module Kumihan
       end
 
       def spacing(property, value)
+        return :auto if value == "auto" && %w[margin-left margin-right].include?(property)
+
         value == "0" ? 0.0 : points(property, value, allow_zero: true)
       end
 
-      def border(value)
-        return 0.0 if value == "none"
+      def length(property, value)
+        return relative(value, 1) if property == "line-height" && value.match?(/\A[+]?(?:\d+|\d*\.\d+)\z/)
+        return points(property, value) if property == "line-height" || !value.end_with?("%")
 
-        length, style, extra = value.split
-        raise Unsupported, "border must be none or a pt width followed by solid" unless style == "solid" && !extra
+        relative(value.delete_suffix("%"), 100)
+      end
 
-        spacing("border", length)
+      def relative(value, scale)
+        raise Unsupported, "Invalid relative CSS length" unless value.match?(/\A[+-]?(?:\d+|\d*\.\d+)\z/)
+
+        number = value.to_f / scale
+        raise Error, "Relative CSS length must be positive" unless number.positive? && number.finite?
+
+        Relative.new(number)
+      end
+
+      def expand_spacing(style, property, value)
+        values = value.split
+        raise Unsupported, "Expected one to four lengths" unless (1..4).cover?(values.size)
+
+        sides = expand_sides(*values)
+        keys = property == "margin" ? MARGIN_KEYS : PADDING_KEYS
+        expanded = keys.keys.zip(sides).to_h { |key, side| [keys.fetch(key), spacing(key, side)] }
+        style.merge!(expanded)
+      end
+
+      def expand_sides(top, right = top, bottom = top, left = right)
+        [top, right, bottom, left]
       end
 
       def alignment(value)

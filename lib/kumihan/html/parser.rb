@@ -16,23 +16,21 @@ module Kumihan
       CELL_STYLE_KEYS = [*INHERITED_KEYS, :width, :background, :padding, :border, :border_color].freeze
       CELL_EDGE_KEYS = Css::Declarations::EDGE_KEYS.values.freeze
       CELL_PADDING_KEYS = Css::Declarations::PADDING_KEYS.values.freeze
-      PARAGRAPH_STYLE_KEYS = %i[size line_height align color bold width margin margin_top margin_bottom padding border
-                                background page_break_before page_break_after].freeze
+      PARAGRAPH_STYLE_KEYS = (INHERITED_KEYS + CELL_EDGE_KEYS + CELL_PADDING_KEYS +
+                              Css::Declarations::MARGIN_KEYS.values +
+                              %i[width background border_color page_break_before page_break_after]).freeze
       Image = Data.define(:source, :width, :height, :style)
       Paragraph = Data.define(:tag, :text, :style)
       InlinePart = Data.define(:text, :group, :face, :scale)
       INLINE_SPACE = /[ \t\r\f]/
       PAGE_BREAK_KEYS = %i[page_break_before page_break_after].freeze
-      PercentageWidth = Data.define(:percent) do
-        def points(base)
-          base * (percent / 100.0)
-        end
-      end
+      Relative = Css::Declarations::Relative
       Table = Data.define(:header, :rows, :column_widths, :style, :repeat_header)
       Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background, :padding, :border,
                          :border_color, :edges, :padding_edges, :valign, :text_style)
 
-      def initialize(**)
+      def initialize(base_size: 12, **)
+        @base_size = base_size
         @policy = Css::Policy.new(**)
         @inline_css = Css::Declarations.new(policy: @policy)
       end
@@ -112,7 +110,13 @@ module Kumihan
 
         inherited = resolve_style(element.parent).slice(*INHERITED_KEYS)
         own = @styles[element] ||= @stylesheet.resolve(css_element(element), inline: element.attributes["style"])
-        inherited.merge(presentation, own).freeze
+        style = inherited.merge(presentation, own)
+        resolve_font_size(style, inherited)
+      end
+
+      def resolve_font_size(style, inherited)
+        style[:size] = style[:size].points(inherited.fetch(:size, @base_size)) if style[:size].is_a?(Relative)
+        style.freeze
       end
 
       def css_element(element)
@@ -195,11 +199,39 @@ module Kumihan
           return parse_image(children(element).first, style)
         end
 
-        Paragraph.new(element.name, inline_text(element), style)
+        Paragraph.new(element.name, inline_text(element), box_style(style))
       end
 
       def image_paragraph?(element)
         element.elements.size == 1 && element.elements.first.name == "img"
+      end
+
+      def box_style(style)
+        result = style.dup
+        compact_spacing(result, Css::Declarations::PADDING_KEYS.values, :padding)
+        compact_spacing(result, Css::Declarations::MARGIN_KEYS.values, :margin)
+        compact_border(result)
+        result.freeze
+      end
+
+      def compact_spacing(style, keys, key)
+        values = style.values_at(*keys).uniq
+        return unless values.one? && values.first
+
+        keys.each { |side| style.delete(side) }
+        style[key] = values.first
+      end
+
+      def compact_border(style)
+        values = style.values_at(*CELL_EDGE_KEYS).uniq
+        return unless values.one? && values.first
+
+        width, pattern, color = values.first
+        return unless pattern == "solid"
+
+        CELL_EDGE_KEYS.each { |side| style.delete(side) }
+        style[:border] = width
+        style[:border_color] ||= color if color
       end
 
       def parse_table(element)
@@ -271,7 +303,8 @@ module Kumihan
       end
 
       def parse_row(element, cell_tag)
-        raise Error, "Expected <tr> in table" unless validate_table_container(element) == "tr"
+        name = validate_table_container(element, extra_styles: CELL_EDGE_KEYS)
+        raise Error, "Expected <tr> in table" unless name == "tr"
 
         children(element).map { |cell| parse_cell(cell, cell_tag) }
       end
@@ -299,7 +332,8 @@ module Kumihan
         style = resolve_style(cell, presentation: cell_alignment(cell).merge(percentage_width(cell)))
         style = @policy.filter(style, CELL_STYLE_KEYS + CELL_EDGE_KEYS + CELL_PADDING_KEYS, "table cell")
 
-        build_cell(cell, style)
+        row_edges = resolve_style(cell.parent).slice(*CELL_EDGE_KEYS)
+        build_cell(cell, box_style(row_edges.merge(style)))
       end
 
       def cell_alignment(cell)
@@ -321,7 +355,7 @@ module Kumihan
           raise Error, "HTML width attribute must be a percentage greater than 0% and at most 100%"
         end
 
-        { width: PercentageWidth.new(percent) }
+        { width: Relative.new(percent / 100.0) }
       end
 
       def build_cell(cell, style)

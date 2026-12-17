@@ -2,6 +2,8 @@
 
 ### Added
 
+- Preserve loose text in divs, separate nested paragraphs, and render flat bulleted lists.
+
 - Render bold and italic aliases, link text, and common currency and symbol references.
 
 - Supply a stylesheet separately from HTML with `css:` or `--css PATH`.

@@ -9,6 +9,7 @@ module Kumihan
     # Converts an XML-compatible HTML fragment into report elements.
     class Parser
       PARAGRAPH_TAGS = %w[h1 h2 h3 h4 h5 h6 p].freeze
+      FLOW_BLOCKS = %w[div table ul img].concat(PARAGRAPH_TAGS).freeze
       STYLE_ATTRIBUTES = %w[style class id].freeze
       XML_CHARACTER_REFERENCES = %w[&amp; &apos; &gt; &lt; &quot;].freeze
       NAMED_REFERENCES = { "&nbsp;" => 160, "&yen;" => 165, "&euro;" => 8364, "&pound;" => 163,
@@ -172,6 +173,8 @@ module Kumihan
 
         case tag(element, allowed_attributes: block_attributes(element))
         when "div" then parse_container(element)
+        when "ul" then parse_list(element)
+        when "p" then parse_paragraph_flow(element)
         when *PARAGRAPH_TAGS then [parse_paragraph(element)]
         when "table" then [parse_table(element)]
         else raise Error, "Unsupported HTML block <#{element.name}>"
@@ -198,14 +201,48 @@ module Kumihan
       end
 
       def parse_container(element)
-        @policy.filter(resolve_style(element), INHERITED_KEYS, "div")
-        children(element).flat_map { |child| parse_block(child) }
+        style = @policy.filter(resolve_style(element), INHERITED_KEYS, "div")
+        flow_blocks(element, FLOW_BLOCKS, style)
+      end
+
+      def parse_paragraph_flow(element)
+        return [parse_paragraph(element)] unless element.elements["p"]
+
+        style = @policy.filter(resolve_style(element), PARAGRAPH_STYLE_KEYS, "p")
+        flow_blocks(element, ["p"], box_style(style))
+      end
+
+      def flow_blocks(element, tags, style)
+        groups = element.children.chunk do |node|
+          node.is_a?(REXML::Element) && tags.include?(node.name) ? :_alone : :inline
+        end
+        groups.flat_map do |kind, nodes|
+          next parse_block(nodes.first) if kind == :_alone
+
+          anonymous_paragraph(nodes, style)
+        end
+      end
+
+      def anonymous_paragraph(nodes, style)
+        text = normalize_parts(nodes.flat_map { |node| inline_node(node) })
+        text.empty? ? [] : [Paragraph.new("p", text, style)]
+      end
+
+      def parse_list(element)
+        @policy.filter(resolve_style(element), INHERITED_KEYS, "ul")
+        children(element).map do |item|
+          raise Error, "Expected <li> inside <ul>" unless tag(item, allowed_attributes: STYLE_ATTRIBUTES) == "li"
+
+          style = @policy.filter(resolve_style(item), PARAGRAPH_STYLE_KEYS, "li")
+          parts = item.children.flat_map { |node| inline_node(node) }
+          Paragraph.new("li", normalize_parts(["\u2022 ", *parts]), box_style(style))
+        end
       end
 
       def block_attributes(element)
         return [*STYLE_ATTRIBUTES, "width"] if element.name == "table"
 
-        (["div"] + PARAGRAPH_TAGS).include?(element.name) ? STYLE_ATTRIBUTES : []
+        (%w[div ul] + PARAGRAPH_TAGS).include?(element.name) ? STYLE_ATTRIBUTES : []
       end
 
       def parse_paragraph(element)
@@ -419,6 +456,8 @@ module Kumihan
         return normalize_parts(nodes.flat_map { |node| inline_node(node) }) unless cell_block?(heading)
 
         tag(heading, allowed_attributes: ["class"])
+        return cell_text(heading) if heading.name == "p" && heading.elements["p"]
+
         inline_text(heading)
       end
 

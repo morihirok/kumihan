@@ -177,6 +177,9 @@ An optional `head` may contain `style`, `title`, and `meta`.
 - Provide CSS separately, embed a top-level `style` block, or use inline styles.
   JavaScript and browser layouts such as flexbox and grid are not supported.
 
+A paragraph directly inside another paragraph starts a separate block. This
+is a limited accommodation for template helpers, not HTML5 error recovery.
+
 ### External CSS
 
 Pass CSS **text** to the Ruby API, not a filename. In Rails or Sinatra,
@@ -273,7 +276,8 @@ Use `border: solid 1px #ccc`, individual edges, or `border: 0` to remove a borde
 
 | Element | Supported styles and behavior |
 | --- | --- |
-| `div` | Passes on text color, weight, `font-size`, `line-height`, and `text-align`. No box styles. |
+| `div` | Passes on text color, weight, `font-size`, `line-height`, and `text-align`. Loose text and inline runs become paragraphs. No box styles. |
+| `ul`, `li` | Flat lists of inline content. Each item starts with a bullet (U+2022), which the font must cover. |
 | `h1` to `h6`, `p` | Text properties, content width, margins, padding, borders, and background color. |
 | `br` | Explicit line break |
 | `strong` or `b`, `em` or `i` | Bold uses a supplied font or a synthetic stroke. Italic falls back to regular. The innermost face wins when nested. |

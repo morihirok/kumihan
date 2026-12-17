@@ -3,6 +3,37 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_preserves_loose_div_text_around_blocks
+    blocks = parser.parse(<<~HTML)
+      <div style="font-size: 14pt">
+        A <span>B</span><!-- comment --> C
+        <p>D</p>
+        <div>E</div>
+        <b>F</b><br>G
+      </div>
+    HTML
+
+    assert_equal(["A B C", "D", "E", "F\nG"], blocks.map { |block| block.text.to_s })
+    assert_equal([14] * 4, blocks.map { |block| block.style[:size] })
+  end
+
+  def test_separates_nested_paragraphs_in_order
+    html = "<p>Before<p>One</p><p>Two</p>After</p><p><p>Three</p></p>"
+
+    assert_equal %w[Before One Two After Three], parser.parse(html).map(&:text)
+    table = parser.parse("<table><tr><td>#{html}</td></tr></table>").first
+    assert_equal "Before\nOne\nTwo\nAfter\nThree", table.rows.first.first.text
+  end
+
+  def test_list_items_keep_inline_text_and_inherited_styles
+    html = %(<ul style="font-size: 14pt"><li>One</li><li><i>Two</i></li></ul>)
+    blocks = parser.parse(html)
+
+    assert_equal(["\u2022 One", "\u2022 Two"], blocks.map { |block| block.text.to_s })
+    assert_equal([14, 14], blocks.map { |block| block.style[:size] })
+    assert_raises(Kumihan::Error) { parser.parse("<ul><p>One</p></ul>") }
+  end
+
   def test_reads_nested_text_and_explicit_line_breaks
     blocks = parser.parse("<div><h1>A &amp; B</h1><p>One <span>two</span><br />three</p></div>")
 

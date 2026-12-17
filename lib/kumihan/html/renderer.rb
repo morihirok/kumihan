@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "parser"
+require_relative "image_source"
 require_relative "../layout/table_layout"
 require_relative "../writer"
 
@@ -10,11 +11,12 @@ module Kumihan
     class Renderer
       HEADING_SCALE = { "h1" => 2, "h2" => 1.5 }.freeze
 
-      def self.draw_source(source, writer:, width: nil, **position)
+      def self.draw_source(source, writer:, width: nil, **options)
+        position = options.except(:images, :asset_root, :image_resolver)
         elements = Parser.new.parse(source)
         position = initial_position(writer, position)
         width ||= [450, writer.page_width - position.fetch(:x)].min
-        new(writer, width:).draw(elements, **position)
+        new(writer, width:, **options.slice(:images, :asset_root, :image_resolver)).draw(elements, **position)
       end
 
       def self.initial_position(writer, overrides)
@@ -32,7 +34,8 @@ module Kumihan
       end
       private_class_method :initial_position, :page_coordinate
 
-      def initialize(writer, width:)
+      def initialize(writer, width:, **sources)
+        @images = ImageSource.new(**sources)
         @writer = writer
         @width = width
       end
@@ -51,9 +54,26 @@ module Kumihan
       end
 
       def draw_element(element, x:, y:, size:)
+        return draw_image(element, x:, y:) if element.is_a?(Parser::Image)
         return draw_table(element, x:, y:, size:) if element.is_a?(Parser::Table)
 
         draw_paragraph(element, x:, y:, size:)
+      end
+
+      def draw_image(element, x:, y:)
+        image = @writer.image_resource(element.source) { @images.fetch(element.source) }
+        width, height = image.scaled_size(element.width, element.height)
+        left = image_left(element, x, width)
+        @writer.draw_image(element.source, x: left, y:, width:, height:)
+      end
+
+      def image_left(element, x, width)
+        raise Error, "Image exceeds layout width" if width > @width
+
+        offset = Layout::TextBox::ALIGNMENT.fetch(element.style.fetch(:align, "left").to_s)
+        left = x + ((@width - width) * offset)
+        validate_page_width(left, width, "Image")
+        left
       end
 
       def draw_paragraph(paragraph, x:, y:, size:)
@@ -91,6 +111,7 @@ module Kumihan
                                             font_size: cell.font_size, line_height: cell.line_height,
                                             colspan: cell.colspan, background: cell.background,
                                             padding: cell.padding, border: cell.border, border_color: cell.border_color,
+                                            valign: cell.valign, text_style: cell.text_style,
                                             edges: cell.edges, padding_edges: cell.padding_edges)
         end
       end

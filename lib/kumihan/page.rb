@@ -47,18 +47,25 @@ module Kumihan
       @content_stream.fill_color(red:, green:, blue:)
     end
 
-    def to_pdf_object(parent:, content:, font:)
+    def to_pdf_object(parent:, content:, font:, images: [])
       [
         "<< /Type /Page",
         "/Parent #{parent.reference}",
         "/MediaBox [0 0 #{format_number(width)} #{format_number(height)}]",
-        "/Resources << /Font << #{font_resources(font)} >> >>",
+        "/Resources << /Font << #{font_resources(font)} >>#{image_resources(images)} >>",
         "/Contents #{content.reference}",
         ">>"
       ].join(" ")
     end
 
     private
+
+    def image_resources(images)
+      return if images.empty?
+
+      names = images.each_with_index.map { |image, index| "/Im#{index + 1} #{image.reference}" }
+      " /XObject << #{names.join(" ")} >>"
+    end
 
     def font_resources(font)
       return "/F1 #{font.reference}" unless font.is_a?(Hash)

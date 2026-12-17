@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "zlib"
 require_relative "true_type_file"
 require_relative "metrics"
 
@@ -13,7 +14,10 @@ module Kumihan
 
       attr_reader :metrics
 
-      def initialize(path)
+      def initialize(path, missing_glyph: :raise)
+        raise Error, "Expected :raise or :notdef" unless %i[raise notdef].include?(missing_glyph)
+
+        @missing_glyph = missing_glyph
         @font = TrueTypeFile.new(path)
         validate_font
         @name = postscript_name
@@ -87,13 +91,18 @@ module Kumihan
 
       def lookup_glyph(character)
         glyph_id = @font.glyph_id_for(character)
-        return glyph_id unless glyph_id.zero?
+        return glyph_id if glyph_id.positive? || @missing_glyph == :notdef
 
         raise Error, format("TrueType font has no glyph for U+%04X", character.ord)
       end
 
+      def add_program(store)
+        entries = "/Length1 #{@font.data.bytesize} /Filter /FlateDecode"
+        store.add(stream(Zlib::Deflate.deflate(@font.data), entries:))
+      end
+
       def add_cid_font(store)
-        program = store.add(stream(@font.data, entries: "/Length1 #{@font.data.bytesize}"))
+        program = add_program(store)
         descriptor = store.add(font_descriptor(program))
         gid_map = store.add(stream([0, *@glyphs.values.map(&:glyph_id)].pack("n*")))
         store.add("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /#{@name} " \

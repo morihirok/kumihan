@@ -11,7 +11,7 @@ module Kumihan
       # Text and optional per-cell overrides for table measurement.
       class CellText
         attr_reader :text, :align, :font_size, :line_height, :colspan, :background, :padding, :border, :border_color,
-                    :edges, :padding_edges
+                    :edges, :padding_edges, :valign, :text_style
 
         def initialize(text, align, colspan: 1, **style)
           raise Error, "colspan must be a positive integer" unless colspan.is_a?(Integer) && colspan.positive?
@@ -19,6 +19,8 @@ module Kumihan
           @text = text
           @align = align
           @colspan = colspan
+          @valign = style.delete(:valign) || "top"
+          @text_style = style.delete(:text_style) || {}
           initialize_style(**style)
           freeze
         end
@@ -51,12 +53,44 @@ module Kumihan
           raise Error, "Cell padding and border must be nonnegative finite lengths"
         end
       end
-      Cell = Data.define(:x_offset, :width, :text_layout, :background, :insets, :border, :border_color, :edges) do
+      Cell = Data.define(:x_offset, :width, :text_layout, :background, :insets, :border, :border_color, :edges,
+                         :valign) do
         def height
           [text_layout.height, text_layout.line_height].max + insets[:top] + insets[:bottom]
         end
       end
-      Row = Data.define(:cells, :y_offset, :height)
+      Row = Data.define(:cells, :y_offset, :height) do
+        def fragments(first_space, space)
+          capacities = cells.map { |cell| capacity(cell, first_space) }
+          capacities.fill(0) if capacities.min < 1
+          slices = cells.zip(capacities).map { |cell, count| split_cell(cell, count, space) }
+          Array.new(slices.map(&:length).max) { |index| fragment(slices, index) }
+        end
+
+        private
+
+        def fragment(slices, index)
+          parts = cells.zip(slices).map do |cell, lines|
+            cell.with(text_layout: cell.text_layout.with(lines: lines.fetch(index, []).freeze))
+          end
+          with(cells: parts.freeze, height: parts.map(&:height).max)
+        end
+
+        def capacity(cell, available)
+          text = cell.text_layout
+          space = available - cell.insets[:top] - cell.insets[:bottom] - text.height_adjustment
+          ((space + 1e-9) / text.line_height).floor
+        end
+
+        def split_cell(cell, count, space)
+          lines = cell.text_layout.lines
+          limit = capacity(cell, space)
+          raise Error, "Not enough page space for table row" unless limit.positive?
+
+          first = count.positive? ? [lines.first(count)] : []
+          first + lines.drop(count).each_slice(limit).to_a
+        end
+      end
       Result = Data.define(:rows, :height, :header, :repeat_header)
 
       def initialize(metrics:, columns:, font_size:)
@@ -119,8 +153,12 @@ module Kumihan
         width = columns.sum(&:width)
         insets = cell_insets(value)
         text = layout_cell(width - insets[:left] - insets[:right], value)
-        Cell.new(columns.first.x_offset, width, text, value.background, insets, value.border, value.border_color,
-                 value.edges)
+        build_cell(columns.first.x_offset, width, text, value, insets)
+      end
+
+      def build_cell(offset, width, text, value, insets)
+        Cell.new(offset, width, text, value.background, insets, value.border, value.border_color,
+                 value.edges, value.valign)
       end
 
       def cell_insets(value)
@@ -134,13 +172,16 @@ module Kumihan
         raise Error, "Table cell has no content width after padding and border" unless width.positive?
 
         box = TextBox.new(metrics: @metrics, width:, align: value.align, font_size: value.font_size || @font_size,
-                          line_height: value.line_height)
+                          line_height: value.line_height, **value.text_style)
         layout = box.layout(value.text)
-        if layout.lines.any? { |line| line.x_offset + line.width - width > 1e-9 }
-          raise Error, "Table cell text exceeds the cell content width"
-        end
-
+        validate_lines(layout, width)
         layout
+      end
+
+      def validate_lines(layout, width)
+        return unless layout.lines.any? { |line| line.x_offset + line.width - width > 1e-9 }
+
+        raise Error, "Table cell text exceeds the cell content width"
       end
     end
   end

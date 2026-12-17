@@ -54,11 +54,49 @@ class KumihanRenderTest < Minitest::Test
     assert_includes error.message, "Column widths exceed the available table width"
   end
 
-  def test_rejects_a_nowrap_span_wider_than_its_cell
+  def test_wraps_a_nowrap_span_wider_than_its_cell
     html = '<table><tr><td><span style="white-space: nowrap">123</span></td></tr></table>'
-    error = assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:, width: 20) }
+    page = pdf_page_contents(Kumihan.render(html, font_path:, width: 20)).first
 
-    assert_includes error.message, "Unbreakable text exceeds the available width"
+    assert_equal "000100020003", page.scan(/<(\w+)> Tj/).join
+    assert_operator page.scan(" Tj").size, :>, 1
+  end
+
+  def test_splits_long_rows_without_duplicating_short_cells
+    lines = Array.new(120, "1").join("<br/>")
+    html = "<table><thead><tr><th>2</th><th>2</th></tr></thead><tbody>" \
+           "<tr><td>#{lines}</td><td>3</td></tr></tbody></table>"
+    pages = pdf_page_contents(Kumihan.render(html, font_path:))
+
+    assert_row_fragments(pages)
+  end
+
+  def assert_row_fragments(pages)
+    assert_operator pages.size, :>, 1
+    assert(pages.all? { |page| page.scan("<0001> Tj").size == 2 })
+    assert_equal 120, pages.join.scan("<0002> Tj").size
+    assert_equal 1, pages.join.scan("<0003> Tj").size
+  end
+
+  def test_accepts_annotated_xhtml_and_styles_cell_paragraphs
+    html = <<~HTML
+      <!-- start --><html xmlns="http://www.w3.org/1999/xhtml"><body><h3>1</h3>
+      <table><tr valign="middle"><td><p>1</p><p>2</p></td>
+      <td style="font-weight: bold; color: #333">3</td></tr></table></body></html>
+    HTML
+    page = pdf_page_contents(Kumihan.render(html, font_path:)).first
+
+    assert_includes page, "0.2 0.2 0.2 rg"
+    assert_includes page, "BT 2 Tr /F1 12 Tf 301 676.4 Td"
+    assert_includes page, "Tj ET\nQ"
+  end
+
+  def test_missing_glyph_policy_preserves_extracted_unicode
+    html = "<p>1\u{1F384}</p>"
+    assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:) }
+    pdf = Kumihan.render(html, font_path:, missing_glyph: :notdef)
+
+    assert_includes pdf, "<0002> <d83cdf84>"
   end
 
   def test_renders_optional_font_faces_and_small_text_on_one_baseline

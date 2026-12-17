@@ -27,6 +27,12 @@ class KumihanTextBoxTest < Minitest::Test
 
   private :mixed_font_box, :mixed_font_text
 
+  def test_keeps_latin_words_together_after_punctuation
+    lines = text_box(width: 14).layout("A\u3002AB").lines
+
+    assert_equal ["A\u3002", "AB"], lines.map(&:text)
+  end
+
   def test_wraps_by_measured_width_and_reports_height
     result = text_box(width: 11).layout("ABC")
 

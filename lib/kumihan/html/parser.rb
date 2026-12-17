@@ -8,17 +8,17 @@ module Kumihan
   module Html
     # Converts an XML-compatible HTML fragment into report elements.
     class Parser
-      PARAGRAPH_TAGS = %w[h1 h2 p].freeze
-      CELL_HEADINGS = %w[h1 h2 h3 h4 h5 h6].freeze
+      PARAGRAPH_TAGS = %w[h1 h2 h3 h4 h5 h6 p].freeze
       STYLE_ATTRIBUTES = %w[style class].freeze
       XML_CHARACTER_REFERENCES = %w[&amp; &apos; &gt; &lt; &quot;].freeze
       MARKUP_TOKEN = /<!--.*?-->|<!\[CDATA\[.*?\]\]>|<(?:"[^"]*"|'[^']*'|[^<>"'])*>/m
-      INHERITED_KEYS = %i[size line_height align].freeze
+      INHERITED_KEYS = %i[size line_height align color bold].freeze
       CELL_STYLE_KEYS = [*INHERITED_KEYS, :width, :background, :padding, :border, :border_color].freeze
       CELL_EDGE_KEYS = Css::Declarations::EDGE_KEYS.values.freeze
       CELL_PADDING_KEYS = Css::Declarations::PADDING_KEYS.values.freeze
-      PARAGRAPH_STYLE_KEYS = %i[size line_height align width margin margin_top margin_bottom padding border
+      PARAGRAPH_STYLE_KEYS = %i[size line_height align color bold width margin margin_top margin_bottom padding border
                                 background page_break_before page_break_after].freeze
+      Image = Data.define(:source, :width, :height, :style)
       Paragraph = Data.define(:tag, :text, :style)
       InlinePart = Data.define(:text, :group, :face, :scale)
       INLINE_SPACE = /[ \t\r\f]/
@@ -30,7 +30,7 @@ module Kumihan
       end
       Table = Data.define(:header, :rows, :column_widths, :style, :repeat_header)
       Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background, :padding, :border,
-                         :border_color, :edges, :padding_edges)
+                         :border_color, :edges, :padding_edges, :valign, :text_style)
 
       def parse(source)
         source = normalize_source(source)
@@ -54,8 +54,14 @@ module Kumihan
         end
       end
 
+      def validate_root(root)
+        allowed = ["lang"]
+        allowed << "xmlns" if root.attributes["xmlns"] == "http://www.w3.org/1999/xhtml"
+        tag(root, allowed_attributes: allowed)
+      end
+
       def parse_document(root)
-        tag(root, allowed_attributes: ["lang"])
+        validate_root(root)
         elements = children(root)
         head = elements.shift if elements.first&.name == "head"
         body = elements.first
@@ -107,6 +113,7 @@ module Kumihan
         source = source.encode(Encoding::UTF_8)
         raise Error, "HTML input must be valid UTF-8" unless source.valid_encoding?
 
+        source = source.sub(/\A(?:\s*<!--.*?-->)+/m, "")
         source = source.sub(/\A\s*<!doctype\s+html\s*>(?=\s*<html(?:\s|>))/i, "")
         raise Error, "Unsupported doctype, processing instruction, or ERB" if source.match?(/<!DOCTYPE|<\?|<%/i)
 
@@ -116,7 +123,7 @@ module Kumihan
       def normalize_void_elements(source)
         # Scan whole tokens so markup-like text in comments, CDATA, or attributes stays untouched.
         source.gsub(MARKUP_TOKEN) do |token|
-          if token.match?(/\A<(?:br|meta)(?=[\s>])/) && !token.end_with?("/>")
+          if token.match?(/\A<(?:br|meta|img)(?=[\s>])/) && !token.end_with?("/>")
             "#{token.delete_suffix(">")}/>"
           else
             token
@@ -125,12 +132,32 @@ module Kumihan
       end
 
       def parse_block(element)
+        return [parse_image(element)] if element.name == "img"
+
         case tag(element, allowed_attributes: block_attributes(element))
         when "div" then parse_container(element)
         when *PARAGRAPH_TAGS then [parse_paragraph(element)]
         when "table" then [parse_table(element)]
         else raise Error, "Unsupported HTML block <#{element.name}>"
         end
+      end
+
+      def parse_image(element, style = {})
+        tag(element, allowed_attributes: %w[src alt width height])
+        source = element.attributes["src"]
+        raise Error, "Expected an empty img with src" if source.to_s.empty? || !element.children.empty?
+
+        Image.new(source, image_size(element, "width"), image_size(element, "height"), style)
+      end
+
+      def image_size(element, key)
+        raw = element.attributes[key]
+        return unless raw
+
+        value = Float(raw, exception: false)
+        raise Error, "Expected positive image #{key} in pixels" unless value&.finite? && value.positive?
+
+        value * 0.75
       end
 
       def parse_container(element)
@@ -151,6 +178,11 @@ module Kumihan
       def parse_paragraph(element)
         style = resolve_style(element)
         validate_style_keys(style, PARAGRAPH_STYLE_KEYS, element.name)
+        if element.elements.size == 1 && element.elements.first.name == "img"
+          validate_style_keys(style, INHERITED_KEYS + PAGE_BREAK_KEYS, "image paragraph")
+          return parse_image(children(element).first, style)
+        end
+
         Paragraph.new(element.name, inline_text(element), style)
       end
 
@@ -231,15 +263,21 @@ module Kumihan
       def validate_table_container(element, extra_styles: [])
         attributes = element.name == "tr" ? [*STYLE_ATTRIBUTES, "valign"] : STYLE_ATTRIBUTES
         name = tag(element, allowed_attributes: attributes)
-        valign = element.attributes["valign"]
-        raise Error, "Table row valign must be top" if valign && !valign.casecmp?("top")
+        vertical_alignment(element) if name == "tr"
 
         validate_style_keys(resolve_style(element), INHERITED_KEYS + extra_styles, name)
         name
       end
 
+      def vertical_alignment(element)
+        value = element.attributes["valign"]&.downcase
+        return value if !value || %w[top middle bottom].include?(value)
+
+        raise Error, "Expected valign top, middle or bottom"
+      end
+
       def parse_cell(cell, cell_tag)
-        actual_tag = tag(cell, allowed_attributes: [*STYLE_ATTRIBUTES, "align", "colspan", "width"])
+        actual_tag = tag(cell, allowed_attributes: [*STYLE_ATTRIBUTES, "align", "valign", "colspan", "width"])
         raise Error, "Expected <#{cell_tag}> in table row" unless actual_tag == cell_tag
 
         style = resolve_style(cell, presentation: cell_alignment(cell).merge(percentage_width(cell)))
@@ -276,7 +314,12 @@ module Kumihan
 
         Cell.new(cell_text(cell), *style.values_at(:width, :align, :size, :line_height), span,
                  *style.values_at(:background, :padding, :border, :border_color),
-                 style.slice(*CELL_EDGE_KEYS).freeze, style.slice(*CELL_PADDING_KEYS).freeze)
+                 style.slice(*CELL_EDGE_KEYS).freeze, style.slice(*CELL_PADDING_KEYS).freeze,
+                 cell_valign(cell), style.slice(:color, :bold).freeze)
+      end
+
+      def cell_valign(cell)
+        vertical_alignment(cell) || vertical_alignment(cell.parent) || "top"
       end
 
       def column_span(raw)
@@ -293,7 +336,7 @@ module Kumihan
       end
 
       def cell_text(cell)
-        chunks = cell.children.chunk_while { |left, right| !cell_heading?(left) && !cell_heading?(right) }
+        chunks = cell.children.chunk_while { |left, right| !cell_block?(left) && !cell_block?(right) }
         parts = chunks.filter_map do |nodes|
           text = cell_chunk_text(nodes)
           text unless text.empty?
@@ -301,13 +344,13 @@ module Kumihan
         join_cell_parts(parts)
       end
 
-      def cell_heading?(node)
-        node.is_a?(REXML::Element) && CELL_HEADINGS.include?(node.name)
+      def cell_block?(node)
+        node.is_a?(REXML::Element) && PARAGRAPH_TAGS.include?(node.name)
       end
 
       def cell_chunk_text(nodes)
         heading = nodes.first
-        return normalize_parts(nodes.flat_map { |node| inline_node(node) }) unless cell_heading?(heading)
+        return normalize_parts(nodes.flat_map { |node| inline_node(node) }) unless cell_block?(heading)
 
         tag(heading, allowed_attributes: ["class"])
         inline_text(heading)

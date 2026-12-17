@@ -13,7 +13,7 @@ module Kumihan
 
       attr_reader :width
 
-      Segment = Data.define(:text, :face, :width, :size)
+      Segment = Data.define(:text, :face, :width, :size, :color)
       Line = Data.define(:text, :width, :x_offset, :segments)
       Result = Data.define(:lines, :line_height, :font_size) do
         def height
@@ -27,7 +27,10 @@ module Kumihan
         end
       end
 
-      def initialize(metrics:, width:, font_size:, line_height: nil, align: :left)
+      def initialize(metrics:, width:, font_size:, line_height: nil, **style)
+        align = style.fetch(:align, :left)
+        @color = style[:color]
+        @bold = style[:bold]
         @metrics = metrics.is_a?(Hash) ? metrics : { regular: metrics }
         @width = positive_points(width, "Text box width")
         @font_size = positive_points(font_size, "Font size")
@@ -80,30 +83,42 @@ module Kumihan
 
       def merge_segments(segments)
         segments.chunk { |segment| [segment.face, segment.size] }.map do |(face, size), run|
-          Segment.new(run.map(&:text).join.freeze, face, run.sum(&:width), size)
+          Segment.new(run.map(&:text).join.freeze, face, run.sum(&:width), size, @color)
         end
       end
 
       def measure_runs(units)
-        # Keep each run together when every internal boundary forbids a line break.
-        runs = units.slice_when do |left, right|
-          !OPENING.include?(unit_text(left)[-1]) && !CLOSING.include?(unit_text(right)[0])
-        end
-        runs.map { |run| measure_run(run) }
+        pieces = units.flat_map { |unit| measured_parts(unit) }
+        runs = punctuation_runs(pieces)
+        words = runs.chunk_while { |left, right| word_boundary_locked?(left, right) }
+        words.flat_map { |word| pack_word(word) }
       end
 
-      def measure_run(units)
-        segments = units.flat_map { |unit| measure_unit(unit) }
+      def punctuation_runs(pieces)
+        pieces.chunk_while do |left, right|
+          OPENING.include?(left.last.text[-1]) || CLOSING.include?(right.first.text[0])
+        end.map(&:flatten)
+      end
+
+      def word_boundary_locked?(left, right)
+        left.last.text.match?(/[a-z0-9]\z/i) && right.first.text.match?(/\A[a-z0-9]/i)
+      end
+
+      def pack_word(word)
+        segments = word.flatten
         width = segments.sum(&:width)
-        if exceeds_width?(width) && units.any? { |unit| unit_text(unit).length > 1 }
-          raise Error, "Unbreakable text exceeds the available width"
-        end
+        return [[segments, width]] unless exceeds_width?(width)
 
-        [segments, width]
+        word.map { |run| [run, run.sum(&:width)] }
       end
 
-      def unit_text(unit)
-        unit.is_a?(String) ? unit : unit.text
+      def measured_parts(unit)
+        segments = measure_unit(unit)
+        return [segments] unless exceeds_width?(segments.sum(&:width))
+
+        segments.flat_map do |segment|
+          segment.text.each_char.map { |char| [segment_for(char, segment.face, segment.size)] }
+        end
       end
 
       def measure_unit(unit)
@@ -113,9 +128,13 @@ module Kumihan
       end
 
       def measure_segment(text, face, scale: 1.0)
-        face = :regular unless @metrics.key?(face)
-        size = @font_size * scale
-        Segment.new(text, face, @metrics.fetch(face).string_width(text, font_size: size), size)
+        face = :bold if @bold && face == :regular
+        segment_for(text, face, @font_size * scale)
+      end
+
+      def segment_for(text, face, size)
+        metrics = @metrics.fetch(face) { @metrics.fetch(:regular) }
+        Segment.new(text, face, metrics.string_width(text, font_size: size), size, @color)
       end
 
       def split_lines(runs)

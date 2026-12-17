@@ -31,12 +31,26 @@ module Kumihan
       end
 
       def apply(style, property, value)
+        return style[:color] = hex_color(value) if property == "color"
+        return style[:bold] = bold_weight(value) if property == "font-weight"
+
+        apply_box(style, property, value)
+      end
+
+      def apply_box(style, property, value)
         return style[:background] = background(value) if %w[background background-color].include?(property)
         return style[:border_color] = hex_color(value) if property == "border-color"
         return style[:display] = header_display(value) if property == "display"
         return style[EDGE_KEYS.fetch(property)] = edge_border(value) if EDGE_KEYS.key?(property)
 
         apply_layout(style, property, value)
+      end
+
+      def bold_weight(value)
+        return true if %w[bold 700].include?(value)
+        return false if %w[normal 400].include?(value)
+
+        raise Error, "Expected normal or bold font weight"
       end
 
       def header_display(value)

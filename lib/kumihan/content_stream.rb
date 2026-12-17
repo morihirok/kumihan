@@ -11,8 +11,19 @@ module Kumihan
       draw_text("(#{escape_text(value)})", x:, y:, size:, font: "F1")
     end
 
-    def encoded_text(hex, x:, y:, size:, font: "F1")
-      draw_text("<#{hex}>", x:, y:, size:, font:)
+    def encoded_text(hex, x:, y:, size:, **style)
+      font = style.fetch(:font, "F1")
+      color = style[:color]
+      synthetic = style[:synthetic]
+      styled = color || synthetic
+      begin_text_style(color, synthetic, size) if styled
+      draw_text("<#{hex}>", x:, y:, size:, font:, mode: synthetic ? "2 Tr " : "")
+      @commands << "Q" if styled
+    end
+
+    def image(name, x:, y:, width:, height:)
+      matrix = [width, 0, 0, height, x, y].map { |value| format_number(value) }.join(" ")
+      @commands << "q #{matrix} cm /#{name} Do Q"
     end
 
     def line(x1:, y1:, x2:, y2:)
@@ -78,12 +89,21 @@ module Kumihan
 
     private
 
+    def begin_text_style(color, synthetic, size)
+      @commands << "q"
+      @commands << "#{rgb_components(color)} rg" if color
+      @commands << "#{rgb_components(color || [0, 0, 0])} RG #{format_number(size * 0.03)} w" if synthetic
+    end
+
     def rgb_components(color)
       color.map { |component| format("%.5f", component).sub(/\.?0+\z/, "") }.join(" ")
     end
 
-    def draw_text(operand, x:, y:, size:, font:)
-      @commands << "BT /#{font} #{format_number(size)} Tf #{format_number(x)} #{format_number(y)} Td #{operand} Tj ET"
+    def draw_text(operand, x:, y:, size:, **options)
+      font = options.fetch(:font)
+      mode = options[:mode]
+      @commands << "BT #{mode}/#{font} #{format_number(size)} Tf " \
+                   "#{format_number(x)} #{format_number(y)} Td #{operand} Tj ET"
     end
 
     def escape_text(value)

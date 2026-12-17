@@ -135,11 +135,11 @@ class KumihanHtmlParserTest < Minitest::Test
     assert_equal 18, block.style[:size]
   end
 
-  def test_accepts_explicit_top_row_alignment_only
+  def test_validates_row_alignment
     source = '<table><tr valign="TOP"><td>A</td></tr></table>'
 
     assert_equal "A", parser.parse(source).first.rows.first.first.text
-    assert_raises(Kumihan::Error) { parser.parse(source.sub("TOP", "bottom")) }
+    assert_raises(Kumihan::Error) { parser.parse(source.sub("TOP", "baseline")) }
   end
 
   def test_rejects_unsupported_stylesheet_syntax

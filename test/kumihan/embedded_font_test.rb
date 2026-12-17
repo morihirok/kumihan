@@ -9,9 +9,14 @@ class KumihanEmbeddedFontTest < Minitest::Test
     pdf = writer.render
 
     assert_pdf_includes_all(pdf, ["/Subtype /Type0", "/Encoding /Identity-H", "/Subtype /CIDFontType2"])
-    assert_equal File.binread(font_path), referenced_stream(pdf, "FontFile2")
+    assert_compressed_font(pdf)
     assert_equal expected_glyph_map, referenced_stream(pdf, "CIDToGIDMap").unpack("n*")
     assert_includes pdf, "<0001000200030001> Tj"
+  end
+
+  def assert_compressed_font(pdf)
+    assert_includes pdf, "/Length1 #{File.size(font_path)} /Filter /FlateDecode"
+    assert_equal File.binread(font_path), Zlib::Inflate.inflate(referenced_stream(pdf, "FontFile2"))
   end
 
   def test_maps_pdf_codes_back_to_unicode_across_pages

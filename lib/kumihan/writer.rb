@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "raster_image"
 require_relative "object_store"
 require_relative "page"
 require_relative "font/embedded_true_type"
@@ -14,8 +15,8 @@ module Kumihan
   class Writer
     PAGE_MARGIN = 72
     FONT_RESOURCES = { regular: "F1", bold: "F2", italic: "F3" }.freeze
-    FONT_OPTIONS = %i[bold_font_path italic_font_path].freeze
-    PdfObjects = Data.define(:catalog, :pages, :font, :page_entries)
+    FONT_OPTIONS = %i[missing_glyph bold_font_path italic_font_path].freeze
+    PdfObjects = Data.define(:catalog, :pages, :font, :images, :page_entries)
     PageEntry = Data.define(:page, :object, :content)
 
     attr_reader :page_width, :page_height
@@ -25,6 +26,7 @@ module Kumihan
       @page_height = page_dimension(page_height)
       initialize_margins(**options.except(*FONT_OPTIONS))
       initialize_fonts(font_path, **options.slice(*FONT_OPTIONS))
+      @images = {}
       @pages = [build_page]
     end
 
@@ -124,6 +126,21 @@ module Kumihan
       store.to_pdf(root: objects.catalog)
     end
 
+    def image_resource(source)
+      @images[source] ||= RasterImage.new(yield)
+    end
+
+    def draw_image(source, x:, y:, width:, height:)
+      if height > available_height(y)
+        raise Error, "Image exceeds page height" if height > available_height(content_top)
+
+        y = new_content_page
+      end
+      name = "Im#{@images.keys.index(source) + 1}"
+      current_page.content_stream.image(name, x:, y: y - height, width:, height:)
+      y - height
+    end
+
     def measure_table(rows, columns:, size: 12, header: nil, repeat_header: true)
       raise Error, "Tables require an embedded TrueType font" unless @font
 
@@ -143,11 +160,11 @@ module Kumihan
 
     private
 
-    def initialize_fonts(font_path, bold_font_path: nil, italic_font_path: nil)
+    def initialize_fonts(font_path, bold_font_path: nil, italic_font_path: nil, missing_glyph: :raise)
       raise Error, "Font variants require a regular TrueType font" if !font_path && (bold_font_path || italic_font_path)
 
       paths = { regular: font_path, bold: bold_font_path, italic: italic_font_path }.compact
-      @fonts = paths.transform_values { |path| Font::EmbeddedTrueType.new(path) }
+      @fonts = paths.transform_values { |path| Font::EmbeddedTrueType.new(path, missing_glyph:) }
       @font = @fonts[:regular]
       @font_metrics = @fonts.transform_values(&:metrics).freeze
     end
@@ -210,7 +227,8 @@ module Kumihan
       row.cells.each do |cell|
         left = x + cell.x_offset
         draw_cell_box(cell, x: left, y: top - row.height, height: row.height)
-        draw_cell_text(cell, x: left, top:)
+        offset = (row.height - cell.height) * { "top" => 0, "middle" => 0.5, "bottom" => 1 }.fetch(cell.valign)
+        draw_cell_text(cell, x: left, top: top - offset)
       end
     end
 
@@ -306,12 +324,18 @@ module Kumihan
     end
 
     def draw_text_line(line, x:, y:)
-      stream = current_page.content_stream
       line.segments.each do |segment|
-        hex = @fonts.fetch(segment.face).encode(segment.text)
-        stream.encoded_text(hex, x:, y:, size: segment.size, font: FONT_RESOURCES.fetch(segment.face))
+        draw_segment(segment, x:, y:)
         x += segment.width
       end
+    end
+
+    def draw_segment(segment, x:, y:)
+      stream = current_page.content_stream
+      face = @fonts.key?(segment.face) ? segment.face : :regular
+      hex = @fonts.fetch(face).encode(segment.text)
+      stream.encoded_text(hex, x:, y:, size: segment.size, font: FONT_RESOURCES.fetch(face),
+                               color: segment.color, synthetic: segment.face == :bold && face == :regular)
     end
 
     def current_page
@@ -323,6 +347,7 @@ module Kumihan
         catalog: store.add,
         pages: store.add,
         font: add_font(store),
+        images: @images.values.map { |image| image.add_to(store) },
         page_entries: reserve_page_entries(store)
       )
     end
@@ -364,6 +389,7 @@ module Kumihan
         entry.object.body = entry.page.to_pdf_object(
           parent: objects.pages,
           content: entry.content,
+          images: objects.images,
           font: objects.font
         )
       end

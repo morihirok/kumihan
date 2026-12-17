@@ -2,7 +2,7 @@
 
 module Kumihan
   module Layout
-    # Groups complete table rows into pages, preserving their order.
+    # Groups table rows into pages, preserving their order.
     class TablePaginator
       def initialize(first_height:, continuation_height:)
         @first_height = first_height
@@ -29,11 +29,23 @@ module Kumihan
       def paginate_groups(groups, first_height, continuation_height)
         remaining = first_height
         groups.each_with_object([[]]) do |group, pages|
-          height = group.sum(&:height)
-          remaining = start_page(pages, height, continuation_height) if exceeds?(height, remaining)
-          pages.last.concat(group)
-          remaining -= height
+          split_group(group, remaining, continuation_height).each do |part|
+            height = part.sum(&:height)
+            remaining = start_page(pages, height, continuation_height) if exceeds?(height, remaining)
+            pages.last.concat(part)
+            remaining -= height
+          end
         end
+      end
+
+      def split_group(group, remaining, available)
+        row = group.last
+        header = group[0...-1]
+        space = header.sum(&:height)
+        return [group] unless row.respond_to?(:fragments) && exceeds?(row.height + space, [remaining, available].max)
+
+        first, *rest = row.fragments(remaining - space, available - space)
+        [header + [first], *rest.map { |part| [part] }]
       end
 
       def start_page(pages, height, available)

@@ -62,6 +62,17 @@ class KumihanRenderTest < Minitest::Test
     assert_operator page.scan(" Tj").size, :>, 1
   end
 
+  def test_implicit_table_header_repeats_like_an_explicit_header
+    header = "<tr><th>1</th></tr>"
+    rows = "<tr><td>2</td></tr><tr><td>3</td></tr>"
+    options = { font_path: font_path, page_height: 100, page_margin_top: 25, page_margin_bottom: 25 }
+    explicit = Kumihan.render("<table><thead>#{header}</thead>#{rows}</table>", **options)
+    implicit = Kumihan.render("<table>#{header}#{rows}</table>", **options)
+
+    assert_equal 2, pdf_page_count(implicit)
+    assert_equal explicit, implicit
+  end
+
   def test_splits_long_rows_without_duplicating_short_cells
     lines = Array.new(120, "1").join("<br/>")
     html = "<table><thead><tr><th>2</th><th>2</th></tr></thead><tbody>" \

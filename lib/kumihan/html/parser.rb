@@ -290,20 +290,25 @@ module Kumihan
       def parse_table(element)
         sections = children(element)
         section = sections.shift if sections.first&.name == "thead"
-        header = parse_header(section) if section
+        rows, footer = table_row_groups(sections)
+        header = section ? parse_header(section) : implicit_header(rows)
+        rows = parse_body_rows(rows, footer)
         repeat_header = !section || resolve_style(section)[:display] != "table-row-group"
-        rows = parse_table_rows(sections)
         build_table(header, rows, table_style(element), repeat_header:)
       end
 
-      def parse_table_rows(sections)
+      def parse_body_rows(rows, footer)
+        raise Error, "HTML table requires at least one body row" if rows.empty?
+
+        (rows + footer).map { |row| parse_row(row, "td") }
+      end
+
+      def table_row_groups(sections)
         footers, body = sections.partition { |section| section.name == "tfoot" }
         raise Error, "HTML table accepts only one <tfoot>" if footers.length > 1
 
-        rows = body.flat_map { |section| parse_body(section) }
-        raise Error, "HTML table requires at least one body row" if rows.empty?
-
-        rows + footers.flat_map { |section| parse_row_group(section) }
+        rows = body.flat_map { |group| row_elements(group) }
+        [rows, footers.flat_map { |group| row_elements(group) }]
       end
 
       def table_style(element)
@@ -344,15 +349,20 @@ module Kumihan
         parse_row(rows.first, "th")
       end
 
-      def parse_body(element)
-        return parse_row_group(element) if element.name == "tbody"
+      def implicit_header(rows)
+        return unless rows.first&.name == "tr"
 
-        [parse_row(element, "td")]
+        cells = children(rows.first)
+        return if cells.empty? || cells.any? { |cell| cell.name != "th" }
+
+        parse_row(rows.shift, "th")
       end
 
-      def parse_row_group(element)
+      def row_elements(element)
+        return [element] unless %w[tbody tfoot].include?(element.name)
+
         validate_table_container(element)
-        children(element).map { |row| parse_row(row, "td") }
+        children(element)
       end
 
       def parse_row(element, cell_tag)

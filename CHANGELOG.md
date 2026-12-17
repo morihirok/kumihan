@@ -2,6 +2,8 @@
 
 ### Added
 
+- Repeat a leading all-header row even when the table omits thead.
+
 - Preserve loose text in divs, separate nested paragraphs, and render flat bulleted lists.
 
 - Render bold and italic aliases, link text, and common currency and symbol references.

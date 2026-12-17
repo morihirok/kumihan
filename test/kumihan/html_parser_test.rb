@@ -91,6 +91,25 @@ class KumihanHtmlParserTest < Minitest::Test
     assert_raises(Kumihan::Error) { parser.parse('<p><span style="float: right">A</span></p>') }
   end
 
+  def test_infers_a_header_within_tbody_without_changing_selector_ancestry
+    html = <<~HTML
+      <style>tbody > tr > th { font-size: 16pt }</style>
+      <table><tbody><tr><th>A</th></tr><tr><td>B</td></tr></tbody></table>
+    HTML
+    table = parser.parse(html).first
+
+    assert_equal 16, table.header.first.font_size
+    assert_equal "B", table.rows.first.first.text
+    assert table.repeat_header
+  end
+
+  def test_rejects_ambiguous_headers_and_invalid_table_structure
+    ["<tr><th>A</th><td>B</td></tr>", "<tr><th>A</th></tr>",
+     "<tr><td>A</td></tr><tr><th>B</th></tr>", "<div><tr><td>A</td></tr></div>"].each do |body|
+      assert_raises(Kumihan::Error) { parser.parse("<table>#{body}</table>") }
+    end
+  end
+
   def test_reads_a_table_header_and_body
     source = <<~HTML
       <table>

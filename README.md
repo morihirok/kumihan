@@ -296,6 +296,11 @@ For headings, paragraphs, and cells, use `background-color` or a color-only
 
 ### Tables
 
+Without a `thead`, a first row containing only `th` cells becomes the
+repeating header. It can appear directly in `table` or inside `tbody`.
+At least one body row is required. Mixed `th` and `td` rows and non-table
+wrappers around rows are not supported.
+
 - **Columns:** Set CSS `width` on a single-column `th` or `td`. Width includes
   padding and explicit borders. Other columns share the remaining space.
   Use `colspan` to merge adjacent columns.

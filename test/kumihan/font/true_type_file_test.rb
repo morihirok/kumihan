@@ -33,6 +33,50 @@ class KumihanFontTrueTypeFileTest < Minitest::Test
     assert_equal 4, font.number_of_h_metrics
   end
 
+  def test_reads_short_loca_as_byte_offsets
+    font = Kumihan::Font::TrueTypeFile.new(fixture_path("fonts/zen-kaku-gothic-new-subset.ttf"))
+
+    assert_equal 12, font.number_of_glyphs
+    assert_equal 13, font.glyph_offsets.size
+    assert_predicate font.glyph_offsets, :frozen?
+    assert_equal [550, 772], font.glyph_offsets.slice(5, 2)
+  end
+
+  def test_reads_japanese_and_empty_glyph_records
+    font = Kumihan::Font::TrueTypeFile.new(fixture_path("fonts/zen-kaku-gothic-new-subset.ttf"))
+
+    assert_equal font.table_data("glyf").byteslice(550...772), font.glyph_data(font.glyph_id_for("\u8acb"))
+    assert_empty font.glyph_data(11)
+  end
+
+  def test_rejects_invalid_glyph_ids
+    font = Kumihan::Font::TrueTypeFile.new(fixture_path("fonts/zen-kaku-gothic-new-subset.ttf"))
+
+    [-1, font.number_of_glyphs, 1.5].each do |id|
+      assert_raises(Kumihan::Error) { font.glyph_data(id) }
+    end
+  end
+
+  def test_long_loca_supports_offsets_beyond_unsigned_short
+    with_glyph_records([0, 65_536, 65_540], data: "last".rjust(65_540, "\0")) do |font|
+      assert_equal "last", font.glyph_data(1)
+    end
+  end
+
+  def test_rejects_truncated_decreasing_or_out_of_bounds_offsets
+    [[0, 2], [0, 4, 2], [0, 2, 5]].each do |offsets|
+      with_glyph_records(offsets) do |font|
+        assert_raises(Kumihan::Error) { font.glyph_offsets }
+      end
+    end
+  end
+
+  def test_rejects_unknown_loca_format
+    with_glyph_records([0, 2, 4], format: 2) do |font|
+      assert_raises(Kumihan::Error) { font.glyph_offsets }
+    end
+  end
+
   def test_reads_glyph_width_from_hmtx_table
     font = Kumihan::Font::TrueTypeFile.new(fixture_path("fonts/minimal.ttf"))
 
@@ -104,6 +148,14 @@ class KumihanFontTrueTypeFileTest < Minitest::Test
   end
 
   private
+
+  def with_glyph_records(offsets, format: 1, data: "abcd")
+    head = MinimalTrueType.head_table(units_per_em: 1000)
+    head[50, 2] = [format].pack("s>")
+    with_generated_true_type_file_for_edge_case(
+      "head" => head, "maxp" => [0x00010000, 2].pack("Nn"), "loca" => offsets.pack("N*"), "glyf" => data
+    ) { |path| yield Kumihan::Font::TrueTypeFile.new(path) }
+  end
 
   def with_generated_true_type_file_for_edge_case(tables)
     Tempfile.create(["kumihan-font", ".ttf"]) do |file|

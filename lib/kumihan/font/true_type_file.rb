@@ -2,7 +2,7 @@
 
 module Kumihan
   module Font
-    # Reads the table directory and basic metrics from a TrueType/OpenType font file.
+    # Reads the table directory, metrics and glyph records of a TrueType font.
     class TrueTypeFile
       Table = Data.define(:tag, :checksum, :offset, :length)
       CmapFormat4Offsets = Data.define(:end_codes, :start_codes, :id_deltas, :id_range_offsets)
@@ -42,6 +42,25 @@ module Kumihan
         read_uint16_from(hhea, 34)
       end
 
+      def number_of_glyphs
+        @number_of_glyphs ||= read_uint16_from(glyph_table_data("maxp"), 4)
+      end
+
+      # The extra offset marks the end of the last glyph.
+      def glyph_offsets
+        @glyph_offsets ||= read_glyph_offsets.freeze
+      end
+
+      def glyph_data(glyph_id)
+        unless glyph_id.is_a?(Integer) && glyph_id.between?(0, number_of_glyphs - 1)
+          raise Error, "Invalid TrueType glyph ID: #{glyph_id.inspect}"
+        end
+
+        start = glyph_offsets.fetch(glyph_id)
+        length = glyph_offsets.fetch(glyph_id + 1) - start
+        read_bytes(glyph_table, start, length, label: "TrueType glyph #{glyph_id}")
+      end
+
       def glyph_width(glyph_id)
         hmtx = table_data("hmtx")
         metric_index = [glyph_id, number_of_h_metrics - 1].min
@@ -65,6 +84,37 @@ module Kumihan
       end
 
       private
+
+      def glyph_table_data(tag)
+        raise Error, "Missing TrueType table #{tag}" unless table?(tag)
+
+        table_data(tag)
+      end
+
+      def glyph_table
+        @glyph_table ||= glyph_table_data("glyf").freeze
+      end
+
+      def read_glyph_offsets
+        offsets = loca_entries(number_of_glyphs + 1)
+        raise Error, "TrueType loca offsets decrease" if offsets.each_cons(2).any? { |left, right| left > right }
+        raise Error, "TrueType loca offset exceeds glyf length" if offsets.last > glyph_table.bytesize
+
+        offsets
+      end
+
+      def loca_entries(count)
+        loca = glyph_table_data("loca")
+        case read_int16_from(glyph_table_data("head"), 50)
+        when 0
+          # Short entries count two-byte words rather than bytes.
+          read_bytes(loca, 0, count * 2, label: "TrueType loca").unpack("n*").map { |entry| entry * 2 }
+        when 1
+          read_bytes(loca, 0, count * 4, label: "TrueType loca").unpack("N*")
+        else
+          raise Error, "Invalid TrueType head indexToLocFormat"
+        end
+      end
 
       def character_codepoint(character)
         return character if character.is_a?(Integer)

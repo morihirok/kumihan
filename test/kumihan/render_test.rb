@@ -3,6 +3,33 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_centers_div_and_restores_outer_flow
+    html = <<~HTML
+      <div style="width: 50%; margin: 0 auto; padding: 4pt; border: 1pt solid; background-color: #eeeeee">
+        <p>1</p><p>2</p>
+      </div>
+      <p>3</p>
+    HTML
+    page = pdf_page_contents(Kumihan.render(html, font_path:, width: 200)).first
+    assert_match(/re f.*re S.*122 703 Td.*122 682\.6 Td.*72 657\.2 Td/m, page)
+  end
+
+  def test_repeats_nested_div_insets_across_pages
+    html = '<div style="padding: 5pt; background-color: #eeeeee"><div style="padding: 2pt">1<p>2</p></div></div>'
+    pdf = Kumihan.render(html, font_path:, page_height: 180)
+    pages = pdf_page_contents(pdf)
+    assert_equal 2, pages.size
+    pages.each { |page| assert_match(/re f.*79 89 Td/m, page) }
+  end
+
+  def test_rejects_overflowing_div_or_child
+    ['<div style="width: 100%; padding: 1pt">1</div>',
+     '<div style="width: 30pt"><p style="width: 40pt">1</p></div>',
+     '<div style="padding-top: 900pt">1</div>'].each do |html|
+      assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:) }
+    end
+  end
+
   def test_renders_html_fragment_to_binary_pdf
     pdf = Kumihan.render("<p>\u8acb\u6c42\u66f8</p>", font_path:)
 

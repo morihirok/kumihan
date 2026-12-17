@@ -55,9 +55,20 @@ module Kumihan
 
       def draw(elements, x:, y:, size: 12)
         elements.each_with_index do |element, index|
-          y = @writer.new_content_page if index.positive? && forced_break?(elements[index - 1], element)
-          y = draw_element(element, x:, y:, size:) - (size / 2.0)
+          if index.positive?
+            y = forced_break?(elements[index - 1], element) ? @writer.new_content_page : y - (size / 2.0)
+          end
+          y = draw_element(element, x:, y:, size:)
         end
+        y
+      end
+
+      protected
+
+      def draw_children(children, width:, **position)
+        @width = width
+        @nested = true
+        draw(children, **position)
       end
 
       private
@@ -67,10 +78,29 @@ module Kumihan
       end
 
       def draw_element(element, x:, y:, size:)
+        return draw_container(element, x:, y:, size:) if element.is_a?(Parser::Container)
         return draw_image(element, x:, y:) if element.is_a?(Parser::Image)
         return draw_table(element, x:, y:, size:) if element.is_a?(Parser::Table)
 
         draw_paragraph(element, x:, y:, size:)
+      end
+
+      def draw_container(element, x:, y:, size:)
+        box = container_box(element, x)
+        @writer.draw_container(box, x:, y:) do |top|
+          dup.draw_children(element.children, x: x + box.inset(:left), y: top, width: box.width, size:)
+        end
+      end
+
+      def container_box(element, x)
+        style = element.style.except(:width, *Parser::PAGE_BREAK_KEYS)
+        width = resolve_length(element.style[:width], @width)
+        box = Layout::Box.new(width:, available_width: @width, **style)
+        outer = box.width + box.inset(:left) + box.inset(:right)
+        raise Error, "Invalid div width" unless box.width.positive? && outer <= @width + 1e-9
+
+        validate_page_width(x, outer, "HTML div")
+        box
       end
 
       def draw_image(element, x:, y:)
@@ -99,7 +129,9 @@ module Kumihan
 
       def paragraph_style(paragraph, font_size)
         style = paragraph.style.except(:size, *Parser::PAGE_BREAK_KEYS)
-        style[:width] = resolve_length(style[:width], @width) || @width
+        width = resolve_length(style[:width], @width)
+        width ||= Layout::Box.new(**style, width: nil, available_width: @width).width if @nested
+        style[:width] = width || @width
         style[:line_height] = resolve_length(style[:line_height], font_size)
         style[:available_width] = @width
         style
@@ -112,6 +144,8 @@ module Kumihan
       end
 
       def validate_page_width(x, width, label)
+        raise Error, "#{label} exceeds div width" if @nested && width > @width + 1e-9
+
         return if x >= 0 && x + width <= @writer.page_width + 1e-9
 
         raise Error, "#{label} exceeds the page width"

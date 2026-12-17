@@ -3,6 +3,19 @@
 module Kumihan
   # Stores PDF page drawing commands before they are wrapped as a stream object.
   class ContentStream
+    def command_count
+      @commands.size
+    end
+
+    # Fragment height is only known after its children have been drawn.
+    def insert_before(index)
+      return if index == command_count
+
+      start = command_count
+      yield
+      @commands.insert(index, *@commands.slice!(start..))
+    end
+
     def initialize
       @commands = []
     end

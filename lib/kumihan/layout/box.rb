@@ -32,6 +32,10 @@ module Kumihan
         @margin.fetch(side) + inner(side)
       end
 
+      def fragment_border(height)
+        border_box(0, height - inset(:top) - inset(:bottom))
+      end
+
       def border_box(offset, height)
         return if @border.zero? && !@background && @edges.empty?
 

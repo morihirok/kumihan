@@ -23,6 +23,7 @@ module Kumihan
       PARAGRAPH_STYLE_KEYS = (INHERITED_KEYS + CELL_EDGE_KEYS + CELL_PADDING_KEYS +
                               Css::Declarations::MARGIN_KEYS.values +
                               %i[width background border_color page_break_before page_break_after]).freeze
+      Container = Data.define(:children, :style)
       Image = Data.define(:source, :width, :height, :style)
       Paragraph = Data.define(:tag, :text, :style)
       InlinePart = Data.define(:text, :group, :face, :scale)
@@ -201,8 +202,12 @@ module Kumihan
       end
 
       def parse_container(element)
-        style = @policy.filter(resolve_style(element), INHERITED_KEYS, "div")
-        flow_blocks(element, FLOW_BLOCKS, style)
+        style = @policy.filter(resolve_style(element), PARAGRAPH_STYLE_KEYS, "div")
+        children = flow_blocks(element, FLOW_BLOCKS, style.slice(*INHERITED_KEYS))
+        box = style.except(*INHERITED_KEYS)
+        return children if box.empty? || children.empty?
+
+        [Container.new(children.freeze, box_style(box))]
       end
 
       def parse_paragraph_flow(element)

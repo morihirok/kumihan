@@ -237,7 +237,9 @@ class KumihanHtmlParserTest < Minitest::Test
     blocks = parser.parse('<p style="width: 20pt; padding: 4pt">A</p><p>B</p>')
 
     assert_empty blocks.last.style
-    assert_raises(Kumihan::Error) { parser.parse('<div style="padding: 4pt"><p>A</p></div>') }
+    container = parser.parse('<div style="width: 20pt; padding: 4pt"><p>A</p></div>').first
+    assert_equal({ width: 20, padding: 4 }, container.style)
+    assert_empty container.children.first.style
   end
 
   def test_inherits_through_table_sections_and_overrides_on_cells

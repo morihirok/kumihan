@@ -2,6 +2,8 @@
 
 ### Added
 
+- Lay out nested divs with content widths, automatic horizontal margins and per-page box decorations.
+
 - Repeat a leading all-header row even when the table omits thead.
 
 - Preserve loose text in divs, separate nested paragraphs, and render flat bulleted lists.

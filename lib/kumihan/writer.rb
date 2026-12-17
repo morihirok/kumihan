@@ -102,6 +102,13 @@ module Kumihan
       current_page.fill_color(red:, green:, blue:)
     end
 
+    def draw_container(box, x:, y:)
+      start = [page_count - 1, current_page.content_stream.command_count]
+      bottom = with_box_margins(box) { yield(y - box.inset(:top)) } - box.inset(:bottom)
+      decorate_container(box, start, x:, y:, bottom:)
+      bottom
+    end
+
     def new_page
       build_page.tap { |page| @pages << page }
     end
@@ -168,6 +175,32 @@ module Kumihan
       @fonts = paths.transform_values { |path| Font::EmbeddedTrueType.new(path, **embedding) }
       @font = @fonts[:regular]
       @font_metrics = @fonts.transform_values(&:metrics).freeze
+    end
+
+    def with_box_margins(box)
+      top = @page_margin_top
+      bottom = @page_margin_bottom
+      @page_margin_top += box.inset(:top)
+      @page_margin_bottom += box.inset(:bottom)
+      raise Error, "Div leaves no usable page height" unless available_height(content_top).positive?
+
+      yield
+    ensure
+      @page_margin_top = top
+      @page_margin_bottom = bottom
+    end
+
+    def decorate_container(box, start, x:, y:, bottom:)
+      first, marker = start
+      (first...page_count).each do |index|
+        top = index == first ? y : content_top
+        base = index == page_count - 1 ? bottom : @page_margin_bottom
+        border = box.fragment_border(top - base)
+        next unless border
+
+        stream = @pages[index].content_stream
+        stream.insert_before(index == first ? marker : 0) { paint_box(stream, box, border, x:, top:) }
+      end
     end
 
     def initialize_margins(page_margin_top: PAGE_MARGIN, page_margin_bottom: PAGE_MARGIN)
@@ -252,21 +285,22 @@ module Kumihan
       current_page.content_stream.with_stroke_color(color) { draw_cell_border(**geometry) }
     end
 
-    def draw_edges(edges, geometry, border_color, border = nil)
+    def draw_edges(edges, geometry, border_color, border = nil, stream: current_page.content_stream)
       %i[top right bottom left].each do |side|
         width, pattern, color = edges.fetch(:"border_#{side}", [border || 0, "solid"])
         next if width.zero?
 
-        draw_edge(side, geometry, width:, pattern:, color: color || border_color || [0, 0, 0])
+        draw_edge(stream, side, geometry, [width, pattern, color || border_color || [0, 0, 0]])
       end
     end
 
-    def draw_edge(side, geometry, width:, pattern:, color:)
+    def draw_edge(stream, side, geometry, edge)
+      width, pattern, color = edge
       stripe = pattern == "double" ? width.fdiv(3) : width
       offsets = pattern == "double" ? [0, width - stripe] : [0]
       offsets.each do |offset|
         box = edge_rectangle(side, geometry, offset, stripe)
-        current_page.content_stream.fill_rect(**box, color:)
+        stream.fill_rect(**box, color:)
       end
     end
 
@@ -301,21 +335,23 @@ module Kumihan
     end
 
     def draw_block_box(block, x:, top:)
-      box = block.border_box
+      paint_box(current_page.content_stream, block, block.border_box, x:, top:)
+    end
+
+    def paint_box(stream, block, box, x:, top:)
       geometry = box.geometry(x:, top:)
-      fill_background(geometry, block.background)
-      return draw_edges(block.edges, geometry, block.border_color) unless block.edges.empty?
+      stream.fill_rect(**geometry, color: block.background) if block.background
+      return draw_edges(block.edges, geometry, block.border_color, stream:) unless block.edges.empty?
       return unless box.stroke_width.positive?
 
-      draw_uniform_block_border(geometry, box.stroke_width, block.border_color)
+      draw_uniform_block_border(stream, geometry, box.stroke_width, block.border_color)
     end
 
     def fill_background(geometry, color)
       current_page.content_stream.fill_rect(**geometry, color:) if color
     end
 
-    def draw_uniform_block_border(geometry, width, color)
-      stream = current_page.content_stream
+    def draw_uniform_block_border(stream, geometry, width, color)
       return stream.rect(**geometry, stroke_width: width) unless color
 
       stream.with_stroke_color(color) { stream.rect(**geometry, stroke_width: width) }

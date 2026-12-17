@@ -276,7 +276,7 @@ Use `border: solid 1px #ccc`, individual edges, or `border: 0` to remove a borde
 
 | Element | Supported styles and behavior |
 | --- | --- |
-| `div` | Passes on text color, weight, `font-size`, `line-height`, and `text-align`. Loose text and inline runs become paragraphs. No box styles. |
+| `div` | Passes on text color, weight, `font-size`, `line-height`, and `text-align`. Loose text and inline runs become paragraphs. Supports width, margin (including horizontal auto), padding, borders and background color. Box decorations repeat on each page containing children. |
 | `ul`, `li` | Flat lists of inline content. Each item starts with a bullet (U+2022), which the font must cover. |
 | `h1` to `h6`, `p` | Text properties, content width, margins, padding, borders, and background color. |
 | `br` | Explicit line break |

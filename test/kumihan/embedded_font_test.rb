@@ -1,10 +1,11 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "tempfile"
 
 class KumihanEmbeddedFontTest < Minitest::Test
   def test_embeds_the_font_program_and_maps_pdf_codes_to_glyphs
-    writer = Kumihan::Writer.new(font_path:)
+    writer = Kumihan::Writer.new(font_path:, subset: false)
     writer.text("\u8acb\u6c42\u66f8\u8acb", x: 72, y: 720)
     pdf = writer.render
 
@@ -31,7 +32,49 @@ class KumihanEmbeddedFontTest < Minitest::Test
     assert_includes pdf, "<00020001> Tj"
   end
 
+  def test_default_subset_uses_unique_tags_for_each_face
+    html = "<p>1<strong>2</strong><em>3</em></p>"
+    pdf = Kumihan.render(html, font_path:, bold_font_path: font_path, italic_font_path: font_path)
+    tags = pdf.scan(%r{/FontName /([A-Z]{6})}).flatten
+
+    assert_equal 3, tags.uniq.length
+    tags.each { |tag| assert_equal 2, pdf.scan("/BaseFont /#{tag}+").length }
+  end
+
+  def test_default_program_is_smaller_than_the_original
+    pdf = Kumihan.render("<p>1</p>", font_path:)
+
+    assert_operator Zlib::Inflate.inflate(referenced_stream(pdf, "FontFile2")).size, :<, File.size(font_path)
+  end
+
+  def test_subset_is_rebuilt_after_adding_text
+    writer = Kumihan::Writer.new(font_path:)
+    writer.text("1", x: 72, y: 720)
+    first = referenced_stream(writer.render, "FontFile2")
+    writer.new_page.text("2", x: 72, y: 720)
+
+    refute_equal first, referenced_stream(writer.render, "FontFile2")
+  end
+
+  def test_no_subsetting_permission_keeps_the_entire_font
+    data = font_without_subsetting
+    Tempfile.create(["restricted", ".ttf"]) do |file|
+      File.binwrite(file.path, data)
+      pdf = Kumihan.render("<p>1</p>", font_path: file.path)
+
+      refute_match(%r{/BaseFont /[A-Z]{6}}, pdf)
+      assert_equal data, Zlib::Inflate.inflate(referenced_stream(pdf, "FontFile2"))
+    end
+  end
+
   private
+
+  def font_without_subsetting
+    font = Kumihan::Font::TrueTypeFile.new(font_path)
+    data = font.data.dup
+    data[font.table("OS/2").offset + 8, 2] = [0x0100].pack("n")
+    data
+  end
 
   def font_path
     fixture_path("fonts", "zen-kaku-gothic-new-subset.ttf")

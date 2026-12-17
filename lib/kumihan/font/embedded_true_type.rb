@@ -3,6 +3,7 @@
 require "zlib"
 require_relative "true_type_file"
 require_relative "metrics"
+require_relative "true_type_subsetter"
 
 module Kumihan
   module Font
@@ -14,12 +15,13 @@ module Kumihan
 
       attr_reader :metrics
 
-      def initialize(path, missing_glyph: :raise)
+      def initialize(path, missing_glyph: :raise, subset: true)
         raise Error, "Expected :raise or :notdef" unless %i[raise notdef].include?(missing_glyph)
 
         @missing_glyph = missing_glyph
         @font = TrueTypeFile.new(path)
         validate_font
+        @subset = subset && @embedding_flags.nobits?(0x0100)
         @name = postscript_name
         @glyphs = {}
         @metrics = Metrics.new(@font)
@@ -39,9 +41,11 @@ module Kumihan
       end
 
       def add_to(store)
-        descendant = add_cid_font(store)
+        program = add_program(store)
+        name = @subset ? "#{subset_tag(program.number)}+#{@name}" : @name
+        descendant = add_cid_font(store, program, name)
         unicode = store.add(stream(to_unicode))
-        store.add("<< /Type /Font /Subtype /Type0 /BaseFont /#{@name} /Encoding /Identity-H " \
+        store.add("<< /Type /Font /Subtype /Type0 /BaseFont /#{name} /Encoding /Identity-H " \
                   "/DescendantFonts [#{descendant.reference}] /ToUnicode #{unicode.reference} >>")
       end
 
@@ -53,8 +57,8 @@ module Kumihan
           raise Error, "Expected a standalone, static TrueType font"
         end
 
-        flags = @font.table_data("OS/2").unpack1("n", offset: 8)
-        return if flags.nobits?(0x0202)
+        @embedding_flags = @font.table_data("OS/2").unpack1("n", offset: 8)
+        return if @embedding_flags.nobits?(0x0202)
 
         raise Error, "TrueType font does not permit outline embedding"
       end
@@ -96,25 +100,29 @@ module Kumihan
         raise Error, format("TrueType font has no glyph for U+%04X", character.ord)
       end
 
-      def add_program(store)
-        entries = "/Length1 #{@font.data.bytesize} /Filter /FlateDecode"
-        store.add(stream(Zlib::Deflate.deflate(@font.data), entries:))
+      def subset_tag(number)
+        number.digits(26).reverse.map { |digit| (65 + digit).chr }.join.rjust(6, "A")
       end
 
-      def add_cid_font(store)
-        program = add_program(store)
-        descriptor = store.add(font_descriptor(program))
+      def add_program(store)
+        data = @subset ? TrueTypeSubsetter.new(@font).build(@glyphs.values.map(&:glyph_id)) : @font.data
+        entries = "/Length1 #{data.bytesize} /Filter /FlateDecode"
+        store.add(stream(Zlib::Deflate.deflate(data), entries:))
+      end
+
+      def add_cid_font(store, program, name)
+        descriptor = store.add(font_descriptor(program, name))
         gid_map = store.add(stream([0, *@glyphs.values.map(&:glyph_id)].pack("n*")))
-        store.add("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /#{@name} " \
+        store.add("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /#{name} " \
                   "/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> " \
                   "/FontDescriptor #{descriptor.reference} /CIDToGIDMap #{gid_map.reference}#{widths_entry} >>")
       end
 
-      def font_descriptor(program)
+      def font_descriptor(program, name)
         bbox = @font.table_data("head").unpack("s>4", offset: 36).map { |value| pdf_units(value) }.join(" ")
         ascent, descent = @font.table_data("hhea").unpack("s>2", offset: 4).map { |value| pdf_units(value) }
         angle = @font.table_data("post").unpack1("l>", offset: 4).fdiv(65_536)
-        "<< /Type /FontDescriptor /FontName /#{@name} /Flags 4 /FontBBox [#{bbox}] " \
+        "<< /Type /FontDescriptor /FontName /#{name} /Flags 4 /FontBBox [#{bbox}] " \
           "/ItalicAngle #{angle} /Ascent #{ascent} /Descent #{descent} /CapHeight #{ascent} " \
           "/StemV 80 /FontFile2 #{program.reference} >>"
       end

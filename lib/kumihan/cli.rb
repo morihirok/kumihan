@@ -146,6 +146,7 @@ module Kumihan
     end
 
     def define_font_variants(opts, options)
+      opts.on("--no-subset") { options[:subset] = false }
       opts.on("--bold-font PATH", "TrueType font for HTML strong text") { |path| options[:bold_font_path] = path }
       opts.on("--italic-font PATH", "TrueType font for HTML em text") { |path| options[:italic_font_path] = path }
     end
@@ -226,6 +227,7 @@ module Kumihan
           --asset-root DIR  Resolve HTML image paths under this directory.
           --html PATH     Read an XML-compatible HTML fragment (requires --font).
           --font PATH     Embed a standalone TrueType font.
+          --no-subset     Embed full fonts instead of used glyphs only.
           --bold-font PATH, --italic-font PATH
                           Optional TrueType faces for HTML strong and em text.
           --x POINTS      Text x position in pt. Default: 72

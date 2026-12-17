@@ -15,7 +15,7 @@ module Kumihan
   class Writer
     PAGE_MARGIN = 72
     FONT_RESOURCES = { regular: "F1", bold: "F2", italic: "F3" }.freeze
-    FONT_OPTIONS = %i[missing_glyph bold_font_path italic_font_path].freeze
+    FONT_OPTIONS = %i[subset missing_glyph bold_font_path italic_font_path].freeze
     PdfObjects = Data.define(:catalog, :pages, :font, :images, :page_entries)
     PageEntry = Data.define(:page, :object, :content)
 
@@ -160,11 +160,11 @@ module Kumihan
 
     private
 
-    def initialize_fonts(font_path, bold_font_path: nil, italic_font_path: nil, missing_glyph: :raise)
+    def initialize_fonts(font_path, bold_font_path: nil, italic_font_path: nil, **embedding)
       raise Error, "Font variants require a regular TrueType font" if !font_path && (bold_font_path || italic_font_path)
 
       paths = { regular: font_path, bold: bold_font_path, italic: italic_font_path }.compact
-      @fonts = paths.transform_values { |path| Font::EmbeddedTrueType.new(path, missing_glyph:) }
+      @fonts = paths.transform_values { |path| Font::EmbeddedTrueType.new(path, **embedding) }
       @font = @fonts[:regular]
       @font_metrics = @fonts.transform_values(&:metrics).freeze
     end

@@ -2,6 +2,9 @@
 
 ### Added
 
+- Subset embedded TrueType fonts by default while preserving glyph IDs.
+  Use `subset: false` or `--no-subset` to embed full fonts.
+
 - Embed PNG and JPEG logos from Base64 data URIs, a Ruby image map, a custom
   resolver, or a local asset directory (`asset_root:` / `--asset-root`).
 - Support text color, font weight, synthetic bold, cell vertical alignment,

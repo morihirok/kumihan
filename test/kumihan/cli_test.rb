@@ -174,6 +174,14 @@ class KumihanCLITest < Minitest::Test
     end
   end
 
+  def test_no_subset_matches_full_font_ruby_api
+    html = "<p>1</p>"
+    full = render_html(html, "--no-subset")
+
+    assert_equal Kumihan.render(html, font_path: japanese_font, subset: false), full
+    refute_equal render_html(html), full
+  end
+
   def test_html_option_renders_a_heading_and_table
     Dir.mktmpdir do |dir|
       input = File.join(dir, "report.html")

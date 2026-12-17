@@ -12,8 +12,7 @@ require_relative "kumihan/writer"
 module Kumihan
   class Error < StandardError; end
 
-  PAGE_OPTIONS = %i[missing_glyph page_width page_height page_margin_top page_margin_bottom bold_font_path
-                    italic_font_path].freeze
+  PAGE_OPTIONS = %i[page_width page_height page_margin_top page_margin_bottom].concat(Writer::FONT_OPTIONS).freeze
   private_constant :PAGE_OPTIONS
 
   # Renders generated HTML to PDF bytes without writing a file.

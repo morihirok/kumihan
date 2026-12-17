@@ -101,8 +101,11 @@ whichever is lower. An explicit `y:` overrides the starting height.
 Subsequent pages start at the top margin.
 
 Use standalone static TrueType fonts with a Unicode `cmap` format 4 table.
-Kumihan compresses and embeds each full font once per document, so choose fonts that
-permit embedding. Each face must cover the characters drawn with it.
+Choose fonts that permit embedding. By default, Kumihan compresses and
+embeds one subset per font for the whole document, including the components
+of composite glyphs. If the font prohibits subsetting, Kumihan embeds the
+full font instead. To force full embedding, pass `subset: false` to
+`Kumihan.render` or use `--no-subset` on the CLI. Each face must cover the characters drawn with it.
 
 Unsupported markup, missing glyphs, and text that cannot fit a cell's
 content width raise `Kumihan::Error`.

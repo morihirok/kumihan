@@ -16,6 +16,19 @@ class KumihanHtmlParserTest < Minitest::Test
     assert_equal "A\u00a0B &nbsp; \u00a0 &nbsp;", block.text
   end
 
+  def test_decodes_currency_and_symbol_references_only_once
+    html = "<p>&yen;&euro;&pound;&cent;&copy;&reg; &amp;yen; <![CDATA[&yen;]]></p>"
+
+    assert_equal "\u00a5\u20ac\u00a3\u00a2\u00a9\u00ae &yen; &yen;", parser.parse(html).first.text
+  end
+
+  def test_link_text_preserves_nested_faces_without_adding_a_url
+    html = %(<p><a href="https://example.org" target="_blank"><b>A</b><br><i>B</i></a></p>)
+    expected = parser.parse("<p><strong>A</strong><br><em>B</em></p>")
+
+    assert_equal expected, parser.parse(html)
+  end
+
   def test_rejects_an_unsupported_named_character_reference_in_a_cell
     error = assert_raises(Kumihan::Error) { parser.parse("<table><tr><td>&unknown;</td></tr></table>") }
 

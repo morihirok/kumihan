@@ -11,6 +11,9 @@ module Kumihan
       PARAGRAPH_TAGS = %w[h1 h2 h3 h4 h5 h6 p].freeze
       STYLE_ATTRIBUTES = %w[style class id].freeze
       XML_CHARACTER_REFERENCES = %w[&amp; &apos; &gt; &lt; &quot;].freeze
+      NAMED_REFERENCES = { "&nbsp;" => 160, "&yen;" => 165, "&euro;" => 8364, "&pound;" => 163,
+                           "&cent;" => 162, "&copy;" => 169, "&reg;" => 174 }.freeze
+      INLINE_FACES = { "strong" => :bold, "b" => :bold, "em" => :italic, "i" => :italic }.freeze
       MARKUP_TOKEN = /<!--.*?-->|<!\[CDATA\[.*?\]\]>|<(?:"[^"]*"|'[^']*'|[^<>"'])*>/m
       INHERITED_KEYS = %i[size line_height align color bold].freeze
       CELL_STYLE_KEYS = [*INHERITED_KEYS, :width, :background, :padding, :border, :border_color].freeze
@@ -510,7 +513,7 @@ module Kumihan
       end
 
       def xml_character_reference(reference)
-        return "&#160;" if reference == "&nbsp;"
+        return "&##{NAMED_REFERENCES.fetch(reference)};" if NAMED_REFERENCES.key?(reference)
         return reference if reference.start_with?("&#") || XML_CHARACTER_REFERENCES.include?(reference)
 
         raise Error, "Unsupported HTML character reference #{reference}"
@@ -519,7 +522,8 @@ module Kumihan
       def inline_element(element)
         case element.name
         when "span" then inline_span(element)
-        when "small", "strong", "em" then styled_inline(element)
+        when "a" then link_text(element)
+        when "small", *INLINE_FACES.keys then styled_inline(element)
         when "br"
           tag(element)
           line_break(element)
@@ -527,10 +531,16 @@ module Kumihan
         end
       end
 
+      def link_text(element)
+        tag(element, allowed_attributes: [*STYLE_ATTRIBUTES, "href", "title", "target", "rel"])
+        @declarations.parse(element.attributes["style"], context: "a")
+        element.children.flat_map { |node| inline_node(node) }
+      end
+
       def styled_inline(element)
         tag(element, allowed_attributes: STYLE_ATTRIBUTES)
         @declarations.parse(element.attributes["style"], context: element.name)
-        face = { "strong" => :bold, "em" => :italic }[element.name]
+        face = INLINE_FACES[element.name]
         element.children.flat_map { |node| inline_node(node) }.map do |part|
           part = InlinePart.new(part, nil, nil, nil) if part.is_a?(String)
           decorate_inline(part, face)

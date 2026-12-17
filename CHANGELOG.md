@@ -2,6 +2,8 @@
 
 ### Added
 
+- Render bold and italic aliases, link text, and common currency and symbol references.
+
 - Supply a stylesheet separately from HTML with `css:` or `--css PATH`.
 
 - Scale HTML content before wrapping and pagination with `zoom:` or `--zoom`.

@@ -172,7 +172,7 @@ Pass a UTF-8 HTML fragment or an XML-compatible document with a `body`.
 An optional `head` may contain `style`, `title`, and `meta`.
 
 - Close all non-void tags. Both `br` and `meta` accept self-closing forms.
-- Use XML character references or `&nbsp;` (U+00A0). For other named
+- Use XML character references or `&nbsp;`, `&yen;`, `&euro;`, `&pound;`, `&cent;`, `&copy;`, `&reg;`. For other named
   references, use the Unicode character or a numeric reference instead.
 - Provide CSS separately, embed a top-level `style` block, or use inline styles.
   JavaScript and browser layouts such as flexbox and grid are not supported.
@@ -276,7 +276,8 @@ Use `border: solid 1px #ccc`, individual edges, or `border: 0` to remove a borde
 | `div` | Passes on text color, weight, `font-size`, `line-height`, and `text-align`. No box styles. |
 | `h1` to `h6`, `p` | Text properties, content width, margins, padding, borders, and background color. |
 | `br` | Explicit line break |
-| `strong`, `em` | Bold uses a supplied font or a synthetic stroke. Italic falls back to regular. The innermost face wins when nested. |
+| `strong` or `b`, `em` or `i` | Bold uses a supplied font or a synthetic stroke. Italic falls back to regular. The innermost face wins when nested. |
+| `a` | Renders its contents without adding a clickable link or fetching the URL. |
 | `small` | 80% of the surrounding font size, on the same baseline |
 | `span` | Inline `white-space: nowrap` keeps text together but respects explicit breaks. Runs wider than a full line wrap as a last resort. |
 

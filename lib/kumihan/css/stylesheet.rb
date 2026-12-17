@@ -10,8 +10,8 @@ module Kumihan
       Rule = Data.define(:selector, :style)
       COMMENT_OR_STRING = %r{"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|/\*.*?\*/}m
 
-      def initialize(sources)
-        @declarations = Declarations.new
+      def initialize(sources, policy: Policy.new)
+        @declarations = Declarations.new(policy:)
         rules = sources.flat_map { |source| parse(source) }
         @class_rules, @tag_rules = rules.partition { |rule| rule.selector.start_with?(".") }
       end

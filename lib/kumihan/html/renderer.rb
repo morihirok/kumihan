@@ -12,8 +12,9 @@ module Kumihan
       HEADING_SCALE = { "h1" => 2, "h2" => 1.5 }.freeze
 
       def self.draw_source(source, writer:, width: nil, **options)
-        position = options.except(:images, :asset_root, :image_resolver)
-        elements = Parser.new.parse(source)
+        css = options.slice(:unsupported_css, :on_warning)
+        position = options.except(:images, :asset_root, :image_resolver, *css.keys)
+        elements = Parser.new(**css).parse(source)
         position = initial_position(writer, position)
         width ||= [450, writer.page_width - position.fetch(:x)].min
         new(writer, width:, **options.slice(:images, :asset_root, :image_resolver)).draw(elements, **position)

@@ -174,6 +174,19 @@ class KumihanCLITest < Minitest::Test
     end
   end
 
+  def test_warns_about_unsupported_css_on_stderr
+    Dir.mktmpdir do |dir|
+      input = File.join(dir, "report.html")
+      output = File.join(dir, "report.pdf")
+      File.write(input, %(<p style="zoom: 1">1</p>))
+      result = run_cli(output, "--font", japanese_font, "--html", input, "--unsupported-css", "warn")
+
+      assert_equal 0, result[:status]
+      assert_includes result[:stderr], "zoom"
+      assert_path_exists output
+    end
+  end
+
   def test_no_subset_matches_full_font_ruby_api
     html = "<p>1</p>"
     full = render_html(html, "--no-subset")

@@ -65,10 +65,15 @@ module Kumihan
     end
 
     def validate_input_mode(options)
-      raise Error, "--asset-root requires --html" if options[:asset_root] && !options[:html]
-
+      validate_html_options(options)
       modes = [options.key?(:html), table_input?(options), options.key?(:text) || !options[:blocks].empty?]
       raise Error, "HTML, table, and text input options cannot be combined" if modes.count(true) > 1
+    end
+
+    def validate_html_options(options)
+      raise Error, "--asset-root requires --html" if options[:asset_root] && !options[:html]
+
+      raise Error, "--unsupported-css requires --html" if options[:unsupported_css] && !options[:html]
     end
 
     def table_input?(options)
@@ -97,6 +102,7 @@ module Kumihan
     end
 
     def define_html_options(opts, options)
+      opts.on("--unsupported-css MODE", Css::Policy::MODES.map(&:to_s)) { |mode| options[:unsupported_css] = mode.to_sym }
       opts.on("--asset-root DIR") { |path| options[:asset_root] = path }
       opts.on("--html PATH") { |path| options[:html] = path }
     end
@@ -182,7 +188,8 @@ module Kumihan
 
     def draw_html(writer, options)
       source = File.read(options.fetch(:html), encoding: "UTF-8")
-      Html::Renderer.draw_source(source, writer:, **options.slice(:width, :x, :y, :size, :asset_root))
+      settings = options.slice(:width, :x, :y, :size, :asset_root, :unsupported_css)
+      Html::Renderer.draw_source(source, writer:, **settings, on_warning: ->(warning) { @stderr.puts warning.message })
     rescue SystemCallError => e
       raise Error, "Cannot read HTML input: #{e.message}"
     end
@@ -224,6 +231,7 @@ module Kumihan
         Options:
           -h, --help      Show this help.
           --text TEXT     Text to draw. Default: #{DEFAULT_TEXT}
+          --unsupported-css MODE  Handle unsupported CSS: raise, warn or ignore.
           --asset-root DIR  Resolve HTML image paths under this directory.
           --html PATH     Read an XML-compatible HTML fragment (requires --font).
           --font PATH     Embed a standalone TrueType font.

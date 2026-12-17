@@ -32,7 +32,13 @@ module Kumihan
       Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background, :padding, :border,
                          :border_color, :edges, :padding_edges, :valign, :text_style)
 
+      def initialize(**)
+        @policy = Css::Policy.new(**)
+        @inline_css = Css::Declarations.new(policy: @policy)
+      end
+
       def parse(source)
+        @styles = {}.compare_by_identity
         source = normalize_source(source)
         blocks = parse_markup(source)
         raise Error, "HTML input must contain a report block" if blocks.empty?
@@ -86,7 +92,8 @@ module Kumihan
 
       def parse_fragment(root, head_styles = [])
         styles, content = children(root).partition { |element| element.name == "style" }
-        @stylesheet = Css::Stylesheet.new((head_styles + styles).map { |element| stylesheet_text(element) })
+        sources = (head_styles + styles).map { |element| stylesheet_text(element) }
+        @stylesheet = Css::Stylesheet.new(sources, policy: @policy)
         content.flat_map { |element| parse_block(element) }
       end
 
@@ -102,8 +109,9 @@ module Kumihan
       def resolve_style(element, presentation: {})
         parent = element.parent
         inherited = parent.is_a?(REXML::Element) ? resolve_style(parent).slice(*INHERITED_KEYS) : {}
-        own = @stylesheet.resolve(tag: element.name, classes: element.attributes["class"].to_s.split,
-                                  inline: element.attributes["style"])
+        classes = element.attributes["class"].to_s.split
+        own = @styles[element] ||= @stylesheet.resolve(tag: element.name, classes:,
+                                                       inline: element.attributes["style"])
         inherited.merge(presentation, own).freeze
       end
 
@@ -143,7 +151,8 @@ module Kumihan
       end
 
       def parse_image(element, style = {})
-        tag(element, allowed_attributes: %w[src alt width height])
+        tag(element, allowed_attributes: %w[src alt width height style])
+        @inline_css.parse(element.attributes["style"], context: "img")
         source = element.attributes["src"]
         raise Error, "Expected an empty img with src" if source.to_s.empty? || !element.children.empty?
 
@@ -161,12 +170,8 @@ module Kumihan
       end
 
       def parse_container(element)
-        validate_style_keys(resolve_style(element), INHERITED_KEYS, "div")
+        @policy.filter(resolve_style(element), INHERITED_KEYS, "div")
         children(element).flat_map { |child| parse_block(child) }
-      end
-
-      def validate_style_keys(style, allowed, label)
-        raise Error, "Unsupported CSS properties on #{label}" unless (style.keys - allowed).empty?
       end
 
       def block_attributes(element)
@@ -176,14 +181,17 @@ module Kumihan
       end
 
       def parse_paragraph(element)
-        style = resolve_style(element)
-        validate_style_keys(style, PARAGRAPH_STYLE_KEYS, element.name)
-        if element.elements.size == 1 && element.elements.first.name == "img"
-          validate_style_keys(style, INHERITED_KEYS + PAGE_BREAK_KEYS, "image paragraph")
+        style = @policy.filter(resolve_style(element), PARAGRAPH_STYLE_KEYS, element.name)
+        if image_paragraph?(element)
+          style = @policy.filter(style, INHERITED_KEYS + PAGE_BREAK_KEYS, "image paragraph")
           return parse_image(children(element).first, style)
         end
 
         Paragraph.new(element.name, inline_text(element), style)
+      end
+
+      def image_paragraph?(element)
+        element.elements.size == 1 && element.elements.first.name == "img"
       end
 
       def parse_table(element)
@@ -207,7 +215,7 @@ module Kumihan
 
       def table_style(element)
         style = resolve_style(element, presentation: percentage_width(element))
-        validate_style_keys(style, [*PAGE_BREAK_KEYS, *INHERITED_KEYS, :width], "table")
+        @policy.filter(style, [*PAGE_BREAK_KEYS, *INHERITED_KEYS, :width], "table")
 
         style.slice(:width, *PAGE_BREAK_KEYS)
       end
@@ -265,7 +273,7 @@ module Kumihan
         name = tag(element, allowed_attributes: attributes)
         vertical_alignment(element) if name == "tr"
 
-        validate_style_keys(resolve_style(element), INHERITED_KEYS + extra_styles, name)
+        @policy.filter(resolve_style(element), INHERITED_KEYS + extra_styles, name)
         name
       end
 
@@ -281,7 +289,7 @@ module Kumihan
         raise Error, "Expected <#{cell_tag}> in table row" unless actual_tag == cell_tag
 
         style = resolve_style(cell, presentation: cell_alignment(cell).merge(percentage_width(cell)))
-        validate_style_keys(style, CELL_STYLE_KEYS + CELL_EDGE_KEYS + CELL_PADDING_KEYS, "table cell")
+        style = @policy.filter(style, CELL_STYLE_KEYS + CELL_EDGE_KEYS + CELL_PADDING_KEYS, "table cell")
 
         build_cell(cell, style)
       end
@@ -465,7 +473,8 @@ module Kumihan
       end
 
       def styled_inline(element)
-        tag(element, allowed_attributes: ["class"])
+        tag(element, allowed_attributes: STYLE_ATTRIBUTES)
+        @inline_css.parse(element.attributes["style"], context: element.name)
         face = { "strong" => :bold, "em" => :italic }[element.name]
         element.children.flat_map { |node| inline_node(node) }.map do |part|
           part = InlinePart.new(part, nil, nil, nil) if part.is_a?(String)
@@ -485,11 +494,7 @@ module Kumihan
         style = element.attributes["style"]
         return parts unless style
 
-        unless style.match?(/\A\s*white-space\s*:\s*nowrap\s*;?\s*\z/i)
-          raise Error, "A span style only supports white-space: nowrap"
-        end
-
-        unbreakable_parts(parts)
+        @inline_css.parse(style, context: "span")[:nowrap] ? unbreakable_parts(parts) : parts
       end
 
       def unbreakable_parts(parts)

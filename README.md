@@ -101,11 +101,57 @@ whichever is lower. An explicit `y:` overrides the starting height.
 Subsequent pages start at the top margin.
 
 Use standalone static TrueType fonts with a Unicode `cmap` format 4 table.
-Kumihan embeds the entire font once per document, so choose fonts that
+Kumihan compresses and embeds each full font once per document, so choose fonts that
 permit embedding. Each face must cover the characters drawn with it.
 
 Unsupported markup, missing glyphs, and text that cannot fit a cell's
 content width raise `Kumihan::Error`.
+
+To continue when a character is missing, pass `missing_glyph: :notdef`
+to `Kumihan.render`. This uses the font’s missing-glyph symbol (which may
+be blank) and preserves the original character in the PDF text mapping.
+The default is `missing_glyph: :raise`. This is not font fallback.
+
+### Logos
+
+Use a Base64 data URI (`data:image/png;base64,...` or
+`data:image/jpeg;base64,...`) directly in HTML, or set `asset_root:` to
+read local files. Both `images/logo.png` and `/images/logo.png` resolve
+under that directory, not the current working directory or filesystem root.
+
+```ruby
+html = '<p style="text-align: right"><img src="/images/logo.png" width="120"></p>'
+pdf = Kumihan.render(html, font_path: font_path, asset_root: Rails.public_path)
+```
+
+Outside Rails, pass a directory such as `asset_root: "./public"`. For the CLI:
+
+```sh
+bundle exec kumihan report.pdf --html report.html --font font.ttf --asset-root ./public
+```
+
+The Ruby API resolves each distinct `src` once per document, in this order:
+
+1. An exact key in `images:`, for example `images: { "logo" => logo_bytes }`.
+2. A Base64 PNG or JPEG data URI.
+3. An optional `image_resolver:` callable. Return binary bytes or `nil` to continue.
+4. A regular file under `asset_root:`, if configured. Missing images raise `Kumihan::Error`.
+
+```ruby
+resolver = ->(src) { attachment.download if src == "company-logo" }
+pdf = Kumihan.render('<img src="company-logo">', font_path: font_path, image_resolver: resolver)
+```
+
+Kumihan does not fetch URLs. Treat `src` as untrusted in your resolver:
+only load approved assets. Use a trusted, read-only asset directory. Paths
+containing `..` components and symlinks pointing outside it are rejected.
+Each image is limited to 10 MiB of binary data.
+
+Use a standalone `img` or place it alone in a paragraph. Numeric `width`
+and `height` attributes are pixels. Omit one to preserve the aspect ratio.
+Use 8-bit grayscale or RGB JPEG (baseline or progressive) or non-interlaced
+8-bit grayscale or RGB PNG with optional alpha, up to four million pixels.
+Palette PNGs, color-key transparency, and images mixed with text are not supported.
 
 ## HTML and CSS support
 
@@ -132,18 +178,26 @@ An optional `head` may contain `style`, `title`, and `meta`.
 </table>
 ```
 
+Descendant selectors such as `.note p` and individual border edges on
+paragraphs (such as `border-bottom`) raise `Kumihan::Error`. Use a class on
+the paragraph itself and a uniform border instead.
+
 Single tag and class selectors work on headings, paragraphs, and cells.
 Inline styles override class rules, which override tag rules. Later rules
 win at equal priority. CSS lengths accept pt and px (1px = 0.75pt).
 
 | Element | Supported styles and behavior |
 | --- | --- |
-| `div` | Inherits and passes on `font-size`, `line-height`, and `text-align`. No box styles. |
+| `div` | Passes on text color, weight, `font-size`, `line-height`, and `text-align`. No box styles. |
 | `h1` to `h6`, `p` | Text properties, content `width`, uniform `margin`, `padding`, `border`, and background color. Override vertical margins with `margin-top` and `margin-bottom`. |
 | `br` | Explicit line break |
-| `strong`, `em` | Bold or italic when supplied, otherwise regular. The innermost face wins when nested. |
+| `strong`, `em` | Bold uses a supplied font or a synthetic stroke. Italic falls back to regular. The innermost face wins when nested. |
 | `small` | 80% of the surrounding font size, on the same baseline |
-| `span` | Inline `white-space: nowrap` keeps text together but respects explicit breaks. Oversized runs raise an error. |
+| `span` | Inline `white-space: nowrap` keeps text together but respects explicit breaks. Runs wider than a full line wrap as a last resort. |
+
+Use `color: #333` or a six-digit hex value for text. `font-weight` accepts
+`normal`, `400`, `bold`, or `700`. ASCII letters and digits stay together
+when the word fits on a line.
 
 Text properties also inherit through tables. Child declarations override
 inherited values. Alignment accepts `left`, `center`, or `right`.
@@ -165,7 +219,10 @@ For headings, paragraphs, and cells, use `background-color` or a color-only
   Individual edges such as `border-bottom: 3pt double #ccc` override the
   uniform border. Without a uniform border, unspecified edges stay open.
 
-Headings directly inside cells start a separate line and use the cell's
+Set `valign="top"` (default), `middle`, or `bottom` on a row or cell.
+The cell setting takes precedence.
+
+Paragraphs and headings directly inside cells start a separate line and use the cell's
 text style. Class styles do not apply to these headings or inline elements.
 The only inline style on those elements is `white-space: nowrap` on `span`.
 
@@ -175,7 +232,7 @@ The only inline style on those elements is `white-space: nowrap` on `span`.
 | --- | --- |
 | Headings and paragraphs | Move intact if they fit on a fresh page. Longer blocks split between lines. |
 | Split blocks | Each fragment repeats margins, padding, borders, and background. The fill covers padding but not margins. |
-| Table rows | Breaks occur between rows, never inside a row. |
+| Table rows | Rows move intact when possible. A row too tall for a fresh page splits between lines. |
 | `thead` | Repeats on each page of the table. Use `display: table-row-group` to show it only once. |
 | `tfoot` | One footer follows the body rows regardless of source order. Its rows paginate like body rows and never repeat. |
 

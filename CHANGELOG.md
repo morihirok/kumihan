@@ -2,6 +2,12 @@
 
 ### Added
 
+- Embed PNG and JPEG logos from Base64 data URIs, a Ruby image map, a custom
+  resolver, or a local asset directory (`asset_root:` / `--asset-root`).
+- Support text color, font weight, synthetic bold, cell vertical alignment,
+  cell paragraphs, h3 through h6, and annotated XHTML documents.
+- Add an opt-in missing-glyph policy that uses the font’s .notdef glyph.
+
 - Generate Japanese report PDFs from HTML with `Kumihan.render` or the
   `kumihan --html` CLI, using a supplied TrueType font.
 - Support configurable page dimensions and vertical margins, automatic
@@ -14,6 +20,10 @@
   and render `small` at a reduced size.
 
 ### Fixed
+
+- Compress embedded TrueType programs with Flate.
+- Keep ASCII words together when possible, wrap oversized nowrap spans,
+  and paginate table rows too tall for a fresh page.
 
 - Reject HTML content placed outside the page and table text that cannot fit
   without splitting an unbreakable run.

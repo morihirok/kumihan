@@ -1,34 +1,68 @@
 # Kumihan
 
-Kumihan is a pure Ruby library and command-line tool for generating Japanese
-report PDFs from a limited subset of HTML and CSS. It is designed for
-documents such as invoices, delivery notes, and receipts.
+Generate Japanese PDF invoices, delivery notes, and receipts from HTML and CSS
+in pure Ruby. Kumihan wraps text, splits tables across pages, and repeats
+table headers without launching a browser.
 
-## Installation
+Kumihan is a report layout engine, not a browser. If you're migrating from
+wkhtmltopdf, check [HTML and CSS support](#html-and-css-support) first.
 
-Kumihan requires Ruby 4.0 or later. To install it from GitHub, add this to
-your Gemfile and run `bundle install`:
+[Quick start](#quick-start) · [CLI](#cli) · [Rails and Sinatra](#rails-and-sinatra) · [Rendering options](#rendering-options) · [Pagination](#pagination)
+
+## Quick start
+
+**Requirements:** Ruby 4.0 or later and a static TrueType font covering the
+characters in your report. For Japanese, try Zen Kaku Gothic New Regular.
+
+Add Kumihan to your Gemfile and run `bundle install`:
 
 ```ruby
 gem "kumihan", git: "https://github.com/morihirok/kumihan.git"
 ```
 
-## Usage
-
-### Ruby API
-
-`Kumihan.render` accepts generated HTML and returns a binary PDF string.
-Supply a TrueType font that covers the text in the report.
+Replace the font path below with your local file. `Kumihan.render` returns
+PDF bytes, which you can write to disk or send in an HTTP response.
 
 ```ruby
 require "kumihan"
 
-pdf = Kumihan.render("<h1>請求書</h1><p>No. 123</p>", font_path: "/path/to/font.ttf")
+html = "<h1>請求書</h1><p>No. 123</p>"
+pdf = Kumihan.render(html, font_path: "/path/to/font.ttf")
 File.binwrite("invoice.pdf", pdf)
 ```
 
-For a Rails controller that already renders a template to HTML, replace
-the PDF generation call and keep the application responsible for the response:
+## CLI
+
+To try the CLI without a font file, generate a plain ASCII PDF:
+
+```sh
+bundle exec kumihan hello.pdf --text "Hello Kumihan"
+```
+
+For HTML, pass the output path first, then the HTML file and font:
+
+```sh
+bundle exec kumihan invoice.pdf --html invoice.html --font /path/to/font.ttf
+```
+
+From a checkout, try the [multi-page invoice](examples/invoice.html) with
+a full Japanese font. Look for wrapped descriptions, repeated column
+headings, right-aligned amounts, and totals on the last page.
+
+```sh
+ruby -Ilib exe/kumihan invoice.pdf \
+  --html examples/invoice.html \
+  --font /path/to/ZenKakuGothicNew-Regular.ttf
+```
+
+Run `bundle exec kumihan --help` for all options.
+
+## Rails and Sinatra
+
+Render ERB in your application. Pass the resulting HTML to Kumihan and let
+your framework handle the HTTP response.
+
+### Rails controller
 
 ```ruby
 html = render_to_string(template: "invoices/show", formats: [:html], layout: false)
@@ -36,152 +70,133 @@ pdf = Kumihan.render(html, font_path: Rails.root.join("fonts", "report.ttf"))
 send_data pdf, filename: "invoice.pdf", type: "application/pdf", disposition: "inline"
 ```
 
-In Sinatra, call the same API with `erb(:invoice, layout: false)`, set
-`content_type "application/pdf"`, and return the PDF string from the route.
+### Sinatra route
 
-Optional keywords are `page_width:`, `page_height:`, `page_margin_top:`,
-`page_margin_bottom:`, `x:`, `y:`, `width:`, and `size:`. Measurements
-are in pt. `x:` and `y:` position the first block in PDF coordinates
-(the origin is at the bottom left) and must be within the page. Without an
-explicit `y:`, the first block starts at 720 pt or the top margin, whichever
-is lower. Rendering errors such as unsupported markup or missing glyphs
-raise `Kumihan::Error`.
-
-The input may be an HTML fragment or an XML-compatible `html` document
-with a `body` and optional `head` containing `style`, `title`, or `meta`.
-Close all non-void tags. Both `<br>` and `<meta ...>` also accept XML-style
-self-closing forms. Review the supported
-HTML/CSS subset below when migrating a wkhtmltopdf template. Styles must be
-embedded or inline, and the font is supplied explicitly.
-Report text accepts XML character references and `&nbsp;` (U+00A0). Other
-named references are rejected; use a Unicode character or numeric reference
-instead.
-
-### CLI
-
-Generate a small PDF from the command line:
-
-```bash
-bundle exec kumihan tmp/hello.pdf --text "Hello Kumihan"
+```ruby
+get "/invoice.pdf" do
+  content_type "application/pdf"
+  html = erb(:invoice, layout: false)
+  Kumihan.render(html, font_path: "/path/to/font.ttf")
+end
 ```
 
-During development, you can run the executable directly from the repository:
+## Rendering options
 
-```bash
-ruby -Ilib exe/kumihan tmp/hello.pdf --text "Hello Kumihan"
+Measurements are in points (pt). PDF coordinates start at the bottom left.
+For an 80 × 190 mm receipt, use a page size of 226.77 × 538.58 pt.
+
+| Ruby keyword | CLI flag | Purpose |
+| --- | --- | --- |
+| `font_path:` | `--font` | Regular font, required for HTML |
+| `bold_font_path:` | `--bold-font` | Optional font for `strong` |
+| `italic_font_path:` | `--italic-font` | Optional font for `em` |
+| `page_width:`, `page_height:` | `--page-width`, `--page-height` | Paper size (default: A4 portrait) |
+| `page_margin_top:`, `page_margin_bottom:` | `--page-margin-top`, `--page-margin-bottom` | Pagination margins (default: 72 pt each) |
+| `x:`, `y:` | `--x`, `--y` | First block position, within the page |
+| `width:` | `--width` | Layout width (default: 450 pt or the space to the right edge, whichever is smaller) |
+| `size:` | `--size` | Base font size (default: 12 pt) |
+
+The first block starts at x = 72 pt and y = 720 pt or the top margin,
+whichever is lower. An explicit `y:` overrides the starting height.
+Subsequent pages start at the top margin.
+
+Use standalone static TrueType fonts with a Unicode `cmap` format 4 table.
+Kumihan embeds the entire font once per document, so choose fonts that
+permit embedding. Each face must cover the characters drawn with it.
+
+Unsupported markup, missing glyphs, and text that cannot fit a cell's
+content width raise `Kumihan::Error`.
+
+## HTML and CSS support
+
+Pass a UTF-8 HTML fragment or an XML-compatible document with a `body`.
+An optional `head` may contain `style`, `title`, and `meta`.
+
+- Close all non-void tags. Both `br` and `meta` accept self-closing forms.
+- Use XML character references or `&nbsp;` (U+00A0). For other named
+  references, use the Unicode character or a numeric reference instead.
+- Embed CSS in a top-level `style` block or use inline styles.
+  JavaScript and browser layouts such as flexbox and grid are not supported.
+
+### Styling a report
+
+```html
+<style>
+  h1 { text-align: center; font-size: 24pt }
+  .amount { text-align: right }
+</style>
+<h1>請求書</h1>
+<table>
+  <thead><tr><th>品名</th><th>金額</th></tr></thead>
+  <tbody><tr><td>制作費</td><td class="amount">36,000 円</td></tr></tbody>
+</table>
 ```
 
-To draw Japanese text, supply a standalone static TrueType font with a Unicode
-`cmap` format 4 table and the glyphs used in the text:
+Single tag and class selectors work on headings, paragraphs, and cells.
+Inline styles override class rules, which override tag rules. Later rules
+win at equal priority. CSS lengths accept pt and px (1px = 0.75pt).
 
-```sh
-ruby -Ilib exe/kumihan tmp/japanese.pdf --font /path/to/font.ttf --text "請求書 No. 123"
-```
+| Element | Supported styles and behavior |
+| --- | --- |
+| `div` | Inherits and passes on `font-size`, `line-height`, and `text-align`. No box styles. |
+| `h1` to `h6`, `p` | Text properties, content `width`, uniform `margin`, `padding`, `border`, and background color. Override vertical margins with `margin-top` and `margin-bottom`. |
+| `br` | Explicit line break |
+| `strong`, `em` | Bold or italic when supplied, otherwise regular. The innermost face wins when nested. |
+| `small` | 80% of the surrounding font size, on the same baseline |
+| `span` | Inline `white-space: nowrap` keeps text together but respects explicit breaks. Oversized runs raise an error. |
 
-The CLI embeds the entire font once per document. Use a font that permits
-embedding.
+Text properties also inherit through tables. Child declarations override
+inherited values. Alignment accepts `left`, `center`, or `right`.
+For headings, paragraphs, and cells, use `background-color` or a color-only
+`background` with `#RGB`, `#RRGGBB`, or `transparent`.
 
-To render HTML from a file, use `--html PATH` with `--font PATH`.
-Pass UTF-8 markup with closed non-void tags and `<br>` or `<br />` for line breaks.
-You can interleave headings, paragraphs, and tables. Tables break between
-rows. Headings and paragraphs that fit on a fresh page move as whole
-blocks when necessary. Longer blocks split between lines, repeating any
-margin, padding, and border on each fragment.
-A single `tfoot` is rendered after the body rows, even if it appears before
-them in the source. Its rows paginate like body rows and are never repeated.
-Set `display: table-row-group` on `thead` to show the header only on the
-first page of its table.
-Use `--page-margin-top` and `--page-margin-bottom` to set pagination margins
-in pt. The top margin applies to new pages created by layout and limits the
-default starting position for HTML. `--y` overrides that starting position.
-Use `--page-width` and `--page-height` to select a custom paper size in pt.
-For 80 × 190 mm, use 226.77 × 538.58 pt.
-Set `page-break-before: always` or `page-break-after: always` on headings,
-paragraphs, or tables to start a new page between blocks.
-Headings and paragraphs accept inline `font-size` and `line-height` in pt,
-and `text-align` with `left`, `center`, or `right`.
-Supported CSS lengths also accept pixels (`1px = 0.75pt`).
-They also accept content `width`, uniform `margin` and `padding`,
-and borders such as `border: 1pt solid`.
-Use `margin-top` and `margin-bottom` to override the vertical sides of the
-uniform margin. These margins are included when measuring each page fragment.
-Headings and paragraphs accept `background-color` (or `background`) with
-`#RGB`, `#RRGGBB`, or `transparent`. The fill includes padding but excludes
-the margin, and is painted on each page fragment.
-Set `width` on a `th` or `td` to set its column width, including
-cell padding. Other columns share the remaining table width.
-The HTML `width` attribute accepts percentages on `table`, `th`, and `td`.
-A table percentage is relative to the available layout width, and a cell
-percentage is relative to the table width. CSS `width` in pt takes precedence.
-Use inline `text-align` on a `th` or `td` to align the text in that cell.
-Direct `h1` through `h6` children of a cell start a separate line from
-adjacent content. These headings use the cell's text style. `strong` and
-`em` use optional bold and italic TrueType fonts when supplied, or the
-regular font otherwise. Pass `bold_font_path:` and `italic_font_path:` to
-`Kumihan.render`, or use `--bold-font` and `--italic-font` in the CLI.
-Each supplied font needs to cover the characters drawn with it. Nesting
-`strong` and `em` uses the innermost face, not a combined bold italic face.
-`small` uses 80% of the surrounding font size on the same baseline.
-A `class` attribute is accepted on these inline elements and cell
-headings, but its styles are not applied there. The only supported inline
-`style` on these elements is `white-space: nowrap` on a `span`. It keeps
-that span together during automatic wrapping, preserves explicit line
-breaks, and reports an error if the unbreakable text is too wide.
-The legacy `align` attribute also accepts `left`, `center`, or `right`;
-an explicit CSS `text-align` on the cell takes precedence.
-Use `colspan` to merge adjacent columns. Set CSS column widths on cells
-that span a single column.
-Table cells accept `background-color` with `#RGB`, `#RRGGBB`, or `transparent`.
-The `background` shorthand accepts the same color-only values.
-Cells also accept uniform `padding` and `border`, such as
-`padding: 2pt; border: 1pt solid` or `border: none`. Their widths
-include padding and any explicit border.
-Use `padding-top`, `padding-right`, `padding-bottom`, and `padding-left`
-to override the corresponding sides of a cell's uniform padding.
-A table cell must be wide enough for each line after wrapping; text that
-cannot fit in the cell's content width is reported as an error.
-Use `border-color: #ccc` to set a cell's stroke color.
-Cell edges accept `border-top`, `border-right`, `border-bottom`, and
-`border-left` with values such as `3pt double #ccc`, `1pt solid`, or
-`none`. An edge overrides the uniform cell border. If only individual
-edges are specified, the other edges are left open.
-Top-level `<style>` blocks support single tag and class selectors for
-headings, paragraphs, and cells. Class rules override tag rules, and inline
-styles override both. Later rules win at the same priority.
-Text size, line height, and alignment inherit through div containers and table
-structures. A child's own declarations take precedence over inherited values.
-Cells also accept font-size and line-height. Div containers accept these three
-text properties; their own box styles are not yet supported.
-Render ERB in your application before passing the generated HTML to Kumihan.
+### Tables
 
-```sh
-ruby -Ilib exe/kumihan tmp/report.pdf --font /path/to/font.ttf --html examples/report.html
-```
+- **Columns:** Set CSS `width` on a single-column `th` or `td`. Width includes
+  padding and explicit borders. Other columns share the remaining space.
+  Use `colspan` to merge adjacent columns.
+- **Percentages:** The HTML `width` attribute on `table` is relative to the
+  available width. On cells it is relative to the table. CSS width takes precedence.
+- **Text:** Cells support `font-size`, `line-height`, and `text-align`.
+  CSS alignment overrides the legacy `align` attribute.
+- **Padding:** Set uniform `padding` or override individual sides with
+  `padding-top`, `padding-right`, `padding-bottom`, and `padding-left`.
+- **Borders:** Use `border: 1pt solid`, `border: none`, or `border-color: #ccc`.
+  Individual edges such as `border-bottom: 3pt double #ccc` override the
+  uniform border. Without a uniform border, unspecified edges stay open.
 
-The [invoice example](examples/invoice.html) shows wrapped item descriptions,
-repeating table headings, right-aligned amounts, and totals after the last
-row. Use the full Japanese font, such as Zen Kaku Gothic New Regular.
+Headings directly inside cells start a separate line and use the cell's
+text style. Class styles do not apply to these headings or inline elements.
+The only inline style on those elements is `white-space: nowrap` on `span`.
 
-```sh
-bundle exec kumihan tmp/invoice.pdf --font /path/to/ZenKakuGothicNew-Regular.ttf --html examples/invoice.html
-```
+## Pagination
+
+| Content | What happens at a page break |
+| --- | --- |
+| Headings and paragraphs | Move intact if they fit on a fresh page. Longer blocks split between lines. |
+| Split blocks | Each fragment repeats margins, padding, borders, and background. The fill covers padding but not margins. |
+| Table rows | Breaks occur between rows, never inside a row. |
+| `thead` | Repeats on each page of the table. Use `display: table-row-group` to show it only once. |
+| `tfoot` | One footer follows the body rows regardless of source order. Its rows paginate like body rows and never repeat. |
+
+To force a break between blocks, set `page-break-before: always` or
+`page-break-after: always` on a heading, paragraph, or table.
 
 ## Development
 
-After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
+```sh
+bin/setup
+bundle exec rake
+```
 
-To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and the created tag, and push the `.gem` file to [rubygems.org](https://rubygems.org).
+The default task runs the tests and RuboCop. Use `bin/console` to experiment
+or run the CLI directly with `ruby -Ilib exe/kumihan --help`.
 
 ## Contributing
 
-Bug reports and pull requests are welcome on [GitHub](https://github.com/morihirok/kumihan).
-Use synthetic data in examples that reproduce an issue.
+[Bug reports and pull requests](https://github.com/morihirok/kumihan) are welcome.
+Use synthetic data in reproductions and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
-The gem is available as open source under the terms of the [MIT License](https://opensource.org/licenses/MIT).
-
-## Code of Conduct
-
-Everyone interacting with the project is expected to follow the
-[code of conduct](CODE_OF_CONDUCT.md).
+[MIT](LICENSE.txt)

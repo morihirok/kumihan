@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "length"
 require_relative "raster_image"
 require_relative "object_store"
 require_relative "page"
@@ -180,7 +181,7 @@ module Kumihan
     end
 
     def page_dimension(value)
-      dimension = Float(value, exception: false)
+      dimension = Length.points(value, unitless: true)
       return dimension if dimension&.finite? && dimension.positive?
 
       raise Error, "Page dimensions must be positive finite lengths"
@@ -201,7 +202,7 @@ module Kumihan
     end
 
     def page_margin(value)
-      margin = Float(value, exception: false)
+      margin = Length.points(value, unitless: true)
       return margin if margin&.finite? && !margin.negative?
 
       raise Error, "Page margins must be nonnegative finite lengths"

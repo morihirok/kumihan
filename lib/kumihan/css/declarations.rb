@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "../length"
 require_relative "policy"
 
 module Kumihan
@@ -12,7 +13,6 @@ module Kumihan
       PADDING_KEYS = %w[top right bottom left].to_h { |side| ["padding-#{side}", :"padding_#{side}"] }.freeze
       MARGIN_KEYS = %w[top right bottom left].to_h { |side| ["margin-#{side}", :"margin_#{side}"] }.freeze
       SPACING_KEYS = PADDING_KEYS.merge(MARGIN_KEYS).freeze
-      POINTS_PER_UNIT = { "pt" => 1.0, "px" => 0.75 }.freeze
       Relative = Data.define(:factor) do
         def points(base)
           base * factor
@@ -158,10 +158,9 @@ module Kumihan
       end
 
       def points(property, value, allow_zero: false)
-        match = /\A([-+]?(?:[0-9]+|[0-9]*\.[0-9]+))(pt|px)\z/.match(value)
-        raise Unsupported, "#{property} must be a length in pt or px" unless match
+        number = Length.points(value)
+        raise Unsupported, "#{property} must be a length in pt, px, mm, cm or in" unless number
 
-        number = match[1].to_f * POINTS_PER_UNIT.fetch(match[2])
         return number if number.finite? && (allow_zero ? number >= 0 : number.positive?)
 
         raise Error, "Invalid #{property} length"

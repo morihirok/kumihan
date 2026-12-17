@@ -187,6 +187,21 @@ class KumihanCLITest < Minitest::Test
     end
   end
 
+  def test_physical_page_units_match_the_ruby_api
+    html = "<p>1</p>"
+    pdf = render_html(html, "--page-width", "80mm", "--page-height", "19cm",
+                      "--page-margin-top", "1in", "--page-margin-bottom", "96px")
+    expected = Kumihan.render(html, font_path: japanese_font, page_width: "80mm", page_height: "190mm")
+
+    assert_equal expected, pdf
+    assert_includes pdf, "/MediaBox [0 0 226.77 538.58]"
+  end
+
+  def test_rejects_invalid_page_units
+    assert_cli_error("tmp/invalid-unit.pdf", "Page dimensions", "--page-width", "80em")
+    assert_cli_error("tmp/invalid-unit.pdf", "Page margins", "--page-margin-top", "-1mm")
+  end
+
   def test_no_subset_matches_full_font_ruby_api
     html = "<p>1</p>"
     full = render_html(html, "--no-subset")

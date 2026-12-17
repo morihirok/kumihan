@@ -3,6 +3,13 @@
 require "test_helper"
 
 class KumihanCssValuesTest < Minitest::Test
+  def test_absolute_units_resolve_before_layout
+    html = %(<p style="width: 1in; margin: 2.54cm; padding: 2.54mm">1</p>)
+    points = %(<p style="width: 72pt; margin: 72pt; padding: 7.2pt">1</p>)
+
+    assert_equal render(points), render(html)
+  end
+
   def test_nested_percent_font_sizes_and_inherited_unitless_line_height
     html = '<div style="font-size: 150%; line-height: 1.4"><p style="font-size: 50%">1<br>2</p></div>'
     page = render(html, size: 20).first

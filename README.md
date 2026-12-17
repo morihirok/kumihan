@@ -82,8 +82,10 @@ end
 
 ## Rendering options
 
-Measurements are in points (pt). PDF coordinates start at the bottom left.
-For an 80 × 190 mm receipt, use a page size of 226.77 × 538.58 pt.
+Numbers are in points (pt). Paper dimensions and top/bottom page margins
+also accept lengths in pt, px, mm, cm, or in. For an 80 × 190 mm receipt,
+use `page_width: "80mm", page_height: "190mm"` or
+`--page-width 80mm --page-height 190mm`. PDF coordinates start at the bottom left.
 
 | Ruby keyword | CLI flag | Purpose |
 | --- | --- | --- |
@@ -223,7 +225,7 @@ raise by default.
 
 ### Sizes and spacing
 
-CSS lengths accept pt and px (1px = 0.75pt). A percentage `font-size` uses
+CSS lengths accept pt, px, mm, cm, and in (1px = 0.75pt). A percentage `font-size` uses
 the parent font size. A unitless `line-height` is inherited as a multiplier:
 `1.4` gives a 14pt line height for 10pt text and 28pt for 20pt text.
 

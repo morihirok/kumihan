@@ -2,6 +2,8 @@
 
 ### Added
 
+- Accept physical units for paper dimensions, page margins, and CSS lengths.
+
 - Support CSS percentage widths and font sizes, unitless line heights,
   multi-value spacing, horizontal auto margins, and paragraph and table row borders.
 

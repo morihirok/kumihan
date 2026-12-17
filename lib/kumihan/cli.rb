@@ -108,10 +108,10 @@ module Kumihan
     end
 
     def define_page_options(opts, options)
-      opts.on("--page-width POINTS", Float) { |value| options[:page_width] = value }
-      opts.on("--page-height POINTS", Float) { |value| options[:page_height] = value }
-      opts.on("--page-margin-top POINTS", Float) { |value| options[:page_margin_top] = value }
-      opts.on("--page-margin-bottom POINTS", Float) { |value| options[:page_margin_bottom] = value }
+      opts.on("--page-width LENGTH") { |value| options[:page_width] = value }
+      opts.on("--page-height LENGTH") { |value| options[:page_height] = value }
+      opts.on("--page-margin-top LENGTH") { |value| options[:page_margin_top] = value }
+      opts.on("--page-margin-bottom LENGTH") { |value| options[:page_margin_bottom] = value }
     end
 
     def define_table_options(opts, options)
@@ -240,11 +240,11 @@ module Kumihan
                           Optional TrueType faces for HTML strong and em text.
           --x POINTS      Text x position in pt. Default: 72
           --y POINTS      Initial y position in pt. Default: 720 or lower to fit an HTML page.
-          --page-width POINTS, --page-height POINTS
-                          Set the PDF page dimensions in pt. Default: A4
-          --page-margin-top POINTS
+          --page-width LENGTH, --page-height LENGTH
+                          Paper size and margins accept pt (default), px, mm, cm or in. Default: A4
+          --page-margin-top LENGTH
                           Top margin for continuation pages and the default HTML position. Default: 72
-          --page-margin-bottom POINTS
+          --page-margin-bottom LENGTH
                           Bottom margin for automatic pagination. Default: 72
           --size POINTS   Font size in pt. Default: 12
           --width POINTS  Wrap text to this width in pt (requires --font).

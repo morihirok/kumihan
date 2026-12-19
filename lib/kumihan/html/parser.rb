@@ -183,12 +183,13 @@ module Kumihan
       end
 
       def parse_image(element, style = {})
-        tag(element, allowed_attributes: %w[src alt width height style])
-        @declarations.parse(element.attributes["style"], context: "img")
+        tag(element, allowed_attributes: [*STYLE_ATTRIBUTES, "src", "alt", "width", "height"])
+        keys = [*INHERITED_KEYS, *PAGE_BREAK_KEYS, :max_width, :max_height]
+        image_style = @policy.filter(resolve_style(element), keys, "img")
         source = element.attributes["src"]
         raise Error, "Expected an empty img with src" if source.to_s.empty? || !element.children.empty?
 
-        Image.new(source, image_size(element, "width"), image_size(element, "height"), style)
+        Image.new(source, image_size(element, "width"), image_size(element, "height"), style.merge(image_style))
       end
 
       def image_size(element, key)

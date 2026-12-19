@@ -18,9 +18,11 @@ module Kumihan
       raise Error, "Invalid image: #{e.message}"
     end
 
-    def scaled_size(width, height)
+    def scaled_size(width, height, zoom: 1, max_width: nil, max_height: nil)
       width ||= height ? height * @width / @height : @width * 0.75
-      [width, height || (width * @height / @width)]
+      height ||= width * @height / @width
+      scale = [zoom, max_width&.fdiv(width), max_height&.fdiv(height)].compact.min
+      [[width * scale, max_width].compact.min, [height * scale, max_height].compact.min]
     end
 
     def load_data(data)

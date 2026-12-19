@@ -162,6 +162,14 @@ Each image is limited to 10 MiB of binary data.
 
 Use a standalone `img` or place it alone in a paragraph. Numeric `width`
 and `height` attributes are pixels. Omit one to preserve the aspect ratio.
+CSS `max-width` and `max-height` shrink the resulting image proportionally
+without enlarging it. Both accept absolute lengths; `max-width` also accepts
+percentages of the containing block's content width.
+
+```html
+<img src="logo" style="max-width: 100%; max-height: 60px">
+```
+
 Use 8-bit grayscale or RGB JPEG (baseline or progressive) or non-interlaced
 8-bit grayscale or RGB PNG with optional alpha, up to four million pixels.
 Palette PNGs, color-key transparency, and images mixed with text are not supported.

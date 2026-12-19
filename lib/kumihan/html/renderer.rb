@@ -105,7 +105,9 @@ module Kumihan
 
       def draw_image(element, x:, y:)
         image = @writer.image_resource(element.source) { @images.fetch(element.source) }
-        width, height = image.scaled_size(element.width, element.height).map { |length| length * @zoom }
+        max_width = resolve_length(element.style[:max_width], @width)
+        max_height = element.style[:max_height]
+        width, height = image.scaled_size(element.width, element.height, zoom: @zoom, max_width:, max_height:)
         left = image_left(element, x, width)
         @writer.draw_image(element.source, x: left, y:, width:, height:)
       end

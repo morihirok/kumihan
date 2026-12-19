@@ -7,7 +7,8 @@ module Kumihan
   module Css
     # Parses the supported subset of inline style declarations.
     class Declarations
-      LENGTH_KEYS = { "font-size" => :size, "line-height" => :line_height, "width" => :width }.freeze
+      LENGTH_KEYS = { "font-size" => :size, "line-height" => :line_height, "width" => :width,
+                      "max-width" => :max_width, "max-height" => :max_height }.freeze
       BREAK_KEYS = { "page-break-before" => :page_break_before, "page-break-after" => :page_break_after }.freeze
       EDGE_KEYS = %w[top right bottom left].to_h { |side| ["border-#{side}", :"border_#{side}"] }.freeze
       PADDING_KEYS = %w[top right bottom left].to_h { |side| ["padding-#{side}", :"padding_#{side}"] }.freeze
@@ -176,7 +177,7 @@ module Kumihan
 
       def length(property, value)
         return relative(value, 1) if property == "line-height" && value.match?(/\A[+]?(?:\d+|\d*\.\d+)\z/)
-        return points(property, value) if property == "line-height" || !value.end_with?("%")
+        return points(property, value) if %w[line-height max-height].include?(property) || !value.end_with?("%")
 
         relative(value.delete_suffix("%"), 100)
       end

@@ -2,6 +2,8 @@
 
 ### Added
 
+- Limit image dimensions with CSS max-width and max-height, including percentage widths.
+
 - Lay out nested divs with content widths, automatic horizontal margins and per-page box decorations.
 
 - Repeat a leading all-header row even when the table omits thead.

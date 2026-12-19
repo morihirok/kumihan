@@ -4,6 +4,44 @@ require "test_helper"
 require "tmpdir"
 
 class KumihanRasterImageTest < Minitest::Test
+  def test_full_width_limit_does_not_overflow_due_to_rounding
+    html = '<img src="logo" width="764" style="max-width: 100%">'
+    pdf = Kumihan.render(html, font_path:, images: { "logo" => png }, width: 450)
+
+    assert_includes pdf_page_contents(pdf).first, "450 0 0 225 72 495 cm"
+  end
+
+  def test_limits_image_to_parent_content_width_before_alignment
+    html = <<~HTML
+      <style>img.logo { max-width: 50% }</style>
+      <div style="width: 100pt; padding: 5pt">
+        <p style="text-align: right"><img class="logo" src="logo" width="800"></p>
+      </div>
+    HTML
+    pdf = Kumihan.render(html, font_path:, images: { "logo" => png })
+
+    assert_includes pdf_page_contents(pdf).first, "50 0 0 25 127 690 cm"
+  end
+
+  def test_applies_tighter_limit_once_at_zoom_without_enlarging_small_images
+    html = <<~HTML
+      <style>img { max-width: 80px; max-height: 40pt }</style>
+      <img src="logo" width="800" style="max-height: 10pt">
+      <img src="logo">
+    HTML
+    pdf = Kumihan.render(html, font_path:, images: { "logo" => png }, zoom: 2)
+    page = pdf_page_contents(pdf).first
+
+    assert_includes page, "40 0 0 20 72 700 cm"
+    assert_includes page, "3 0 0 1.5 72 686.5 cm"
+  end
+
+  def test_rejects_relative_max_height_and_limits_on_paragraphs
+    ['<img src="logo" style="max-height: 50%">', '<p style="max-width: 50%">1</p>'].each do |html|
+      assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:, images: { "logo" => png }) }
+    end
+  end
+
   def test_zoom_scales_intrinsic_and_explicit_image_sizes
     html = %(<img src="logo"><img src="logo" width="80">)
     pdf = Kumihan.render(html, font_path:, images: { "logo" => png }, zoom: 2)

@@ -3,6 +3,17 @@
 require "test_helper"
 
 class KumihanTextBoxTest < Minitest::Test
+  def test_keeps_numeric_separators_and_slashes_inside_words_but_breaks_after_hyphens
+    metrics = Object.new
+    def metrics.string_width(text, font_size:)
+      text.size * font_size
+    end
+    box = Kumihan::Layout::TextBox.new(metrics:, width: 7, font_size: 1)
+
+    assert_equal ["A-", "123,456"], box.layout("A-123,456").lines.map(&:text)
+    assert_equal ["ABC-", "123/XYZ"], box.layout("ABC-123/XYZ").lines.map(&:text)
+  end
+
   def test_measures_unbreakable_text_with_the_font_used_by_each_span
     box, expected_width = mixed_font_box
     lines = box.layout(mixed_font_text).lines

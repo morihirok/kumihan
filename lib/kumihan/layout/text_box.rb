@@ -9,6 +9,7 @@ module Kumihan
       OPENING = "([\uFF08\u300C\u300E\u3010"
       CLOSING = ")]\u3001\u3002\uFF09\u300D\u300F\u3011"
 
+      SEPARATORS = { "," => /[0-9]/, "." => /[0-9]/, "/" => /[a-z0-9]/i }.freeze
       ALIGNMENT = { "left" => 0, "center" => 0.5, "right" => 1 }.freeze
 
       attr_reader :width
@@ -135,8 +136,12 @@ module Kumihan
         runs = punctuation_runs(pieces)
         return runs.map { |run| [run, run.sum(&:width)] } if @break_all
 
-        words = runs.chunk_while { |left, right| word_boundary_locked?(left, right) }
-        words.flat_map { |word| pack_word(word) }
+        pack_words(runs)
+      end
+
+      def pack_words(runs)
+        words = runs.each_index.slice_before { |i| i.positive? && !word_boundary_locked?(runs, i) }
+        words.flat_map { |indices| pack_word(runs.values_at(*indices)) }
       end
 
       def punctuation_runs(pieces)
@@ -145,8 +150,25 @@ module Kumihan
         end.map(&:flatten)
       end
 
-      def word_boundary_locked?(left, right)
-        left.last.text.match?(/[a-z0-9]\z/i) && right.first.text.match?(/\A[a-z0-9]/i)
+      def word_boundary_locked?(runs, index)
+        left = runs[index - 1].last.text[-1]
+        right = runs[index].first.text[0]
+        return true if left.match?(/[a-z0-9]/i) && right.match?(/[a-z0-9-]/i)
+
+        internal_separator?(runs, index - 1) || internal_separator?(runs, index)
+      end
+
+      def internal_separator?(runs, index)
+        return false unless index.positive? && index + 1 < runs.length
+
+        pattern = SEPARATORS[runs[index].first.text]
+        return false unless pattern
+
+        surrounded_by?(runs[index - 1], runs[index + 1], pattern)
+      end
+
+      def surrounded_by?(left, right, pattern)
+        left.last.text[-1].match?(pattern) && right.first.text[0].match?(pattern)
       end
 
       def pack_word(word)

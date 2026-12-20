@@ -175,6 +175,13 @@ class KumihanRenderTest < Minitest::Test
     assert_includes pages.last, "76 89 Td"
   end
 
+  def test_letter_spacing_affects_wrapping_and_is_scoped
+    html = '<div style="letter-spacing: 4pt; overflow-wrap: anywhere"><p>請求</p></div><p>書</p>'
+    page = pdf_page_contents(Kumihan.render(html, font_path:, width: 26)).first
+    assert_equal 2, page.scan("4 Tc").size
+    assert_equal 3, page.scan(" Tj").size
+  end
+
   private
 
   def document

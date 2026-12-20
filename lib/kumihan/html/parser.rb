@@ -16,7 +16,7 @@ module Kumihan
                            "&cent;" => 162, "&copy;" => 169, "&reg;" => 174 }.freeze
       INLINE_FACES = { "strong" => :bold, "b" => :bold, "em" => :italic, "i" => :italic }.freeze
       MARKUP_TOKEN = /<!--.*?-->|<!\[CDATA\[.*?\]\]>|<(?:"[^"]*"|'[^']*'|[^<>"'])*>/m
-      INHERITED_KEYS = %i[size line_height align color bold].freeze
+      INHERITED_KEYS = %i[size line_height align color bold letter_spacing word_break overflow_wrap].freeze
       CELL_STYLE_KEYS = [*INHERITED_KEYS, :height, :width, :background, :padding, :border, :border_color].freeze
       CELL_EDGE_KEYS = Css::Declarations::EDGE_KEYS.values.freeze
       CELL_PADDING_KEYS = Css::Declarations::PADDING_KEYS.values.freeze
@@ -433,7 +433,8 @@ module Kumihan
         Cell.new(cell_text(cell), *style.values_at(:width, :align, :size, :line_height), span,
                  *style.values_at(:background, :padding, :border, :border_color),
                  style.slice(*CELL_EDGE_KEYS).freeze, style.slice(*CELL_PADDING_KEYS).freeze,
-                 cell_valign(cell), style.slice(:color, :bold).freeze, style[:height])
+                 cell_valign(cell),
+                 style.slice(:color, :bold, :letter_spacing, :word_break, :overflow_wrap).freeze, style[:height])
       end
 
       def cell_span(cell, style)

@@ -28,9 +28,10 @@ module Kumihan
       font = style.fetch(:font, "F1")
       color = style[:color]
       synthetic = style[:synthetic]
-      styled = color || synthetic
+      spacing = style.fetch(:spacing, 0)
+      styled = color || synthetic || !spacing.zero?
       begin_text_style(color, synthetic, size) if styled
-      draw_text("<#{hex}>", x:, y:, size:, font:, mode: synthetic ? "2 Tr " : "")
+      draw_text("<#{hex}>", x:, y:, size:, font:, mode: text_mode(spacing, synthetic))
       @commands << "Q" if styled
     end
 
@@ -101,6 +102,11 @@ module Kumihan
     end
 
     private
+
+    def text_mode(spacing, synthetic)
+      mode = synthetic ? "2 Tr " : ""
+      spacing.zero? ? mode : "#{mode}#{format_number(spacing)} Tc "
+    end
 
     def begin_text_style(color, synthetic, size)
       @commands << "q"

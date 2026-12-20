@@ -2,6 +2,8 @@
 
 ### Added
 
+- Support letter-spacing, word-break: break-all and overflow-wrap: anywhere for report text.
+
 - Use CSS height as a minimum content height for table cells.
 
 - Keep blocks and tables together with page-break-inside: avoid when they fit on a fresh page.

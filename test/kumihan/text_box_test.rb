@@ -33,6 +33,11 @@ class KumihanTextBoxTest < Minitest::Test
     assert_equal ["A\u3002", "AB"], lines.map(&:text)
   end
 
+  def test_break_all_fills_remaining_space_before_a_word
+    lines = text_box(width: 14, word_break: "break-all").layout("A\u3002AB").lines
+    assert_equal ["A\u3002A", "B"], lines.map(&:text)
+  end
+
   def test_wraps_by_measured_width_and_reports_height
     result = text_box(width: 11).layout("ABC")
 

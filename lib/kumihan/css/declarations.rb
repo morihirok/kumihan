@@ -80,7 +80,21 @@ module Kumihan
         return style[:color] = hex_color(value) if property == "color"
         return style[:bold] = bold_weight(value) if property == "font-weight"
 
+        return apply_text(style, property, value) if %w[word-break overflow-wrap letter-spacing].include?(property)
+
         apply_box(style, property, value)
+      end
+
+      def apply_text(style, property, value)
+        if property == "letter-spacing"
+          style[:letter_spacing] = value == "normal" ? 0 : spacing(property, value)
+          return
+        end
+
+        active = property == "word-break" ? "break-all" : "anywhere"
+        raise Unsupported, "Expected normal or #{active}" unless ["normal", active].include?(value)
+
+        style[property.tr("-", "_").to_sym] = value
       end
 
       def apply_box(style, property, value)

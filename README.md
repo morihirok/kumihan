@@ -341,6 +341,10 @@ The only inline style on those elements is `white-space: nowrap` on `span`.
 | `thead` | Repeats on each page of the table. Use `display: table-row-group` to show it only once. |
 | `tfoot` | One footer follows the body rows regardless of source order. Its rows paginate like body rows and never repeat. |
 
+Nonnegative `letter-spacing` affects wrapping and PDF character advances.
+`word-break: break-all` allows breaks inside words. `overflow-wrap: anywhere`
+uses the default fallback for words that exceed the entire line.
+
 Use `page-break-inside: avoid` on a div, paragraph or table to move it to a
 fresh page if necessary. Taller blocks still split. Explicit breaks take priority.
 

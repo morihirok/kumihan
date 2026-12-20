@@ -13,7 +13,7 @@ module Kumihan
 
       attr_reader :width
 
-      Segment = Data.define(:text, :face, :width, :size, :color)
+      Segment = Data.define(:text, :face, :width, :size, :color, :spacing)
       Line = Data.define(:text, :width, :x_offset, :segments)
       Result = Data.define(:lines, :line_height, :font_size) do
         def height
@@ -29,8 +29,7 @@ module Kumihan
 
       def initialize(metrics:, width:, font_size:, line_height: nil, **style)
         align = style.fetch(:align, :left)
-        @color = style[:color]
-        @bold = style[:bold]
+        initialize_text_style(style)
         @metrics = metrics.is_a?(Hash) ? metrics : { regular: metrics }
         @width = positive_points(width, "Text box width")
         @font_size = positive_points(font_size, "Font size")
@@ -47,6 +46,13 @@ module Kumihan
       end
 
       private
+
+      def initialize_text_style(style)
+        @color = style[:color]
+        @bold = style[:bold]
+        @spacing = style.fetch(:letter_spacing, 0)
+        @break_all = style[:word_break] == "break-all"
+      end
 
       def plain_lines(value)
         text = value.to_s.encode(Encoding::UTF_8)
@@ -83,13 +89,15 @@ module Kumihan
 
       def merge_segments(segments)
         segments.chunk { |segment| [segment.face, segment.size] }.map do |(face, size), run|
-          Segment.new(run.map(&:text).join.freeze, face, run.sum(&:width), size, @color)
+          Segment.new(run.map(&:text).join.freeze, face, run.sum(&:width), size, @color, @spacing)
         end
       end
 
       def measure_runs(units)
         pieces = units.flat_map { |unit| measured_parts(unit) }
         runs = punctuation_runs(pieces)
+        return runs.map { |run| [run, run.sum(&:width)] } if @break_all
+
         words = runs.chunk_while { |left, right| word_boundary_locked?(left, right) }
         words.flat_map { |word| pack_word(word) }
       end
@@ -134,7 +142,8 @@ module Kumihan
 
       def segment_for(text, face, size)
         metrics = @metrics.fetch(face) { @metrics.fetch(:regular) }
-        Segment.new(text, face, metrics.string_width(text, font_size: size), size, @color)
+        advance = metrics.string_width(text, font_size: size) + (text.length * @spacing)
+        Segment.new(text, face, advance, size, @color, @spacing)
       end
 
       def split_lines(runs)

@@ -116,6 +116,13 @@ class KumihanRenderTest < Minitest::Test
     assert_equal 1, pages.join.scan("<0003> Tj").size
   end
 
+  def test_css_vertical_align_overrides_cell_attribute
+    html = '<table><tr><td>1<br>2</td><td valign="top" style="vertical-align: bottom">3</td></tr></table>'
+    expected = html.sub('valign="top" style="vertical-align: bottom"', 'valign="bottom"')
+    assert_equal pdf_page_contents(Kumihan.render(expected, font_path:)),
+                 pdf_page_contents(Kumihan.render(html, font_path:))
+  end
+
   def test_accepts_annotated_xhtml_and_styles_cell_paragraphs
     html = <<~HTML
       <!-- start --><html xmlns="http://www.w3.org/1999/xhtml"><body><h3>1</h3>

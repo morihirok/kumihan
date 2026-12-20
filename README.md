@@ -367,6 +367,7 @@ Header cells default to centered text unless alignment is specified or inherited
 Body cells default to left alignment.
 
 Set `valign="top"` (default), `middle`, or `bottom` on a row or cell.
+Cell CSS `vertical-align: top | middle | bottom` takes precedence over these attributes.
 The cell setting takes precedence.
 
 Paragraphs and headings directly inside cells start a separate line and use the cell's

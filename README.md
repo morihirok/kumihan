@@ -376,6 +376,9 @@ wrappers around rows are not supported.
 
 - **Columns:** Set CSS `width` on a single-column `th` or `td`. Width includes
   padding and explicit borders. Other columns share the remaining space.
+  With `@page`, tables without column widths or spanning cells distribute
+  space proportionally to each column's widest line (including padding
+  and borders) when all columns fit without wrapping.
   Use `colspan` to merge adjacent columns.
 - **Percentages:** CSS and HTML widths on `table` are relative to the
   available width. On cells it is relative to the table. CSS width takes precedence.

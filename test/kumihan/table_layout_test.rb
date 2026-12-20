@@ -3,6 +3,20 @@
 require "test_helper"
 
 class KumihanTableLayoutTest < Minitest::Test
+  def test_auto_columns_share_space_by_widest_line_including_header_and_padding
+    table = table_layout(columns: [36, 36])
+    rows = [%W[A\nA AA]]
+    result = table.layout(rows, header: %w[AA A], auto_columns: true)
+    assert_equal [36, 36], result.rows.first.cells.map(&:width)
+    result = table_layout(columns: [31, 31]).layout(rows, auto_columns: true)
+    assert_equal [26, 36], result.rows.first.cells.map(&:width)
+  end
+
+  def test_auto_columns_keep_fixed_fallback_when_wrapping_is_needed
+    result = table_layout.layout([%w[AAAAAA A]], auto_columns: true)
+    assert_equal [19, 30], result.rows.first.cells.map(&:width)
+  end
+
   def test_wraps_to_fixed_columns_and_uses_the_tallest_cell
     first = table_layout.layout([%w[ABC A]]).rows.first
 

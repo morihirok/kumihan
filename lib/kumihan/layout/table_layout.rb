@@ -103,7 +103,9 @@ module Kumihan
         @columns = build_columns(columns).freeze
       end
 
-      def layout(values, header: nil, repeat_header: true)
+      def layout(values, header: nil, repeat_header: true, auto_columns: false)
+        return fit_columns([header, *values].compact).layout(values, header:, repeat_header:) if auto_columns
+
         header_row = measure_row(header, 0) if header
         height = header_row ? header_row.height : 0
         rows = values.map do |values_for_row|
@@ -115,6 +117,36 @@ module Kumihan
       end
 
       private
+
+      def fit_columns(rows)
+        return self unless rectangular?(rows)
+
+        available = @columns.sum(&:width)
+        widths = preferred_widths(rows)
+        total = widths.sum
+        return self if total > available || widths.any?(&:zero?)
+
+        scaled = widths.map { |width| width * available.fdiv(total) }
+        TableLayout.new(metrics: @metrics, columns: scaled, font_size: @font_size)
+      end
+
+      def rectangular?(rows)
+        !rows.empty? && rows.all? { |row| row.size == @columns.size }
+      end
+
+      def preferred_widths(rows)
+        rows.transpose.map { |column| column.map { |cell| preferred_width(cell) }.max }
+      end
+
+      def preferred_width(value)
+        value = CellText.new(value, :left) unless value.is_a?(CellText)
+        insets = cell_insets(value)
+        # Measure explicit lines without wrapping or alignment offsets.
+        box = TextBox.new(metrics: @metrics, width: Float::MAX, font_size: value.font_size || @font_size,
+                          **value.text_style)
+        width = box.layout(value.text).lines.map(&:width).max || 0
+        width + insets[:left] + insets[:right]
+      end
 
       def build_columns(widths)
         x_offset = 0

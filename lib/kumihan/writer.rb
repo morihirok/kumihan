@@ -183,10 +183,11 @@ module Kumihan
       y - height
     end
 
-    def measure_table(rows, columns:, size: 12, header: nil, repeat_header: true)
+    def measure_table(rows, columns:, size: 12, **)
       raise Error, "Tables require an embedded TrueType font" unless @font
 
-      Layout::TableLayout.new(metrics: @font_metrics, columns:, font_size: size).layout(rows, header:, repeat_header:)
+      table = Layout::TableLayout.new(metrics: @font_metrics, columns:, font_size: size)
+      table.layout(rows, **)
     end
 
     # Returns the table's bottom edge on the current (last) page.

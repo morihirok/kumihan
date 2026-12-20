@@ -143,7 +143,7 @@ module Kumihan
 
     def define_text_options(opts, options)
       opts.on("--text TEXT", "Text to draw in the PDF") { |text| options[:text] = text }
-      opts.on("--font PATH", "Embed a standalone TrueType font") { |path| options[:font_path] = path }
+      opts.on("--font PATH", "Embed a font") { |path| options[:font_path] = path }
       opts.on("--x POINTS", Float, "Text x position in pt") { |x| options[:x] = x }
       opts.on("--y POINTS", Float, "Text y position in pt") { |y| options[:y] = y }
       opts.on("--size POINTS", Float, "Font size in pt") { |size| options[:size] = size }
@@ -156,9 +156,19 @@ module Kumihan
     end
 
     def define_font_variants(opts, options)
+      define_font_indices(opts, options)
       opts.on("--no-subset") { options[:subset] = false }
       opts.on("--bold-font PATH", "TrueType font for HTML strong text") { |path| options[:bold_font_path] = path }
       opts.on("--italic-font PATH", "TrueType font for HTML em text") { |path| options[:italic_font_path] = path }
+    end
+
+    def define_font_indices(opts, options)
+      { regular: "font", bold: "bold-font", italic: "italic-font" }.each do |face, name|
+        opts.on("--#{name}-index N", Integer) do |index|
+          options[:font_indices] ||= {}
+          options[:font_indices][face] = index
+        end
+      end
     end
 
     def sample_pdf(options)
@@ -245,7 +255,9 @@ module Kumihan
           --css PATH      Read a UTF-8 stylesheet before embedded HTML styles.
           --zoom FACTOR   Scale HTML content before layout (default: 1).
           --html PATH     Read an XML-compatible HTML fragment (requires --font).
-          --font PATH     Embed a standalone TrueType font.
+          --font PATH     Embed a standalone TrueType font or a collection face.
+          --font-index N, --bold-font-index N, --italic-font-index N
+                          Select a CID CFF1 collection face (zero-based; requires --no-subset).
           --no-subset     Embed full fonts instead of used glyphs only.
           --bold-font PATH, --italic-font PATH
                           Optional TrueType faces for HTML strong and em text.

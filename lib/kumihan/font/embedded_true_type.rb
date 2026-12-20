@@ -15,11 +15,11 @@ module Kumihan
 
       attr_reader :metrics
 
-      def initialize(path, missing_glyph: :raise, subset: true)
+      def initialize(path, missing_glyph: :raise, subset: true, face_index: nil)
         raise Error, "Expected :raise or :notdef" unless %i[raise notdef].include?(missing_glyph)
 
         @missing_glyph = missing_glyph
-        @font = TrueTypeFile.new(path)
+        @font = TrueTypeFile.new(path, face_index:)
         validate_font
         @subset = subset && @embedding_flags.nobits?(0x0100)
         @name = postscript_name
@@ -45,18 +45,28 @@ module Kumihan
         name = @subset ? "#{subset_tag(program.number)}+#{@name}" : @name
         descendant = add_cid_font(store, program, name)
         unicode = store.add(stream(to_unicode))
-        store.add("<< /Type /Font /Subtype /Type0 /BaseFont /#{name} /Encoding /Identity-H " \
+        store.add("<< /Type /Font /Subtype /Type0 /BaseFont /#{name} /Encoding #{encoding(store)} " \
                   "/DescendantFonts [#{descendant.reference}] /ToUnicode #{unicode.reference} >>")
       end
 
       private
 
+      def encoding(_store)
+        "/Identity-H"
+      end
+
       def validate_font
+        raise Error, "Expected a standalone TrueType font" if @font.data.start_with?("ttcf")
+
         unless @font.scaler_type == 0x00010000 && REQUIRED_TABLES.all? { |tag| @font.table?(tag) } &&
                !@font.table?("fvar") && @font.units_per_em.positive?
           raise Error, "Expected a standalone, static TrueType font"
         end
 
+        validate_embedding
+      end
+
+      def validate_embedding
         @embedding_flags = @font.table_data("OS/2").unpack1("n", offset: 8)
         return if @embedding_flags.nobits?(0x0202)
 
@@ -118,13 +128,13 @@ module Kumihan
                   "/FontDescriptor #{descriptor.reference} /CIDToGIDMap #{gid_map.reference}#{widths_entry} >>")
       end
 
-      def font_descriptor(program, name)
+      def font_descriptor(program, name, key: "FontFile2")
         bbox = @font.table_data("head").unpack("s>4", offset: 36).map { |value| pdf_units(value) }.join(" ")
         ascent, descent = @font.table_data("hhea").unpack("s>2", offset: 4).map { |value| pdf_units(value) }
         angle = @font.table_data("post").unpack1("l>", offset: 4).fdiv(65_536)
         "<< /Type /FontDescriptor /FontName /#{name} /Flags 4 /FontBBox [#{bbox}] " \
           "/ItalicAngle #{angle} /Ascent #{ascent} /Descent #{descent} /CapHeight #{ascent} " \
-          "/StemV 80 /FontFile2 #{program.reference} >>"
+          "/StemV 80 /#{key} #{program.reference} >>"
       end
 
       def widths_entry

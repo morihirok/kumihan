@@ -11,7 +11,7 @@ wkhtmltopdf, check [HTML and CSS support](#html-and-css-support) first.
 
 ## Quick start
 
-**Requirements:** Ruby 4.0 or later and a static TrueType font covering the
+**Requirements:** Ruby 4.0 or later and a supported static font covering the
 characters in your report. For Japanese, try Zen Kaku Gothic New Regular.
 
 Add Kumihan to your Gemfile and run `bundle install`:
@@ -116,6 +116,20 @@ embeds one subset per font for the whole document, including the components
 of composite glyphs. If the font prohibits subsetting, Kumihan embeds the
 full font instead. To force full embedding, pass `subset: false` to
 `Kumihan.render` or use `--no-subset` on the CLI. Each face must cover the characters drawn with it.
+
+For a collection containing static CID-keyed CFF1 faces, select each face
+by its zero-based index. Only the selected CFF programs are embedded, but
+they are not subsetted. Full embedding requires explicit opt-in and can
+increase the PDF size considerably.
+
+```ruby
+Kumihan.render(html, font_path: "regular.ttc", bold_font_path: "bold.ttc",
+               font_indices: { regular: 0, bold: 1 }, subset: false)
+```
+
+The CLI equivalents are `--font-index`, `--bold-font-index`, and
+`--italic-font-index` with `--no-subset`. Omit the index for standalone
+TrueType fonts. TrueType-outline collections and CFF2 are not supported.
 
 Unsupported markup, missing glyphs, and text that cannot fit a cell's
 content width raise `Kumihan::Error`.

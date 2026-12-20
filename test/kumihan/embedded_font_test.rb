@@ -83,10 +83,4 @@ class KumihanEmbeddedFontTest < Minitest::Test
   def expected_glyph_map
     [0, *Kumihan::Font::Metrics.load(font_path).glyph_ids_for("\u8acb\u6c42\u66f8")]
   end
-
-  def referenced_stream(pdf, key)
-    object_number = pdf.match(%r{/#{key} (\d+) 0 R})[1]
-    stream = pdf.match(%r{\n#{object_number} 0 obj\n<< /Length (\d+)[^\n]*\nstream\n})
-    pdf.byteslice(stream.end(0), stream[1].to_i)
-  end
 end

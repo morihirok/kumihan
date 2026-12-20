@@ -228,6 +228,19 @@ with `--html`. In relaxed modes, pseudo-classes and pseudo-elements are skipped
 without dropping other selectors in the same list. Malformed CSS, unsupported
 combinators, HTML errors and layout failures still raise errors.
 
+When migrating from wkhtmltopdf, compare the same rendered HTML and font
+with a fixed page size. For example:
+
+```sh
+bundle exec kumihan report.pdf --html report.html --css report.css --font font.ttf \
+  --page-width 210mm --page-height 297mm --zoom 1.28 --unsupported-css warn
+```
+
+Check the longest labels and the page containing the totals first. A matching
+zoom does not guarantee identical line breaks. Replace browser positioning
+with [two-item rows](#horizontal-layout) where appropriate, then switch back
+to strict mode to catch unexpected stylesheet changes.
+
 ### Styling a report
 
 ```html
@@ -331,22 +344,19 @@ Paragraphs and headings directly inside cells start a separate line and use the 
 text style. Class styles do not apply to these headings or inline elements.
 The only inline style on those elements is `white-space: nowrap` on `span`.
 
-## Pagination
-
-| Content | What happens at a page break |
-| --- | --- |
-| Headings and paragraphs | Move intact if they fit on a fresh page. Longer blocks split between lines. |
-| Split blocks | Each fragment repeats margins, padding, borders, and background. The fill covers padding but not margins. |
-| Table rows | Rows move intact when possible. A row too tall for a fresh page splits between lines. |
-| `thead` | Repeats on each page of the table. Use `display: table-row-group` to show it only once. |
-| `tfoot` | One footer follows the body rows regardless of source order. Its rows paginate like body rows and never repeat. |
+### Horizontal layout
 
 For two opposite edges of a report row, use a div with two children:
 
 ```html
-<div>
-  <span style="float: left">Subtotal</span>
-  <span style="float: right">1,200</span>
+<style>
+  .total { margin: 8pt auto; padding: 4pt 8pt; border-top: 1pt solid #333 }
+  .total > .label { float: left }
+  .total > .amount { float: right }
+</style>
+<div class="total">
+  <span class="label">Subtotal</span>
+  <span class="amount">1,200</span>
 </div>
 ```
 
@@ -364,6 +374,16 @@ space. Items wrap as units; each resulting line must fit on one page.
 Nonnegative `letter-spacing` affects wrapping and PDF character advances.
 `word-break: break-all` allows breaks inside words. `overflow-wrap: anywhere`
 uses the default fallback for words that exceed the entire line.
+
+## Pagination
+
+| Content | What happens at a page break |
+| --- | --- |
+| Headings and paragraphs | Move intact if they fit on a fresh page. Longer blocks split between lines. |
+| Split blocks | Each fragment repeats margins, padding, borders, and background. The fill covers padding but not margins. |
+| Table rows | Rows move intact when possible. A row too tall for a fresh page splits between lines. |
+| `thead` | Repeats on each page of the table. Use `display: table-row-group` to show it only once. |
+| `tfoot` | One footer follows the body rows regardless of source order. Its rows paginate like body rows and never repeat. |
 
 Use `page-break-inside: avoid` on a div, paragraph or table to move it to a
 fresh page if necessary. Taller blocks still split. Explicit breaks take priority.

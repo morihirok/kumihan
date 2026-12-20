@@ -219,6 +219,15 @@ class KumihanRenderTest < Minitest::Test
     assert_includes page, "72 673.2 Td"
   end
 
+  def test_top_only_box_styles_do_not_expand_to_other_edges
+    html = '<div style="margin-top: 3pt; padding-top: 4pt; border-top: 1pt solid">1</div><p>2</p>'
+    page = pdf_page_contents(Kumihan.render(html, font_path:)).first
+    assert_includes page, "72 716 450 1 re f"
+    assert_includes page, "72 700 Td"
+    assert_includes page, "72 679.6 Td"
+    refute_includes page, "re S"
+  end
+
   private
 
   def document

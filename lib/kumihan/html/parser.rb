@@ -289,7 +289,7 @@ module Kumihan
 
       def compact_spacing(style, keys, key)
         values = style.values_at(*keys).uniq
-        return unless values.one? && values.first
+        return unless values.size == 1 && values.first
 
         keys.each { |side| style.delete(side) }
         style[key] = values.first
@@ -297,7 +297,7 @@ module Kumihan
 
       def compact_border(style)
         values = style.values_at(*CELL_EDGE_KEYS).uniq
-        return unless values.one? && values.first
+        return unless values.size == 1 && values.first
 
         width, pattern, color = values.first
         return unless pattern == "solid"

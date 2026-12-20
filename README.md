@@ -222,6 +222,10 @@ pdf = Kumihan.render(
 )
 ```
 
+Zero line height is unsupported and follows this policy. Screen-only media
+blocks (`@media screen` or `@media only screen`, optionally with simple
+`and (...)` conditions) are skipped for print. Mixed media lists are not supported.
+
 Use `:ignore` to skip the same declarations silently. The CLI accepts
 `--unsupported-css raise`, `--unsupported-css warn`, or `--unsupported-css ignore`
 with `--html`. In relaxed modes, pseudo-classes and pseudo-elements are skipped

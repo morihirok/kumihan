@@ -219,10 +219,18 @@ module Kumihan
       end
 
       def length(property, value)
-        return relative(value, 1) if property == "line-height" && value.match?(/\A[+]?(?:\d+|\d*\.\d+)\z/)
-        return points(property, value) if %w[line-height max-height].include?(property) || !value.end_with?("%")
+        return line_height(value) if property == "line-height"
+        return points(property, value) if property == "max-height" || !value.end_with?("%")
 
         relative(value.delete_suffix("%"), 100)
+      end
+
+      def line_height(value)
+        unitless = value.match?(/\A[+]?(?:\d+|\d*\.\d+)\z/)
+        height = unitless ? relative(value, 1, allow_zero: true) : points("line-height", value, allow_zero: true)
+        raise Unsupported, "Zero line height is not supported" if height.is_a?(Numeric) && height.zero?
+
+        height
       end
 
       def relative(value, scale, allow_zero: false)

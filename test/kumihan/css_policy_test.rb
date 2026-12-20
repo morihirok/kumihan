@@ -3,6 +3,35 @@
 require "test_helper"
 
 class KumihanCssPolicyTest < Minitest::Test
+  def test_zero_line_height_requires_an_explicit_relaxed_policy
+    html = '<p style="line-height:0; font-size:14pt">1</p>'
+    warnings = []
+    assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:) }
+    pdf = Kumihan.render(html, font_path:, unsupported_css: :warn, on_warning: warnings.method(:<<))
+
+    assert_equal Kumihan.render('<p style="font-size:14pt">1</p>', font_path:), pdf
+    assert_match(/line-height/, warnings.fetch(0).message)
+  end
+
+  def test_skips_screen_only_rules_without_losing_later_styles
+    html = <<~HTML
+      <style>@media only screen and (max-width: 500px) {
+          p::after { content: "}" }
+          @media screen { p { display: grid } }
+        }
+        p { font-size: 16pt }
+      </style>
+      <p>1</p>
+    HTML
+    assert_equal Kumihan.render('<p style="font-size:16pt">1</p>', font_path:), Kumihan.render(html, font_path:)
+  end
+
+  def test_does_not_discard_mixed_media_or_unclosed_blocks
+    ["@media screen, print { p { color: #ccc } }", "@media screen { p { color: #ccc }"].each do |css|
+      assert_raises(Kumihan::Error) { Kumihan.render("<p>1</p>", css:, font_path:) }
+    end
+  end
+
   def test_strict_by_default_and_after_a_relaxed_render
     html = '<p style="overflow: hidden">1</p>'
     assert_pdf_document(Kumihan.render(html, font_path:, unsupported_css: :ignore))

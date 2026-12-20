@@ -9,6 +9,7 @@ module Kumihan
     # Resolves matching rules by importance, specificity and source order.
     class Stylesheet
       Rule = Data.define(:selector, :style)
+      SCREEN_ONLY = /@media\s+(?:only\s+)?screen(?:\s+and\s+\([^,{};()]+\))*\s*\{/i
       COMMENT_OR_STRING = %r{"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|/\*.*?\*/}m
 
       def initialize(sources, policy: Policy.new, declarations: Declarations.new(policy:))
@@ -42,6 +43,8 @@ module Kumihan
           scanner.skip(/\s+/)
           return rules if scanner.eos?
 
+          next skip_screen_block(scanner) if scanner.skip(SCREEN_ONLY)
+
           rules.concat(read_rule(scanner))
         end
       end
@@ -58,6 +61,18 @@ module Kumihan
 
         style = @declarations.layers(body.delete_suffix("}"))
         selectors.map { |selector| Rule.new(selector, style) }
+      end
+
+      def skip_screen_block(scanner)
+        depth = 1
+        until depth.zero?
+          next if scanner.skip(COMMENT_OR_STRING) || scanner.skip(/[^{}"'\\]+/) || scanner.skip(/\\./m)
+
+          brace = scanner.getch
+          raise Error, "Unclosed screen media block" unless %w[{ }].include?(brace)
+
+          depth += brace == "{" ? 1 : -1
+        end
       end
 
       # Commas inside pseudo-class arguments do not start another selector.

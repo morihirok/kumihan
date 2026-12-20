@@ -135,20 +135,28 @@ module Kumihan
       def measure_runs(units)
         pieces = units.flat_map { |unit| measured_parts(unit) }
         runs = punctuation_runs(pieces)
-        return runs.map { |run| [run, run.sum(&:width)] } if @break_all
+        return runs.map { |run| measured_run(run) } if @break_all
 
         pack_words(runs)
       end
 
       def pack_words(runs)
-        words = runs.each_index.slice_before { |i| i.positive? && !word_boundary_locked?(runs, i) }
-        words.flat_map { |indices| pack_word(runs.values_at(*indices)) }
+        packed = []
+        start = 0
+        (1..runs.size).each do |boundary|
+          next if boundary < runs.size && word_boundary_locked?(runs, boundary)
+
+          packed.concat(pack_word(runs[start...boundary]))
+          start = boundary
+        end
+        packed
       end
 
       def punctuation_runs(pieces)
-        pieces.chunk_while do |left, right|
+        groups = pieces.chunk_while do |left, right|
           OPENING.include?(left.last.text[-1]) || CLOSING.include?(right.first.text[0])
-        end.map(&:flatten)
+        end
+        groups.map { |group| group.one? ? group.first : group.flatten(1) }
       end
 
       def word_boundary_locked?(runs, index)
@@ -172,17 +180,22 @@ module Kumihan
         left.last.text[-1].match?(pattern) && right.first.text[0].match?(pattern)
       end
 
+      def measured_run(segments)
+        [segments, segments.sum(&:width)]
+      end
+
       def pack_word(word)
-        segments = word.flatten
+        segments = word.one? ? word.first : word.flatten(1)
         width = segments.sum(&:width)
         return [[segments, width]] unless exceeds_width?(width)
         return [[segments, width]] if @word_limit && width <= @word_limit
 
-        word.map { |run| [run, run.sum(&:width)] }
+        word.map { |run| measured_run(run) }
       end
 
       def measured_parts(unit)
         segments = measure_unit(unit)
+        return [segments] if unit.is_a?(String) && unit.size == 1
         return [segments] unless exceeds_width?(segments.sum(&:width))
 
         segments.flat_map do |segment|

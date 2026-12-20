@@ -30,6 +30,25 @@ module Kumihan
         row_tag?(node) && @resolver.resolve(node)[:float] == "right"
       end
 
+      def aligned_paragraph(element)
+        floats = element.elements.to_a("span").select { |node| right_float?(node) }
+        return unless floats.one?
+
+        right = floats.first
+        nodes = element.children.reject { |node| node.equal?(right) }
+        text = normalize_parts(nodes.flat_map { |node| inline_node(node) })
+        return if text.empty?
+
+        paragraph_pair(element, right, text)
+      end
+
+      def paragraph_pair(element, right, text)
+        style = @policy.filter(@resolver.resolve(element), PARAGRAPH_STYLE_KEYS, "p")
+        left = Paragraph.new("p", text, style.slice(*INHERITED_KEYS))
+        value = row_paragraph(right, @resolver.resolve(right).except(:float))
+        wrap_container([Pair.new(left, value, { stacked: false })], style)
+      end
+
       def aligned_children(element)
         return unless pair_candidate?(element)
 
@@ -83,7 +102,7 @@ module Kumihan
           next false unless row_tag?(child)
 
           style = @resolver.resolve(child)
-          style[:display] == "inline-block" || (child.name == "span" && style.key?(:margin_left))
+          style[:display] == "inline-block" || (child.name == "span" && ![nil, 0].include?(style[:margin_left]))
         end
       end
 

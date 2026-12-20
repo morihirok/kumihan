@@ -229,7 +229,7 @@ module Kumihan
         return paragraph_blocks(element) unless element.name == "p"
         return parse_rows(element) if row_content?(element)
 
-        return paragraph_blocks(element) unless element.elements["p"]
+        return aligned_paragraph(element) || paragraph_blocks(element) unless element.elements["p"]
 
         style = @policy.filter(@resolver.resolve(element), PARAGRAPH_STYLE_KEYS, "p")
         flow_blocks(element, ["p"], box_style(style))

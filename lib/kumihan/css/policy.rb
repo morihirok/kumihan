@@ -28,9 +28,16 @@ module Kumihan
         rejected = style.keys - allowed
         return style if rejected.empty?
 
+        rejected.delete_if { |key| neutral_spacing?(key, style[key]) }
         names = rejected.map { |key| key.to_s.tr("_", "-") }
-        unsupported("Unsupported CSS properties on #{label}: #{names.join(", ")}")
+        unsupported("Unsupported CSS properties on #{label}: #{names.join(", ")}") unless names.empty?
         style.slice(*allowed).freeze
+      end
+
+      private
+
+      def neutral_spacing?(key, value)
+        value.is_a?(Numeric) && value.zero? && Declarations::SPACING_KEYS.value?(key)
       end
     end
   end

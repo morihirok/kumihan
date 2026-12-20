@@ -3,6 +3,19 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_right_aligned_span_shares_a_padded_paragraph_with_styled_text
+    html = <<~HTML
+      <p style="margin:0; padding:4pt"><span style="float:right">書</span><strong>請</strong></p>
+      <p style="margin:0">1</p>
+    HTML
+    css = "* { margin: 0; padding: 0 }"
+    page = pdf_page_contents(Kumihan.render(html, font_path:, width: 100, css:)).first
+    assert_includes page, "2 Tr /F1 12 Tf 76 704 Td"
+    assert_includes page, "156 704 Td"
+    assert_includes page, "72 685.6 Td"
+    assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:, width: 30) }
+  end
+
   def test_loose_text_uses_font_line_metrics_unless_line_height_is_set
     html = "<div>1<br></div><div>2</div>"
     page = pdf_page_contents(Kumihan.render(html, font_path:)).first

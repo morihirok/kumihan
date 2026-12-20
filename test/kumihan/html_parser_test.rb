@@ -3,6 +3,15 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_zero_spacing_reset_is_neutral_on_inline_text_and_row_groups
+    html = "<table><tbody><tr><td><strong>1</strong> <span>2</span></td></tr></tbody></table>"
+    table = parser.parse("<style>* { margin:0; padding:0 }</style>#{html}").first
+    cell = table.rows.first.first
+    assert_equal "1 2", cell.text.to_s
+    assert_equal 0, cell.padding
+    assert_raises(Kumihan::Error) { parser.parse("<style>strong { padding:1pt }</style>#{html}") }
+  end
+
   def test_trailing_break_ends_the_current_line_without_starting_another
     blocks = parser.parse("<div>A<br> </div><p><b>B</b><br><br> </p><div><br></div>")
     plain, styled, blank = blocks.map(&:text)

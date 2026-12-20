@@ -381,6 +381,10 @@ wrappers around rows are not supported.
   Individual edges such as `border-bottom: 3pt double #ccc` override the
   uniform border when declared later. Borders on `tr` apply to its cells
   unless the cell specifies its own edge.
+- **Shared borders:** Set `border-collapse: collapse` on tables with matching
+  column spans across rows. Cells then default to 1px padding and no border.
+  Adjacent cells share the wider stroke; double wins a tie over solid.
+  Table borders apply to the perimeter.
 
 Header cells default to centered text unless alignment is specified or inherited.
 Body cells default to left alignment.

@@ -3,6 +3,28 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_collapsed_cells_keep_explicit_padding
+    table = parser.parse(<<~HTML).first
+      <table style="border-collapse: collapse"><tr><td>1</td><td style="padding:0">2</td></tr></table>
+    HTML
+    assert_equal [0.75, 0], table.rows.first.map(&:padding)
+  end
+
+  COLLAPSED_TABLE = <<~HTML
+    <table style="border-collapse: collapse; border: 1.5pt solid">
+      <tr><td style="border-right: 1pt solid">1</td>
+      <td style="border-left: 3pt solid #abc; padding: 0">2</td></tr>
+      <tr><td style="border-top: 3pt solid">3</td><td>4</td></tr>
+    </table>
+  HTML
+
+  def test_collapsed_cells_share_the_winning_border
+    left, right, below = parser.parse(COLLAPSED_TABLE).first.rows.flatten.map(&:edges)
+    assert_equal [1.5, 1.5, 1.5], left.values_at(:border_left, :border_right, :border_bottom).map(&:first)
+    assert_equal left[:border_right], right[:border_left]
+    assert_equal left[:border_bottom], below[:border_top]
+  end
+
   def test_transforms_decoded_text_before_layout_and_respects_inline_overrides
     paragraph, table = parser.parse(<<~HTML)
       <style>div { text-transform: uppercase } span { text-transform: none }</style>

@@ -2,6 +2,7 @@
 
 require "rexml/document"
 require_relative "row_parser"
+require_relative "collapsed_borders"
 require_relative "style_resolver"
 require_relative "../layout/inline_text"
 
@@ -41,6 +42,7 @@ module Kumihan
 
       def initialize(base_size: 12, zoom: 1, css: nil, **)
         @external_css = css
+        @zoom = zoom
         @base_size = base_size
         @policy = Css::Policy.new(**)
         @declarations = Css::Declarations.new(policy: @policy, zoom:)
@@ -331,14 +333,18 @@ module Kumihan
 
       def table_style(element)
         style = @resolver.resolve(element, presentation: percentage_width(element))
-        @policy.filter(style, [*PAGE_BREAK_KEYS, *INHERITED_KEYS, :width], "table")
-
-        style.slice(:width, *PAGE_BREAK_KEYS)
+        allowed = [*PAGE_BREAK_KEYS, *INHERITED_KEYS, :width, :border_collapse]
+        allowed.concat(CELL_EDGE_KEYS) if style[:border_collapse]
+        @policy.filter(style, allowed, "table").except(*INHERITED_KEYS)
       end
 
       def build_table(header, rows, style, repeat_header:)
         widths = column_widths([header, *rows].compact)
-        Table.new(header, rows, widths, style, repeat_header)
+        if style[:border_collapse]
+          rows = CollapsedBorders.new(style, @policy, @zoom).resolve([header, *rows].compact)
+          header = rows.shift if header
+        end
+        Table.new(header, rows, widths, style.slice(:width, *PAGE_BREAK_KEYS), repeat_header)
       end
 
       def column_widths(rows)

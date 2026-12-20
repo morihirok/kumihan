@@ -94,7 +94,7 @@ module Kumihan
       end
 
       def measure_text_item(item, size)
-        font_size = item.style.fetch(:size) { size * HEADING_SCALE.fetch(item.tag, 1) }
+        font_size = item.style.fetch(:size, size)
         style = paragraph_style(item, font_size)
         style[:width] = intrinsic_width(item, font_size, style) unless item.style[:width]
         measure_row_text(item.text, font_size, style)

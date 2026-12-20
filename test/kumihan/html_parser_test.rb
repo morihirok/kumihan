@@ -140,7 +140,8 @@ class KumihanHtmlParserTest < Minitest::Test
   def test_parses_supported_inline_styles
     block = parser.parse('<h2 style="font-size: 18pt; line-height: 25.5pt; TEXT-ALIGN: RIGHT;">Text</h2>').first
 
-    assert_equal({ size: 18.0, line_height: 25.5, align: "right" }, block.style)
+    assert_equal({ size: 18, line_height: 25.5, align: "right", bold: true, margin_top: 14.94, margin_bottom: 14.94 },
+                 block.style)
   end
 
   def test_rejects_unsupported_css_and_invalid_values
@@ -182,7 +183,7 @@ class KumihanHtmlParserTest < Minitest::Test
     HTML
 
     assert_equal 1, blocks.length
-    assert_equal({ size: 20.0, align: "right", line_height: 28.0 }, blocks.first.style)
+    assert_equal({ size: 20, align: "right", line_height: 28, margin_top: 20, margin_bottom: 20 }, blocks.first.style)
   end
 
   def test_reads_stylesheet_with_multiline_comments
@@ -229,17 +230,19 @@ class KumihanHtmlParserTest < Minitest::Test
       <div class="parent"><div><h1>Title</h1><p style="padding: 4pt">Text</p></div></div>
     HTML
 
-    assert_equal({ size: 18, line_height: 30, align: "right" }, blocks.first.style)
-    assert_equal({ size: 12, line_height: 30, align: "right", padding: 4 }, blocks.last.style)
+    assert_equal({ size: 36, line_height: 30, align: "right", bold: true, margin_top: 24.12, margin_bottom: 24.12 },
+                 blocks.first.style)
+    assert_equal({ size: 12, line_height: 30, align: "right", padding: 4, margin_top: 12, margin_bottom: 12 },
+                 blocks.last.style)
   end
 
   def test_does_not_inherit_width_or_padding
     blocks = parser.parse('<p style="width: 20pt; padding: 4pt">A</p><p>B</p>')
 
-    assert_empty blocks.last.style
+    assert_equal({ margin_top: 12, margin_bottom: 12 }, blocks.last.style)
     container = parser.parse('<div style="width: 20pt; padding: 4pt"><p>A</p></div>').first
     assert_equal({ width: 20, padding: 4 }, container.style)
-    assert_empty container.children.first.style
+    assert_equal blocks.last.style, container.children.first.style
   end
 
   def test_inherits_through_table_sections_and_overrides_on_cells

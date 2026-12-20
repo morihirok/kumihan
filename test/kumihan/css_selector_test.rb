@@ -21,17 +21,16 @@ class KumihanCssSelectorTest < Minitest::Test
 
   def test_descendant_and_child_combinators
     blocks = parse(<<~HTML)
-      <style>.report p.item.wide { font-size: 18pt }
-        #main > p { text-align: right }</style>
+      <style>.report p.item.wide { font-size: 18pt } #main > p { text-align: right }</style>
       <div class="report" id="main">
         <p class="wide item">A</p>
         <div><p class="item wide">B</p></div>
         <p class="item">C</p>
-      </div>
-      <p class="wide item">D</p>
+      </div><p class="wide item">D</p>
     HTML
 
-    assert_equal [{ size: 18, align: "right" }, { size: 18 }, { align: "right" }, {}], blocks.map(&:style)
+    styles = blocks.map { |block| block.style.slice(:size, :align) }
+    assert_equal [{ size: 18, align: "right" }, { size: 18 }, { align: "right" }, {}], styles
   end
 
   def test_child_constraint_can_match_an_earlier_ancestor

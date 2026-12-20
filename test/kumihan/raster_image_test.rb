@@ -7,9 +7,9 @@ class KumihanRasterImageTest < Minitest::Test
   def test_image_shares_a_line_with_text_and_br_starts_a_new_line
     html = '<p>請<img src="logo" width="80"><br>書</p>'
     page = pdf_page_contents(Kumihan.render(html, font_path:, images: { "logo" => png })).first
-    assert_includes page, "72 708 Td"
-    assert_includes page, "60 0 0 30 84 690 cm"
-    assert_includes page, "72 678 Td"
+    assert_includes page, "72 696 Td"
+    assert_includes page, "60 0 0 30 84 678 cm"
+    assert_includes page, "72 666 Td"
   end
 
   def test_right_floating_column_can_contain_a_logo_and_a_label
@@ -19,9 +19,9 @@ class KumihanRasterImageTest < Minitest::Test
     HTML
     page = pdf_page_contents(Kumihan.render(html, font_path:, images: { "logo" => png }, width: 200)).first
     assert_includes page, "60 0 0 30 212 690 cm"
-    assert_includes page, "212 672 Td"
-    assert_includes page, "72 696 Td"
-    assert_includes page, "72 651.6 Td"
+    assert_includes page, "212 666 Td"
+    assert_includes page, "72 679.92 Td"
+    assert_includes page, "72 627.6 Td"
   end
 
   def test_full_width_limit_does_not_overflow_due_to_rounding
@@ -40,7 +40,7 @@ class KumihanRasterImageTest < Minitest::Test
     HTML
     pdf = Kumihan.render(html, font_path:, images: { "logo" => png })
 
-    assert_includes pdf_page_contents(pdf).first, "50 0 0 25 127 690 cm"
+    assert_includes pdf_page_contents(pdf).first, "50 0 0 25 127 678 cm"
   end
 
   def test_applies_tighter_limit_once_at_zoom_without_enlarging_small_images
@@ -53,7 +53,7 @@ class KumihanRasterImageTest < Minitest::Test
     page = pdf_page_contents(pdf).first
 
     assert_includes page, "40 0 0 20 72 700 cm"
-    assert_includes page, "3 0 0 1.5 72 686.5 cm"
+    assert_includes page, "3 0 0 1.5 72 698.5 cm"
   end
 
   def test_rejects_relative_max_height_and_limits_on_paragraphs
@@ -68,7 +68,7 @@ class KumihanRasterImageTest < Minitest::Test
     page = pdf_page_contents(pdf).first
 
     assert_includes page, "3 0 0 1.5 72 718.5 cm"
-    assert_includes page, "120 0 0 60 72 646.5 cm"
+    assert_includes page, "120 0 0 60 72 658.5 cm"
   end
 
   def test_reuses_a_transparent_logo_at_different_sizes
@@ -78,8 +78,8 @@ class KumihanRasterImageTest < Minitest::Test
 
     assert_equal 2, pdf.scan("/Subtype /Image").length
     assert_includes pdf, "/SMask "
-    assert_includes page, "60 0 0 30 462 690 cm /Im1 Do"
-    assert_includes page, "15 0 0 7.5 72 676.5 cm /Im1 Do"
+    assert_includes page, "60 0 0 30 462 678 cm /Im1 Do"
+    assert_includes page, "15 0 0 7.5 72 658.5 cm /Im1 Do"
   end
 
   def test_rejects_missing_and_invalid_image_data

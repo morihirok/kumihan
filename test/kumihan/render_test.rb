@@ -11,7 +11,7 @@ class KumihanRenderTest < Minitest::Test
       <p>3</p>
     HTML
     page = pdf_page_contents(Kumihan.render(html, font_path:, width: 200)).first
-    assert_match(/re f.*re S.*122 703 Td.*122 682\.6 Td.*72 657\.2 Td/m, page)
+    assert_match(/re f.*re S.*122 691 Td.*122 664\.6 Td.*72 621\.2 Td/m, page)
   end
 
   def test_repeats_nested_div_insets_across_pages
@@ -42,7 +42,7 @@ class KumihanRenderTest < Minitest::Test
     pdf = Kumihan.render(document, font_path:, page_width: 220, page_height: 500, page_margin_top: 20, x: 20)
 
     assert_includes pdf, "/MediaBox [0 0 220 500]"
-    assert_includes pdf_page_contents(pdf).first, "/F1 18 Tf 20 462 Td"
+    assert_includes pdf_page_contents(pdf).first, "/F1 18 Tf 20 444 Td"
   end
 
   def test_rejects_y_outside_the_page_or_not_finite
@@ -62,7 +62,7 @@ class KumihanRenderTest < Minitest::Test
   def test_allows_initial_position_on_the_page_edge
     pdf = Kumihan.render("<p>1</p>", font_path:, x: 0, y: 200, page_height: 200)
 
-    assert_includes pdf_page_contents(pdf).first, "0 188 Td"
+    assert_includes pdf_page_contents(pdf).first, "0 176 Td"
   end
 
   def test_rejects_text_that_does_not_fit_in_a_cell_at_the_page_edge
@@ -125,7 +125,7 @@ class KumihanRenderTest < Minitest::Test
     page = pdf_page_contents(Kumihan.render(html, font_path:)).first
 
     assert_includes page, "0.2 0.2 0.2 rg"
-    assert_includes page, "BT 2 Tr /F1 12 Tf 301 676.4 Td"
+    assert_includes page, "BT 2 Tr /F1 12 Tf 301 651.87 Td"
     assert_includes page, "Tj ET\nQ"
   end
 
@@ -144,7 +144,7 @@ class KumihanRenderTest < Minitest::Test
 
     assert_includes pdf, "/F2 "
     assert_includes pdf, "/F3 "
-    assert_match(%r{/F1 12 Tf 72 708 Td.*\nBT /F2 12 Tf \S+ 708 Td.*\nBT /F3 9\.6 Tf \S+ 708 Td}, page)
+    assert_match(%r{/F1 12 Tf 72 696 Td.*\nBT /F2 12 Tf \S+ 696 Td.*\nBT /F3 9\.6 Tf \S+ 696 Td}, page)
   end
 
   def test_rejects_external_doctype_and_erb
@@ -153,12 +153,12 @@ class KumihanRenderTest < Minitest::Test
   end
 
   def test_avoid_moves_group_to_next_page_only_if_it_fits
-    html = '<p>1</p><div style="page-break-inside: avoid"><p>2</p><p>3</p></div>'
-    pages = pdf_page_contents(Kumihan.render(html, font_path:, page_height: 190))
+    html = '<style>p { margin: 0 }</style><p>1</p><div style="page-break-inside: avoid"><p>2</p><p>3</p></div>'
+    pages = pdf_page_contents(Kumihan.render(html, font_path:, page_height: 180))
     assert_equal([1, 2], pages.map { |page| page.scan(" Tj").size })
 
     tall = html.sub("</div>", "<p>1</p></div>")
-    pages = pdf_page_contents(Kumihan.render(tall, font_path:, page_height: 190))
+    pages = pdf_page_contents(Kumihan.render(tall, font_path:, page_height: 180))
     assert_equal([2, 2], pages.map { |page| page.scan(" Tj").size })
   end
 
@@ -185,7 +185,7 @@ class KumihanRenderTest < Minitest::Test
   def test_inline_blocks_move_as_one_line_and_respect_margins
     html = <<~HTML
       <p>1</p>
-      <div><h2 style="display: inline-block; width: 40pt">2</h2>
+      <div><h2 style="margin: 0; display: inline-block; width: 40pt">2</h2>
         <span style="margin-left: 5pt; border-bottom: 1pt solid">3</span></div>
     HTML
     pages = pdf_page_contents(Kumihan.render(html, font_path:, page_height: 180))
@@ -213,10 +213,10 @@ class KumihanRenderTest < Minitest::Test
       </div>
       <p>求</p>
     HTML
-    page = pdf_page_contents(Kumihan.render(html, font_path:)).first
+    page = pdf_page_contents(Kumihan.render(html, font_path:, css: "h1, p { margin: 0 }")).first
     assert_includes page, "72 696 Td"
     assert_includes page, "160 708 Td"
-    assert_includes page, "72 673.2 Td"
+    assert_includes page, "72 679.2 Td"
   end
 
   def test_top_only_box_styles_do_not_expand_to_other_edges
@@ -224,7 +224,7 @@ class KumihanRenderTest < Minitest::Test
     page = pdf_page_contents(Kumihan.render(html, font_path:)).first
     assert_includes page, "72 716 450 1 re f"
     assert_includes page, "72 700 Td"
-    assert_includes page, "72 679.6 Td"
+    assert_includes page, "72 673.6 Td"
     refute_includes page, "re S"
   end
 
@@ -235,7 +235,7 @@ class KumihanRenderTest < Minitest::Test
       </div>
     HTML
     page = pdf_page_contents(Kumihan.render(html, font_path:, width: 100)).first
-    assert_includes page, "152 700 Td"
+    assert_includes page, "152 688 Td"
     assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:, width: 10) }
   end
 
@@ -250,6 +250,34 @@ class KumihanRenderTest < Minitest::Test
     assert_includes page, "76 681.6 Td"
     inherited = html.sub("<table>", '<table style="text-align: right">')
     assert_includes pdf_page_contents(Kumihan.render(inherited, font_path:, width: 200)).first, "156 704 Td"
+  end
+
+  def test_reset_removes_all_implicit_spacing_and_bold
+    html = "<h1>1</h1><p>2</p><p>3</p>"
+    css = "h1, p { margin: 0; font-weight: normal; line-height: 1 }"
+    page = pdf_page_contents(Kumihan.render(html, font_path:, css:)).first
+
+    assert_includes page, "24 Tf 72 696 Td"
+    assert_includes page, "12 Tf 72 684 Td"
+    assert_includes page, "12 Tf 72 672 Td"
+    refute_includes page, "2 Tr"
+  end
+
+  def test_only_the_larger_of_adjacent_block_margins_is_used
+    html = '<p style="margin: 0 0 9pt">1</p><div style="margin-top: 4pt">2</div>'
+    page = pdf_page_contents(Kumihan.render(html, font_path:)).first
+
+    assert_includes page, "72 708 Td"
+    assert_includes page, "72 684.6 Td"
+  end
+
+  def test_headings_and_header_cells_default_to_bold_but_can_be_overridden
+    html = "<h2>1</h2><table><tr><th>2</th></tr><tr><td>3</td></tr></table>"
+    page = pdf_page_contents(Kumihan.render(html, font_path:)).first
+    assert_equal 2, page.scan("2 Tr").size
+
+    css = "h2, th { font-weight: normal }"
+    refute_includes pdf_page_contents(Kumihan.render(html, font_path:, css:)).first, "2 Tr"
   end
 
   private

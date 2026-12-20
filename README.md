@@ -274,6 +274,25 @@ An explicit declaration always wins over an inherited value.
 A leading `@charset "UTF-8";` is accepted. Pseudo-classes and pseudo-elements
 raise by default.
 
+### Default styles
+
+HTML headings and table header cells are bold by default. Heading sizes
+from h1 to h6 are 2, 1.5, 1.17, 1, 0.83 and 0.67 times the parent font size.
+Paragraphs have top and bottom margins equal to their font size. Heading
+margins are 0.67, 0.83, 1, 1.33, 1.67 and 2.33 times their own font size.
+
+In normal block flow, adjacent vertical margins use the larger value, not
+the sum. There is no additional gap between blocks. This is a sibling rule,
+not full browser margin collapsing. The first block's top margin counts
+towards its position. To take full control of spacing and weight:
+
+```css
+p, h1, h2, h3, h4, h5, h6 { margin: 0 }
+h1, h2, h3, h4, h5, h6, th { font-weight: normal }
+```
+
+These defaults apply to HTML, not the low-level Ruby drawing methods.
+
 ### Sizes and spacing
 
 CSS lengths accept pt, px, mm, cm, and in (1px = 0.75pt). A percentage `font-size` uses
@@ -386,7 +405,7 @@ uses the default fallback for words that exceed the entire line.
 | Content | What happens at a page break |
 | --- | --- |
 | Headings and paragraphs | Move intact if they fit on a fresh page. Longer blocks split between lines. |
-| Split blocks | Each fragment repeats margins, padding, borders, and background. The fill covers padding but not margins. |
+| Split blocks | Vertical margins surround the whole block. Fragments repeat padding, borders and background. The fill covers padding but not margins. |
 | Table rows | Rows move intact when possible. A row too tall for a fresh page splits between lines. |
 | `thead` | Repeats on each page of the table. Use `display: table-row-group` to show it only once. |
 | `tfoot` | One footer follows the body rows regardless of source order. Its rows paginate like body rows and never repeat. |

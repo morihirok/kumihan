@@ -2,6 +2,11 @@
 
 ### Changed
 
+- Replace the automatic HTML block gap with overridable paragraph and heading
+  margins. Adjacent sibling margins collapse to the larger value. Headings
+  scale relative to the parent font; headings and header cells default to bold.
+  Existing templates may reflow. See the README for reset styles.
+
 - Center HTML header cells by default while respecting inherited and explicit alignment.
 
 ### Added

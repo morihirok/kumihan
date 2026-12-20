@@ -195,7 +195,7 @@ class KumihanCLITest < Minitest::Test
       pdf = render_html("<p>1</p>", "--css", path, "--zoom", "1.2")
 
       assert_equal Kumihan.render("<p>1</p>", font_path: japanese_font, css:, zoom: 1.2), pdf
-      assert_includes pdf_page_contents(pdf).first, "18 Tf 72 702 Td"
+      assert_includes pdf_page_contents(pdf).first, "18 Tf 72 684 Td"
     end
   end
 
@@ -204,7 +204,7 @@ class KumihanCLITest < Minitest::Test
     pdf = render_html(html, "--zoom", "1.28")
 
     assert_equal Kumihan.render(html, font_path: japanese_font, zoom: 1.28), pdf
-    assert_includes pdf_page_contents(pdf).first, "15.36 Tf 72 704.64 Td"
+    assert_includes pdf_page_contents(pdf).first, "15.36 Tf 72 689.28 Td"
   end
 
   def test_physical_page_units_match_the_ruby_api
@@ -239,8 +239,8 @@ class KumihanCLITest < Minitest::Test
       result = run_cli(output, "--font", japanese_font, "--html", input)
 
       assert_equal 0, result[:status], result[:stderr]
-      assert_pdf_file_includes(output, "/F1 24 Tf 72 696 Td <000100020003> Tj")
-      assert_pdf_file_includes(output, "72 662.8 450 22.4 re S")
+      assert_pdf_file_includes(output, "/F1 24 Tf 72 679.92 Td <000100020003> Tj")
+      assert_pdf_file_includes(output, "72 636.64 450 22.4 re S")
     end
   end
 
@@ -253,8 +253,8 @@ class KumihanCLITest < Minitest::Test
       result = run_cli(output, "--font", japanese_font, "--html", input, "--width", "96")
 
       assert_equal 0, result[:status], result[:stderr]
-      assert_pdf_file_includes(output, "/F1 24 Tf 120 696 Td <00010002> Tj")
-      assert_pdf_file_includes(output, "/F1 24 Tf 144 656 Td <0003> Tj")
+      assert_pdf_file_includes(output, "/F1 24 Tf 120 672 Td <00010002> Tj")
+      assert_pdf_file_includes(output, "/F1 24 Tf 144 632 Td <0003> Tj")
     end
   end
 
@@ -267,8 +267,8 @@ class KumihanCLITest < Minitest::Test
 
       assert_equal 0, result[:status], result[:stderr]
       assert_pdf_file_includes(output, "q 2 w 76 677.2 34 38.8 re S Q")
-      assert_pdf_file_includes(output, "72 644.8 32 22.4 re S")
-      assert_pdf_file_includes(output, "104 644.8 108 22.4 re S")
+      assert_pdf_file_includes(output, "72 650.8 32 22.4 re S")
+      assert_pdf_file_includes(output, "104 650.8 108 22.4 re S")
     end
   end
 
@@ -294,8 +294,8 @@ class KumihanCLITest < Minitest::Test
       result = run_cli(output, "--font", japanese_font, "--html", input, "--width", "96")
 
       assert_equal 0, result[:status], result[:stderr]
-      assert_pdf_file_includes(output, "/F1 24 Tf 120 696 Td <00010002> Tj")
-      assert_pdf_file_includes(output, "/F1 24 Tf 144 656 Td <0003> Tj")
+      assert_pdf_file_includes(output, "/F1 24 Tf 120 672 Td <00010002> Tj")
+      assert_pdf_file_includes(output, "/F1 24 Tf 144 632 Td <0003> Tj")
     end
   end
 
@@ -303,7 +303,7 @@ class KumihanCLITest < Minitest::Test
     pdf = render_html("<table><tr><td>No.</td></tr></table><p>123</p>")
 
     assert_equal 1, pdf_page_count(pdf)
-    assert_includes pdf, "72 679.6 Td <000400050006> Tj"
+    assert_includes pdf, "72 673.6 Td <000400050006> Tj"
   end
 
   def test_html_continues_below_a_table_on_its_last_page
@@ -334,8 +334,8 @@ class KumihanCLITest < Minitest::Test
     HTML
 
     assert_equal 2, pdf_page_count(pdf)
-    assert_includes pdf, "72 708 Td <0001> Tj"
-    assert_includes pdf, "72 757.89 Td <0002> Tj"
+    assert_includes pdf, "72 696 Td <0001> Tj"
+    assert_includes pdf, "72 745.89 Td <0002> Tj"
   end
 
   def test_html_page_break_after_table_moves_the_following_paragraph
@@ -345,7 +345,7 @@ class KumihanCLITest < Minitest::Test
     HTML
 
     assert_equal 2, pdf_page_count(pdf)
-    assert_includes pdf, "72 757.89 Td <000400050006> Tj"
+    assert_includes pdf, "72 745.89 Td <000400050006> Tj"
   end
 
   def test_html_splits_oversized_paragraph_and_continues_below_its_last_fragment
@@ -355,9 +355,9 @@ class KumihanCLITest < Minitest::Test
     HTML
 
     assert_equal 2, pdf_page_count(pdf)
-    assert_includes pdf, "72 288 Td <0002> Tj"
+    assert_includes pdf, "72 276 Td <0002> Tj"
     assert_includes pdf, "72 757.89 Td <0003> Tj"
-    assert_includes pdf, "72 151.89 Td <000400050006> Tj"
+    assert_includes pdf, "72 145.89 Td <000400050006> Tj"
   end
 
   def test_html_reserves_the_last_baseline_when_line_height_is_smaller_than_font_size
@@ -366,8 +366,8 @@ class KumihanCLITest < Minitest::Test
       <p>3</p>
     HTML
 
-    assert_includes pdf, "72 692 Td <0002> Tj"
-    assert_includes pdf, "72 674 Td <0003> Tj"
+    assert_includes pdf, "72 668 Td <0002> Tj"
+    assert_includes pdf, "72 632 Td <0003> Tj"
   end
 
   def test_rejects_html_paragraphs_outside_the_page
@@ -443,12 +443,12 @@ class KumihanCLITest < Minitest::Test
     page = pdf_page_contents(pdf).first
     assert_includes page, "78 705 Td <0001>"
     assert_includes page, "78 676.2 Td <0003>"
-    assert_includes page, "72 649.8 Td <0004>"
+    assert_includes page, "72 643.8 Td <0004>"
   end
 
   def test_html_block_background_stays_inside_margin_and_precedes_border_and_text
     source = '<h1 style="font-size: 12pt; width: 30pt; margin: 3pt; padding: 4pt; border: 2pt solid; ' \
-             'background-color: #f00">1</h1>'
+             'font-weight: normal; background-color: #f00">1</h1>'
     page = pdf_page_contents(render_html(source)).first
 
     assert_match(/1 0 0 rg 76 691\.6 40 24\.4 re f Q\nq 2 w .* re S Q\nBT .* 81 699 Td/, page)
@@ -456,7 +456,7 @@ class KumihanCLITest < Minitest::Test
 
   def test_html_paints_the_background_of_each_paragraph_fragment
     pdf = render_html(<<~HTML, "--page-height", "150", "--page-margin-top", "20", "--page-margin-bottom", "50")
-      <p style="width: 30pt; line-height: 40pt; padding: 4pt; background: #f00">1<br>2</p>
+      <p style="margin: 0; width: 30pt; line-height: 40pt; padding: 4pt; background: #f00">1<br>2</p>
     HTML
 
     assert_equal [%w[0001], %w[0002]], encoded_pages(pdf)
@@ -476,7 +476,7 @@ class KumihanCLITest < Minitest::Test
 
     assert_includes page, "112 708 Td <0004> Tj"
     assert_includes page, "72 693.6 Td <000100020003> Tj"
-    assert_includes page, "76 669.2 Td <0005> Tj"
+    assert_includes page, "76 675.2 Td <0005> Tj"
     assert_equal 1, page.scan(" re S").size
   end
 
@@ -575,7 +575,7 @@ class KumihanCLITest < Minitest::Test
     pdf = render_html("<p>1</p>", "--page-width", "100", "--page-height", "130",
                       "--page-margin-top", "10", "--page-margin-bottom", "10")
 
-    assert_includes pdf_page_contents(pdf).first, "72 108 Td"
+    assert_includes pdf_page_contents(pdf).first, "72 96 Td"
   end
 
   def test_html_draws_cell_headings_and_inline_text_on_separate_lines
@@ -614,7 +614,7 @@ class KumihanCLITest < Minitest::Test
     source = "<p>1</p>"
     pdf = render_html(source, "--page-margin-top", "200")
 
-    assert_includes pdf_page_contents(pdf).first, "72 629.89 Td"
+    assert_includes pdf_page_contents(pdf).first, "72 617.89 Td"
     assert_equal Kumihan.render(source, font_path: japanese_font, page_margin_top: 200), pdf
   end
 

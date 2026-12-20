@@ -4,13 +4,13 @@ require_relative "block_layout"
 
 module Kumihan
   module Layout
-    # Places one measured paragraph, splitting it only when a fresh page is too short.
+    # Prefer moving a paragraph intact unless this would leave an empty page.
     class ParagraphPaginator
       TOLERANCE = 1e-9
 
-      def paginate(layout, first_height:, page_height:)
+      def paginate(layout, first_height:, page_height:, move_whole: true)
         return [layout] if fits?(layout.height, first_height)
-        return [nil, layout] if fits?(layout.height, page_height)
+        return [nil, layout] if move_whole && fits?(layout.height, page_height)
 
         split(layout.blocks.fetch(0), first_height:, page_height:)
       end

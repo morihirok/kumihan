@@ -2,6 +2,7 @@
 
 require "rexml/document"
 require_relative "row_parser"
+require_relative "../css/defaults"
 require_relative "../css/stylesheet"
 require_relative "../layout/inline_text"
 
@@ -130,13 +131,19 @@ module Kumihan
 
         inherited = resolve_style(element.parent).slice(*INHERITED_KEYS)
         own = @styles[element] ||= @stylesheet.resolve(css_element(element), inline: element.attributes["style"])
-        style = inherited.merge(presentation, own)
+        computed_style(element.name, inherited, presentation, own)
+      end
+
+      def computed_style(tag, inherited, presentation, own)
+        defaults = Css::Defaults.for(tag, inherited, @base_size)
+        style = inherited.merge(defaults, presentation, own)
         resolve_font_size(style, inherited)
+        Css::Defaults.apply_margins(tag, style, @base_size)
+        style.freeze
       end
 
       def resolve_font_size(style, inherited)
         style[:size] = style[:size].points(inherited.fetch(:size, @base_size)) if style[:size].is_a?(Relative)
-        style.freeze
       end
 
       def css_element(element)
@@ -179,20 +186,20 @@ module Kumihan
         when "div" then parse_container(element)
         when "ul" then parse_list(element)
         when "p" then parse_paragraph_flow(element)
-        when *PARAGRAPH_TAGS then [parse_paragraph(element)]
+        when *PARAGRAPH_TAGS then paragraph_blocks(element)
         when "table" then [parse_table(element)]
         else raise Error, "Unsupported HTML block <#{element.name}>"
         end
       end
 
-      def parse_image(element, style = {})
+      def parse_image(element)
         tag(element, allowed_attributes: [*STYLE_ATTRIBUTES, "src", "alt", "width", "height"])
         keys = [*INHERITED_KEYS, *PAGE_BREAK_KEYS, :max_width, :max_height]
         image_style = @policy.filter(resolve_style(element), keys, "img")
         source = element.attributes["src"]
         raise Error, "Expected an empty img with src" if source.to_s.empty? || !element.children.empty?
 
-        Image.new(source, image_size(element, "width"), image_size(element, "height"), style.merge(image_style))
+        Image.new(source, image_size(element, "width"), image_size(element, "height"), image_style)
       end
 
       def image_size(element, key)
@@ -226,7 +233,7 @@ module Kumihan
       def parse_paragraph_flow(element)
         return parse_rows(element) if row_content?(element)
 
-        return [parse_paragraph(element)] unless element.elements["p"]
+        return paragraph_blocks(element) unless element.elements["p"]
 
         style = @policy.filter(resolve_style(element), PARAGRAPH_STYLE_KEYS, "p")
         flow_blocks(element, ["p"], box_style(style))
@@ -265,14 +272,17 @@ module Kumihan
         (%w[div ul] + PARAGRAPH_TAGS).include?(element.name) ? STYLE_ATTRIBUTES : []
       end
 
-      def parse_paragraph(element)
-        style = @policy.filter(resolve_style(element), PARAGRAPH_STYLE_KEYS, element.name)
-        if image_paragraph?(element)
-          style = @policy.filter(style, INHERITED_KEYS + PAGE_BREAK_KEYS, "image paragraph")
-          return parse_image(children(element).first, style)
-        end
+      def paragraph_blocks(element)
+        return image_blocks(element) if image_paragraph?(element)
 
-        Paragraph.new(element.name, inline_text(element), box_style(style))
+        style = @policy.filter(resolve_style(element), PARAGRAPH_STYLE_KEYS, element.name)
+
+        [Paragraph.new(element.name, inline_text(element), box_style(style))]
+      end
+
+      def image_blocks(element)
+        style = @policy.filter(resolve_style(element), PARAGRAPH_STYLE_KEYS, element.name)
+        wrap_container([parse_image(children(element).first)], style)
       end
 
       def image_paragraph?(element)
@@ -413,14 +423,13 @@ module Kumihan
         actual_tag = tag(cell, allowed_attributes: [*STYLE_ATTRIBUTES, "align", "valign", "colspan", "width"])
         raise Error, "Expected <#{cell_tag}> in table row" unless actual_tag == cell_tag
 
-        build_cell(cell, resolved_cell_style(cell, cell_tag))
+        build_cell(cell, resolved_cell_style(cell))
       end
 
-      def resolved_cell_style(cell, cell_tag)
+      def resolved_cell_style(cell)
         style = resolve_style(cell, presentation: cell_alignment(cell).merge(percentage_width(cell)))
         style = @policy.filter(style, CELL_STYLE_KEYS + CELL_EDGE_KEYS + CELL_PADDING_KEYS, "table cell")
 
-        style = { align: "center" }.merge(style) if cell_tag == "th"
         row_edges = resolve_style(cell.parent).slice(*CELL_EDGE_KEYS)
         box_style(row_edges.merge(style))
       end

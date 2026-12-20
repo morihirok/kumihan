@@ -10,8 +10,6 @@ module Kumihan
   module Html
     # Maps a parsed report to the existing text and table writer APIs.
     class Renderer
-      HEADING_SCALE = { "h1" => 2, "h2" => 1.5 }.freeze
-
       def self.draw_source(source, writer:, width: nil, zoom: 1, **options)
         css = options.slice(:css, :unsupported_css, :on_warning)
         images = options.slice(:images, :asset_root, :image_resolver)
@@ -55,14 +53,15 @@ module Kumihan
       end
 
       def draw(elements, x:, y:, size: 12)
-        elements.each_with_index do |element, index|
-          if index.positive?
-            y = forced_break?(elements[index - 1], element) ? @writer.new_content_page : y - (size / 2.0)
-          end
-          y = @writer.new_content_page if move_together?(element, x:, y:, size:)
-          y = draw_element(element, x:, y:, size:)
+        previous = nil
+        elements.each do |element|
+          top = flow_top(previous, element, y)
+          block = without_vertical_margins(element)
+          top = @writer.new_content_page if move_together?(block, x:, y: top, size:)
+          y = draw_element(block, x:, y: top, size:)
+          previous = element
         end
-        y
+        y - bottom_margin(previous)
       end
 
       protected
@@ -84,6 +83,24 @@ module Kumihan
         ensure
           @probing = false
         end
+      end
+
+      def flow_top(previous, current, y)
+        margin = current.style.fetch(:margin_top, current.style.fetch(:margin, 0))
+        return @writer.new_content_page - margin if previous && forced_break?(previous, current)
+
+        y - [bottom_margin(previous), margin].max
+      end
+
+      def bottom_margin(element)
+        element ? element.style.fetch(:margin_bottom, element.style.fetch(:margin, 0)) : 0
+      end
+
+      # Vertical margins belong to sibling flow, not to each page fragment.
+      def without_vertical_margins(element)
+        return element unless element.is_a?(Parser::Paragraph) || element.is_a?(Parser::Container)
+
+        element.with(style: element.style.merge(margin_top: 0, margin_bottom: 0))
       end
 
       def forced_break?(previous, current)
@@ -141,7 +158,7 @@ module Kumihan
       end
 
       def draw_paragraph(paragraph, x:, y:, size:)
-        font_size = paragraph.style.fetch(:size) { size * HEADING_SCALE.fetch(paragraph.tag, 1) }
+        font_size = paragraph.style.fetch(:size, size)
         style = paragraph_style(paragraph, font_size)
         layout = @writer.measure_text_blocks([paragraph.text], size: font_size, **style)
         validate_paragraph_width(layout.blocks.first, Float(style.fetch(:width)), x)

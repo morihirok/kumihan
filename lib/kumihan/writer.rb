@@ -63,8 +63,7 @@ module Kumihan
       text_layouts = layout.blocks.map(&:text_layout)
       validate_layout_size(text_layouts, size)
       font_size = text_layouts.first.font_size
-      paginator = Layout::ParagraphPaginator.new
-      pages = paginator.paginate(layout, first_height: available_height(y), page_height: available_height(content_top))
+      pages = paragraph_pages(layout, y)
       draw_page_fragments(pages, top: y) do |fragment, top|
         draw_text_blocks(fragment, x:, y: top - font_size)
         top - fragment.height
@@ -261,6 +260,13 @@ module Kumihan
       return margin if margin&.finite? && !margin.negative?
 
       raise Error, "Page margins must be nonnegative finite lengths"
+    end
+
+    def paragraph_pages(layout, y)
+      Layout::ParagraphPaginator.new.paginate(
+        layout, first_height: available_height(y), page_height: available_height(content_top),
+                move_whole: current_page.content_stream.command_count.positive?
+      )
     end
 
     def draw_page_fragments(fragments, top:)

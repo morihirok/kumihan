@@ -18,7 +18,7 @@ class KumihanCssValuesTest < Minitest::Test
   end
 
   def test_zoom_reflows_text_without_scaling_page_margins
-    html = "<p>1<br>2<br>3</p>"
+    html = '<p style="margin: 0">1<br>2<br>3</p>'
     options = { page_height: 100, page_margin_top: 20, page_margin_bottom: 20 }
 
     assert_equal 1, render(html, **options).size
@@ -44,8 +44,8 @@ class KumihanCssValuesTest < Minitest::Test
     html = '<div style="font-size: 150%; line-height: 1.4"><p style="font-size: 50%">1<br>2</p></div>'
     page = render(html, size: 20).first
 
-    assert_includes page, "15 Tf 72 705 Td"
-    assert_includes page, "15 Tf 72 684 Td"
+    assert_includes page, "15 Tf 72 690 Td"
+    assert_includes page, "15 Tf 72 669 Td"
   end
 
   def test_percentage_width_and_auto_margins_center_the_outer_box
@@ -65,7 +65,7 @@ class KumihanCssValuesTest < Minitest::Test
     page = render(html).first
 
     assert_includes page, "80 704 Td"
-    assert_includes page, "80 678.6 Td"
+    assert_includes page, "80 674.6 Td"
   end
 
   def test_border_shorthands_are_equivalent
@@ -76,7 +76,8 @@ class KumihanCssValuesTest < Minitest::Test
   end
 
   def test_splits_a_paragraph_with_asymmetric_insets_and_border
-    html = '<h3 style="line-height: 20pt; padding: 1pt 2pt 3pt 4pt; border-bottom: 2pt solid #f00">1<br>2</h3>'
+    html = '<h3 style="margin: 0; font-size: 12pt; line-height: 20pt; ' \
+           'padding: 1pt 2pt 3pt 4pt; border-bottom: 2pt solid #f00">1<br>2</h3>'
     pages = render(html, width: 60, page_height: 80, page_margin_top: 20, page_margin_bottom: 15)
 
     assert_equal 2, pages.size

@@ -228,27 +228,40 @@ module Kumihan
       end
 
       def draw_table(table, x:, y:, size:)
-        columns = resolve_columns(table)
-        validate_page_width(x, columns.sum, "HTML table")
-        rows = table.rows.map { |row| table_cells(row, size) }
-        header = table_cells(table.header, size) if table.header
-        auto_columns = @page_rule && table.column_widths.all?(&:nil?)
-        layout = @writer.measure_table(rows, columns:, size:, header:, auto_columns:,
-                                             repeat_header: table.repeat_header)
+        spacing = table.style.fetch(:border_spacing, [0, 0])
+        gaps = spacing.first * (table.column_widths.size + 1)
+        columns = resolve_columns(table, gaps)
+        validate_page_width(x, columns.sum + gaps, "HTML table")
+        layout = measure_table(table, size, columns, spacing)
         @writer.draw_table(layout, x:, y:)
       end
 
-      def table_cells(row, size)
-        row.map do |cell|
-          Layout::TableLayout::CellText.new(cell.text, cell.align || :left,
-                                            font_size: cell.font_size,
-                                            line_height: cell_line_height(cell, size),
-                                            height: cell.height, colspan: cell.colspan, background: cell.background,
-                                            padding: cell_padding(cell), border: cell.border,
-                                            border_color: cell.border_color,
-                                            valign: cell.valign, text_style: cell.text_style,
-                                            edges: cell.edges, padding_edges: cell.padding_edges)
-        end
+      def measure_table(table, size, columns, spacing)
+        separate = table.style.key?(:border_spacing)
+        rows = table.rows.map { |row| table_cells(row, size, separate) }
+        header = table_cells(table.header, size, separate) if table.header
+        auto_columns = @page_rule && table.column_widths.all?(&:nil?)
+        @writer.measure_table(rows, columns:, size:, header:, auto_columns:, spacing:,
+                                    repeat_header: table.repeat_header)
+      end
+
+      def table_cells(row, size, separate)
+        row.map { |cell| table_cell(separate ? separate_cell(cell) : cell, size) }
+      end
+
+      def table_cell(cell, size)
+        Layout::TableLayout::CellText.new(cell.text, cell.align || :left,
+                                          font_size: cell.font_size,
+                                          line_height: cell_line_height(cell, size),
+                                          height: cell.height, colspan: cell.colspan, background: cell.background,
+                                          padding: cell_padding(cell), border: cell.border,
+                                          border_color: cell.border_color,
+                                          valign: cell.valign, text_style: cell.text_style,
+                                          edges: cell.edges, padding_edges: cell.padding_edges)
+      end
+
+      def separate_cell(cell)
+        cell.with(padding: cell.padding || (Length::UNITS.fetch("px") * @zoom), border: cell.border || 0)
       end
 
       def cell_padding(cell)
@@ -266,9 +279,13 @@ module Kumihan
         [size, (size * 1.2 / pixel).round * pixel].max
       end
 
-      def resolve_columns(table)
-        width = resolve_length(table.style[:width], @width) || @width
+      def resolve_columns(table, gaps)
+        width = (resolve_length(table.style[:width], @width) || @width) - gaps
         widths = table.column_widths.map { |value| resolve_length(value, width) }
+        distribute_width(widths, width)
+      end
+
+      def distribute_width(widths, width)
         remaining = width - widths.compact.sum
         raise Error, "Column widths exceed the available table width" if remaining < -1e-9
         return widths unless widths.include?(nil)

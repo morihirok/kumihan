@@ -64,7 +64,11 @@ module Kumihan
           [text_layout.height, text_layout.line_height, min_height].max + insets[:top] + insets[:bottom]
         end
       end
-      Row = Data.define(:cells, :y_offset, :height) do
+      Row = Data.define(:cells, :y_offset, :box_height, :gap) do
+        def height
+          box_height + gap
+        end
+
         def fragments(first_space, space)
           capacities = cells.map { |cell| capacity(cell, first_space) }
           capacities.fill(0) if capacities.min < 1
@@ -78,27 +82,29 @@ module Kumihan
           parts = cells.zip(slices).map do |cell, lines|
             cell.with(min_height: 0, text_layout: cell.text_layout.with(lines: lines.fetch(index, []).freeze))
           end
-          with(cells: parts.freeze, height: parts.map(&:height).max)
+          with(cells: parts.freeze, box_height: parts.map(&:height).max)
         end
 
         def capacity(cell, available)
           text = cell.text_layout
-          space = available - cell.insets[:top] - cell.insets[:bottom]
+          space = available - gap - cell.insets[:top] - cell.insets[:bottom]
           text.capacity(space)
         end
 
         def split_cell(cell, count, space)
+          space -= gap
           raise Error, "Cell height exceeds page space" if cell.minimum_space > space
 
           cell.text_layout.slices_after(count, space - cell.insets[:top] - cell.insets[:bottom])
         end
       end
-      Result = Data.define(:rows, :height, :header, :repeat_header)
+      Result = Data.define(:rows, :height, :header, :repeat_header, :top_gap)
 
-      def initialize(metrics:, columns:, font_size:)
+      def initialize(metrics:, columns:, font_size:, spacing: [0, 0])
         raise Error, "Expected at least one table column" if columns.empty?
 
         @metrics = metrics
+        @horizontal, @vertical = spacing
         @font_size = font_size
         @columns = build_columns(columns).freeze
       end
@@ -106,14 +112,14 @@ module Kumihan
       def layout(values, header: nil, repeat_header: true, auto_columns: false)
         return fit_columns([header, *values].compact).layout(values, header:, repeat_header:) if auto_columns
 
-        header_row = measure_row(header, 0) if header
-        height = header_row ? header_row.height : 0
+        header_row = measure_row(header, @vertical) if header
+        height = @vertical + (header_row ? header_row.height : 0)
         rows = values.map do |values_for_row|
           row = measure_row(values_for_row, height)
           height += row.height
           row
         end
-        Result.new(rows.freeze, height, header_row, repeat_header)
+        Result.new(rows.freeze, height, header_row, repeat_header, @vertical)
       end
 
       private
@@ -127,7 +133,7 @@ module Kumihan
         return self if total > available || widths.any?(&:zero?)
 
         scaled = widths.map { |width| width * available.fdiv(total) }
-        TableLayout.new(metrics: @metrics, columns: scaled, font_size: @font_size)
+        TableLayout.new(metrics: @metrics, columns: scaled, font_size: @font_size, spacing: [@horizontal, @vertical])
       end
 
       def rectangular?(rows)
@@ -149,11 +155,11 @@ module Kumihan
       end
 
       def build_columns(widths)
-        x_offset = 0
+        x_offset = @horizontal
         widths.map do |value|
           width = column_width(value)
           column = Column.new(x_offset, width)
-          x_offset += width
+          x_offset += width + @horizontal
           column
         end
       end
@@ -167,7 +173,7 @@ module Kumihan
 
       def measure_row(values, offset)
         cells = measure_cells(values)
-        Row.new(cells.freeze, offset, cells.map(&:height).max)
+        Row.new(cells.freeze, offset, cells.map(&:height).max, @vertical)
       end
 
       def measure_cells(values)
@@ -184,7 +190,7 @@ module Kumihan
 
       def measure_cell(columns, value)
         value = CellText.new(value, :left) unless value.is_a?(CellText)
-        width = columns.sum(&:width)
+        width = columns.sum(&:width) + ((columns.size - 1) * @horizontal)
         insets = cell_insets(value)
         text = layout_cell(width - insets[:left] - insets[:right], value)
         build_cell(columns.first.x_offset, width, text, value, insets)

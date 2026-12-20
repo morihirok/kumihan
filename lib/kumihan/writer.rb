@@ -189,21 +189,19 @@ module Kumihan
       @font_metrics[:regular]&.line_height(font_size: size, pixel:)
     end
 
-    def measure_table(rows, columns:, size: 12, **)
+    def measure_table(rows, columns:, size: 12, spacing: [0, 0], **)
       raise Error, "Tables require an embedded TrueType font" unless @font
 
-      table = Layout::TableLayout.new(metrics: @font_metrics, columns:, font_size: size)
+      table = Layout::TableLayout.new(metrics: @font_metrics, columns:, font_size: size, spacing:)
       table.layout(rows, **)
     end
 
     # Returns the table's bottom edge on the current (last) page.
     def draw_table(layout, x:, y:, size: nil)
       validate_layout_size(table_text_layouts(layout), size)
-      paginator = Layout::TablePaginator.new(first_height: available_height(y),
-                                             continuation_height: available_height(content_top))
-      pages = paginator.paginate(layout.rows, header: layout.header, repeat_header: layout.repeat_header)
+      pages = table_pages(layout, y)
       draw_page_fragments(pages, top: y) do |page_rows, top|
-        draw_table_page(page_rows, x:, top:)
+        draw_table_page(page_rows, x:, top: top - layout.top_gap)
       end
     end
 
@@ -317,6 +315,12 @@ module Kumihan
       raise Error, "Page margins must be nonnegative finite lengths"
     end
 
+    def table_pages(layout, y)
+      paginator = Layout::TablePaginator.new(first_height: available_height(y) - layout.top_gap,
+                                             continuation_height: available_height(content_top) - layout.top_gap)
+      paginator.paginate(layout.rows, header: layout.header, repeat_header: layout.repeat_header)
+    end
+
     def paragraph_pages(layout, y)
       Layout::ParagraphPaginator.new.paginate(
         layout, first_height: available_height(y), page_height: available_height(content_top),
@@ -343,8 +347,8 @@ module Kumihan
     def draw_table_row(row, x:, top:)
       row.cells.each do |cell|
         left = x + cell.x_offset
-        draw_cell_box(cell, x: left, y: top - row.height, height: row.height)
-        offset = (row.height - cell.height) * { "top" => 0, "middle" => 0.5, "bottom" => 1 }.fetch(cell.valign)
+        draw_cell_box(cell, x: left, y: top - row.box_height, height: row.box_height)
+        offset = (row.box_height - cell.height) * { "top" => 0, "middle" => 0.5, "bottom" => 1 }.fetch(cell.valign)
         draw_cell_text(cell, x: left, top: top - offset)
       end
     end

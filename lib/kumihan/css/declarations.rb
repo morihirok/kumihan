@@ -9,7 +9,7 @@ module Kumihan
     class Declarations
       KEYWORDS = { "float" => %w[left right], "position" => %w[relative absolute],
                    "text-transform" => %w[none uppercase lowercase],
-                   "border-collapse" => %w[collapse],
+                   "border-collapse" => %w[collapse separate],
                    "vertical-align" => %w[top middle bottom],
                    "box-sizing" => %w[border-box content-box], "right" => %w[0 0px 0pt],
                    "top" => %w[0 0px 0pt] }.freeze
@@ -209,15 +209,22 @@ module Kumihan
         when "text-align" then style[:align] = alignment(value)
         when *SPACING_KEYS.keys then style[SPACING_KEYS.fetch(property)] = spacing(property, value)
         when "margin", "padding" then expand_spacing(style, property, value)
-        when "border" then expand_border(style, value)
+        when "border", "border-spacing" then apply_border(style, property, value)
         when *BREAK_KEYS.keys then apply_page_break(style, property, value)
         else raise Unsupported, "Unsupported CSS property: #{property}"
         end
       end
 
-      def expand_border(style, value)
-        edge = edge_border(value)
-        EDGE_KEYS.each_value { |key| style[key] = edge }
+      def apply_border(style, property, value)
+        if property == "border"
+          edge = edge_border(value)
+          EDGE_KEYS.each_value { |key| style[key] = edge }
+        else
+          gaps = value.split.map { |part| spacing(property, part) }
+          raise Unsupported, "Expected one or two border spacings" unless gaps.size.between?(1, 2)
+
+          style[:border_spacing] = [gaps.first, gaps.last].freeze
+        end
       end
 
       def apply_page_break(style, property, value)

@@ -3,6 +3,27 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_separate_spacing_reserves_outer_gaps_and_keeps_footer_in_flow
+    html = <<~HTML
+      <style>table {border-collapse:separate; border-spacing:4pt 6pt; margin-bottom:10pt}
+      tr {page-break-inside:avoid} td {padding:0; line-height:1} tfoot {display:table-row-group}</style>
+      <table><tr><td>1</td><td>2</td></tr><tfoot><tr><td colspan="2">3</td></tr></tfoot></table>
+      <p style="margin:0">1</p>
+    HTML
+    page = pdf_page_contents(Kumihan.render(html, font_path:, width: 100)).first
+    assert_pdf_includes_all(page, ["76 702 Td", "124 702 Td", "76 684 Td", "72 656 Td"])
+    refute_includes page, "re S"
+  end
+
+  def test_separate_spacing_repeats_at_page_boundaries
+    html = '<table style="border-spacing:4pt"><tr><td>1</td></tr><tr><td>2</td></tr></table>'
+    css = "td {padding:0; line-height:1}"
+    pdf = Kumihan.render(html, font_path:, css:, page_height: 175)
+    pages = pdf_page_contents(pdf)
+    assert_equal 2, pages.size
+    pages.each { |page| assert_includes page, "76 87 Td" }
+  end
+
   def test_relative_container_without_displacement_keeps_normal_flow
     html = "<div><p>1</p></div>"
     expected = Kumihan.render(html, font_path:)

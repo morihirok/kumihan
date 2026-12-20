@@ -419,6 +419,13 @@ wrappers around rows are not supported.
 - **Percentages:** CSS and HTML widths on `table` are relative to the
   available width. On cells it is relative to the table. CSS width takes precedence.
 - **Height:** CSS `height` sets a minimum content height on cells; padding and borders are additional.
+- **Separate borders:** Use `border-collapse: separate` or `border-spacing`
+  to space cells without an implicit grid. One length sets both gaps; two
+  set horizontal then vertical gaps. This is the default in browser mode
+  (2px spacing, 1px cell padding). Collapsed tables disregard spacing.
+  Tables accept vertical margins. Rows stay together when they fit a fresh
+  page, including with `page-break-inside: avoid`. A `tfoot` styled as
+  `table-row-group` remains in normal flow.
 - **Text:** Cells support `font-size`, `line-height`, and `text-align`.
   CSS alignment overrides the legacy `align` attribute.
 - **Padding:** Set one to four `padding` values or override individual sides with

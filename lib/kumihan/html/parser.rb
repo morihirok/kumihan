@@ -362,18 +362,27 @@ module Kumihan
 
       def table_style(element)
         style = @resolver.resolve(element, presentation: percentage_width(element))
-        allowed = [*PAGE_BREAK_KEYS, *INHERITED_KEYS, :width, :border_collapse]
-        allowed.concat(CELL_EDGE_KEYS, [:border_radius]) if style[:border_collapse]
+        allowed = [*PAGE_BREAK_KEYS, *INHERITED_KEYS, :width, :border_collapse, :border_spacing, :margin_top,
+                   :margin_bottom]
+        allowed.concat(CELL_EDGE_KEYS, [:border_radius]) if style[:border_collapse] == "collapse"
         @policy.filter(style, allowed, "table").except(*INHERITED_KEYS)
       end
 
       def build_table(header, rows, style, repeat_header:)
         widths = column_widths([header, *rows].compact)
-        if style[:border_collapse]
+        if style[:border_collapse] == "collapse"
           rows = CollapsedBorders.new(style, @policy, @zoom).resolve([header, *rows].compact)
           header = rows.shift if header
+          style = style.except(:border_spacing)
+        elsif separate_table?(style)
+          style = { border_spacing: [1.5 * @zoom] * 2 }.merge(style)
         end
-        Table.new(header, rows, widths, style.slice(:width, *PAGE_BREAK_KEYS), repeat_header)
+        box = style.slice(:width, :margin_top, :margin_bottom, :border_spacing, *PAGE_BREAK_KEYS)
+        Table.new(header, rows, widths, box, repeat_header)
+      end
+
+      def separate_table?(style)
+        @browser_defaults || style[:border_collapse] == "separate" || style.key?(:border_spacing)
       end
 
       def column_widths(rows)
@@ -414,12 +423,14 @@ module Kumihan
       def row_elements(element)
         return [element] unless %w[tbody tfoot].include?(element.name)
 
-        validate_table_container(element)
+        extra = @resolver.resolve(element)[:display] == "table-row-group" ? [:display] : []
+        validate_table_container(element, extra_styles: extra)
         children(element)
       end
 
       def parse_row(element, cell_tag)
-        name = validate_table_container(element, extra_styles: CELL_EDGE_KEYS)
+        # The paginator already keeps every row intact when it fits on a fresh page.
+        name = validate_table_container(element, extra_styles: CELL_EDGE_KEYS + [:avoid_break])
         raise Error, "Expected <tr> in table" unless name == "tr"
 
         children(element).map { |cell| parse_cell(cell, cell_tag) }

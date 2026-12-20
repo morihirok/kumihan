@@ -17,13 +17,14 @@ bundle exec rake compatibility:report
 # After changing the engine:
 bundle exec rake compatibility:run
 bundle exec rake compatibility:diff
+bundle exec rake compatibility:diff BASE=initial
 ```
 
 Open `tmp/compatibility/index.html`. Repeat report after each run to refresh
 the gallery. Use `CASE=box-04` or `CATEGORY=table` with run, status, report
 or diff for isolated results. Do not run concurrent jobs in one checkout.
-The previous full result rotates on each full run. Copy current.json to a
-local snapshot before experiments. Regenerating references invalidates comparisons;
+The previous full result rotates on each full run. The first run is retained as initial.json.
+Archive it before starting a new reference series. Mixed changes require review. Regenerating references invalidates comparisons;
 keep the same machine, browser, font and Docker image for a series.
 
 The 50 primitive and 10 report cases are synthetic, not a population estimate.

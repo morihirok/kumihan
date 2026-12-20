@@ -82,8 +82,13 @@ def run(folder, selected):
             rows[name] = compare(ref, actual)
             if name in errors:
                 rows[name]["error"] = errors[name]
-    data = dict(key=key, revision=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(), versions=load(ROOT / "reference.json")["versions"], engines=engines,
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    dirty = bool(subprocess.check_output(["git", "status", "--porcelain"]))
+    data = dict(key=key, revision=revision, dirty=dirty,
+                versions=load(ROOT / "reference.json")["versions"], engines=engines,
                 summary={engine: summary(rows) for engine, rows in engines.items()})
+    if not (folder / "initial.json").exists():
+        dump(folder / "initial.json", data)
     path = folder / "current.json"
     if path.exists() and load(path)["key"] == key:
         dump(folder / "previous.json", load(path))
@@ -92,18 +97,41 @@ def run(folder, selected):
     print("Errors:", errors)
 
 
+def classify(before, after):
+    # Prioritize correctness. Mixed signals must be reviewed, not averaged away.
+    changes = []
+    for key in ("text_match", "page_match", "breaks_match", "compared_chars", "extra", "missing", "p95_pt"):
+        old, new = before[key], after[key]
+        if old != new and None not in (old, new):
+            changes.append(new < old if key in ("missing", "extra", "p95_pt") else new > old)
+    if "error" in before or "error" in after:
+        changes.append("error" not in after)
+    if changes and all(changes):
+        return "improved"
+    if changes and not any(changes):
+        return "regressed"
+    return "review"
+
+
 def diff(folder, data):
-    old = load(folder / "previous.json")
+    base = os.getenv("BASE", "previous")
+    if base not in ("initial", "previous") or not (folder / f"{base}.json").exists():
+        sys.exit("No matching baseline; use BASE=initial or run twice")
+    old = load(folder / f"{base}.json")
     if old["key"] != data["key"]:
         sys.exit("Reference or comparison code changed")
     for engine, rows in data["engines"].items():
         print(engine)
+        counts = dict(improved=0, regressed=0, review=0, unchanged=0)
         for name, row in rows.items():
             before = old["engines"][engine][name]
-            changes = {k: (before.get(k), row.get(k)) for k in before.keys() | row.keys()
+            changes = {k: (before.get(k), row.get(k)) for k in sorted(before.keys() | row.keys())
                        if before.get(k) != row.get(k)}
+            label = classify(before, row) if changes else "unchanged"
+            counts[label] += 1
             if changes:
-                print(name, changes)
+                print(label, name, changes)
+        print(counts)
 
 
 def status(data):

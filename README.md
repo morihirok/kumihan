@@ -415,7 +415,7 @@ uses the default fallback for words that exceed the entire line.
 | Content | What happens at a page break |
 | --- | --- |
 | Headings and paragraphs | Move intact if they fit on a fresh page. Longer blocks split between lines. |
-| Split blocks | Vertical margins surround the whole block. Fragments repeat padding, borders and background. The fill covers padding but not margins. |
+| Split blocks | Vertical margins surround the whole block. Fragments repeat padding, borders and background. The fill covers padding but not margins. A paragraph avoids leaving one final line alone when both pages can hold at least two lines. |
 | Table rows | Rows move intact when possible. A row too tall for a fresh page splits between lines. |
 | `thead` | Repeats on each page of the table. Use `display: table-row-group` to show it only once. |
 | `tfoot` | One footer follows the body rows regardless of source order. Its rows paginate like body rows and never repeat. |

@@ -3,6 +3,14 @@
 require "test_helper"
 
 class KumihanParagraphPaginatorTest < Minitest::Test
+  def test_keeps_two_lines_on_the_last_page_if_both_pages_can_hold_two
+    layout = measure("A\nB\nC\nA")
+    pages = Kumihan::Layout::ParagraphPaginator.new.paginate(layout, first_height: 46, page_height: 46)
+
+    assert_equal [34, 34], pages.map(&:height)
+    assert_equal(layout.blocks.first.text_layout.lines, pages.flat_map { |page| page.blocks.first.text_layout.lines })
+  end
+
   def test_preserves_measured_lines
     layout = measure("A\n\nB\nC\nA")
     pages = Kumihan::Layout::ParagraphPaginator.new.paginate(layout, first_height: 22, page_height: 45)

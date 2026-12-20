@@ -23,9 +23,19 @@ module Kumihan
         raise Error, "One HTML paragraph line and its box cannot fit on a page" if text.capacity(space).zero?
 
         count = text.capacity(first_height - block.vertical_insets)
-        pages = text.slices_after(count, space).map { |lines| fragment(block, lines) }
+        slices = text.slices_after(count, space)
+        avoid_widow(slices, text, space)
+        pages = slices.map { |lines| fragment(block, lines) }
         pages.unshift(nil) if count.zero?
         pages
+      end
+
+      def avoid_widow(slices, text, space)
+        previous, last = slices.last(2)
+        return unless last&.one? && previous.size >= 3
+
+        pair = text.with(lines: [previous.last, last.first])
+        last.unshift(previous.pop) if fits?(pair.height, space)
       end
 
       def fits?(height, available)

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "rexml/document"
+require_relative "row_parser"
 require_relative "../css/stylesheet"
 require_relative "../layout/inline_text"
 
@@ -172,7 +173,8 @@ module Kumihan
       def parse_block(element)
         return [parse_image(element)] if element.name == "img"
 
-        case tag(element, allowed_attributes: block_attributes(element))
+        name = tag(element, allowed_attributes: block_attributes(element))
+        case name
         when "div" then parse_container(element)
         when "ul" then parse_list(element)
         when "p" then parse_paragraph_flow(element)
@@ -203,8 +205,14 @@ module Kumihan
       end
 
       def parse_container(element)
+        return parse_rows(element) if row_content?(element)
+
         style = @policy.filter(resolve_style(element), PARAGRAPH_STYLE_KEYS, "div")
         children = flow_blocks(element, FLOW_BLOCKS, style.slice(*INHERITED_KEYS))
+        wrap_container(children, style)
+      end
+
+      def wrap_container(children, style)
         box = style.except(*INHERITED_KEYS)
         return children if box.empty? || children.empty?
 
@@ -212,6 +220,8 @@ module Kumihan
       end
 
       def parse_paragraph_flow(element)
+        return parse_rows(element) if row_content?(element)
+
         return [parse_paragraph(element)] unless element.elements["p"]
 
         style = @policy.filter(resolve_style(element), PARAGRAPH_STYLE_KEYS, "p")
@@ -262,7 +272,8 @@ module Kumihan
       end
 
       def image_paragraph?(element)
-        element.elements.size == 1 && element.elements.first.name == "img"
+        element.elements.size == 1 && element.elements.first.name == "img" &&
+          element.texts.all? { |text| text.value.strip.empty? }
       end
 
       def box_style(style)
@@ -618,10 +629,8 @@ module Kumihan
       def inline_span(element)
         tag(element, allowed_attributes: %w[class style])
         parts = element.children.flat_map { |node| inline_node(node) }
-        style = element.attributes["style"]
-        return parts unless style
-
-        @declarations.parse(style, context: "span")[:nowrap] ? unbreakable_parts(parts) : parts
+        style = @policy.filter(resolve_style(element), INHERITED_KEYS + [:nowrap], "span")
+        style[:nowrap] ? unbreakable_parts(parts) : parts
       end
 
       def unbreakable_parts(parts)

@@ -148,6 +148,13 @@ module Kumihan
       @images[source] ||= RasterImage.new(yield)
     end
 
+    def row_top(y, height)
+      return y if height <= available_height(y) + 1e-9
+      raise Error, "Inline row exceeds page height" if height > available_height(content_top) + 1e-9
+
+      new_content_page
+    end
+
     def draw_image(source, x:, y:, width:, height:)
       if height > available_height(y)
         raise Error, "Image exceeds page height" if height > available_height(content_top)

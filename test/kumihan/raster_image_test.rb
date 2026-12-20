@@ -4,6 +4,14 @@ require "test_helper"
 require "tmpdir"
 
 class KumihanRasterImageTest < Minitest::Test
+  def test_image_shares_a_line_with_text_and_br_starts_a_new_line
+    html = '<p>請<img src="logo" width="80"><br>書</p>'
+    page = pdf_page_contents(Kumihan.render(html, font_path:, images: { "logo" => png })).first
+    assert_includes page, "72 708 Td"
+    assert_includes page, "60 0 0 30 84 690 cm"
+    assert_includes page, "72 678 Td"
+  end
+
   def test_full_width_limit_does_not_overflow_due_to_rounding
     html = '<img src="logo" width="764" style="max-width: 100%">'
     pdf = Kumihan.render(html, font_path:, images: { "logo" => png }, width: 450)

@@ -2,6 +2,8 @@
 
 ### Added
 
+- Lay out inline-block text, span offsets and images alongside text in paragraphs.
+
 - Support letter-spacing, word-break: break-all and overflow-wrap: anywhere for report text.
 
 - Use CSS height as a minimum content height for table cells.

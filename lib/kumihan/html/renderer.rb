@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "parser"
+require_relative "row_renderer"
 require_relative "image_source"
 require_relative "../layout/table_layout"
 require_relative "../writer"
@@ -90,6 +91,7 @@ module Kumihan
       end
 
       def draw_element(element, x:, y:, size:)
+        return draw_row(element, x:, y:, size:) if element.is_a?(Parser::Row)
         return draw_container(element, x:, y:, size:) if element.is_a?(Parser::Container)
         return draw_image(element, x:, y:) if element.is_a?(Parser::Image)
         return draw_table(element, x:, y:, size:) if element.is_a?(Parser::Table)
@@ -115,11 +117,15 @@ module Kumihan
         box
       end
 
-      def draw_image(element, x:, y:)
+      def image_dimensions(element)
         image = @writer.image_resource(element.source) { @images.fetch(element.source) }
         max_width = resolve_length(element.style[:max_width], @width)
         max_height = element.style[:max_height]
-        width, height = image.scaled_size(element.width, element.height, zoom: @zoom, max_width:, max_height:)
+        image.scaled_size(element.width, element.height, zoom: @zoom, max_width:, max_height:)
+      end
+
+      def draw_image(element, x:, y:)
+        width, height = image_dimensions(element)
         left = image_left(element, x, width)
         @writer.draw_image(element.source, x: left, y:, width:, height:)
       end

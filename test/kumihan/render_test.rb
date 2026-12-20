@@ -182,6 +182,19 @@ class KumihanRenderTest < Minitest::Test
     assert_equal 3, page.scan(" Tj").size
   end
 
+  def test_inline_blocks_move_as_one_line_and_respect_margins
+    html = <<~HTML
+      <p>1</p>
+      <div><h2 style="display: inline-block; width: 40pt">2</h2>
+        <span style="margin-left: 5pt; border-bottom: 1pt solid">3</span></div>
+    HTML
+    pages = pdf_page_contents(Kumihan.render(html, font_path:, page_height: 180))
+    assert_equal 2, pages.size
+    assert_includes pages.last, "72 90 Td"
+    assert_includes pages.last, "117 96 Td"
+    assert_includes pages.last, "re f"
+  end
+
   private
 
   def document

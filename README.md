@@ -160,7 +160,7 @@ only load approved assets. Use a trusted, read-only asset directory. Paths
 containing `..` components and symlinks pointing outside it are rejected.
 Each image is limited to 10 MiB of binary data.
 
-Use a standalone `img` or place it alone in a paragraph. Numeric `width`
+Use a standalone `img` or mix it with text and `br` directly inside a paragraph. Numeric `width`
 and `height` attributes are pixels. Omit one to preserve the aspect ratio.
 CSS `max-width` and `max-height` shrink the resulting image proportionally
 without enlarging it. Both accept absolute lengths; `max-width` also accepts
@@ -172,7 +172,7 @@ percentages of the containing block's content width.
 
 Use 8-bit grayscale or RGB JPEG (baseline or progressive) or non-interlaced
 8-bit grayscale or RGB PNG with optional alpha, up to four million pixels.
-Palette PNGs, color-key transparency, and images mixed with text are not supported.
+Palette PNGs and color-key transparency are not supported.
 
 ## HTML and CSS support
 
@@ -340,6 +340,10 @@ The only inline style on those elements is `white-space: nowrap` on `span`.
 | Table rows | Rows move intact when possible. A row too tall for a fresh page splits between lines. |
 | `thead` | Repeats on each page of the table. Use `display: table-row-group` to show it only once. |
 | `tfoot` | One footer follows the body rows regardless of source order. Its rows paginate like body rows and never repeat. |
+
+Direct children of a paragraph or div can use `display: inline-block` for
+short, top-aligned text boxes. Use `margin-left` on a direct span to add
+space. Items wrap as units; each resulting line must fit on one page.
 
 Nonnegative `letter-spacing` affects wrapping and PDF character advances.
 `word-break: break-all` allows breaks inside words. `overflow-wrap: anywhere`

@@ -77,6 +77,7 @@ module Kumihan
       end
 
       def apply(style, property, value)
+        return style[:nowrap] = true if property == "white-space" && value == "nowrap"
         return style[:color] = hex_color(value) if property == "color"
         return style[:bold] = bold_weight(value) if property == "font-weight"
 
@@ -101,7 +102,7 @@ module Kumihan
         return style[:height] = points(property, value, allow_zero: true) if property == "height"
         return style[:background] = background(value) if %w[background background-color].include?(property)
         return style[:border_color] = hex_color(value) if property == "border-color"
-        return style[:display] = header_display(value) if property == "display"
+        return style[:display] = display_value(value) if property == "display"
         return style[EDGE_KEYS.fetch(property)] = edge_border(value) if EDGE_KEYS.key?(property)
 
         apply_layout(style, property, value)
@@ -114,10 +115,10 @@ module Kumihan
         raise Unsupported, "Expected normal or bold font weight"
       end
 
-      def header_display(value)
-        return value if %w[table-header-group table-row-group].include?(value)
+      def display_value(value)
+        return value if %w[inline-block table-header-group table-row-group].include?(value)
 
-        raise Unsupported, "display must be table-header-group or table-row-group"
+        raise Unsupported, "display must be inline-block, table-header-group or table-row-group"
       end
 
       def edge_border(value)

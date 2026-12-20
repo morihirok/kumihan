@@ -316,6 +316,9 @@ Use `box-sizing: border-box` on a div or paragraph to include padding and
 borders in its declared width. Margins remain outside the box.
 
 Use `border: solid 1px #ccc`, individual edges, or `border: 0` to remove a border.
+After zoom, positive CSS border widths round down to whole CSS pixels, with
+a minimum of 1px (0.75pt). For example, at normal zoom a 1pt border occupies
+0.75pt in both layout and drawing. Direct Ruby drawing keeps exact point widths.
 
 | Element | Supported styles and behavior |
 | --- | --- |

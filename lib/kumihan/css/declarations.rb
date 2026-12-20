@@ -136,7 +136,16 @@ module Kumihan
         return [0, "solid", nil].freeze if %w[none 0].include?(value)
 
         width, pattern, color = border_parts(value.split)
-        [spacing("border", width), pattern, color && hex_color(color)].freeze
+        [border_width(width), pattern, color && hex_color(color)].freeze
+      end
+
+      def border_width(width)
+        points = spacing("border", width)
+        return 0 if points.zero?
+
+        # Snap before layout so the inset and painted stroke use the same CSS pixels.
+        pixel = Length::UNITS.fetch("px")
+        [(points / pixel).floor, 1].max * pixel
       end
 
       def border_parts(parts)

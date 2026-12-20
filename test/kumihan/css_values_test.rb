@@ -3,6 +3,16 @@
 require "test_helper"
 
 class KumihanCssValuesTest < Minitest::Test
+  def test_css_borders_snap_to_whole_pixels_after_zoom
+    css = Kumihan::Css::Declarations.new(zoom: 2)
+    style = css.parse("border: 1pt solid; border-top: 0.1px solid; border-right: 0pt solid; padding: 1pt")
+
+    assert_equal 1.5, style[:border_left].first
+    assert_equal 0.75, style[:border_top].first
+    assert_equal 0, style[:border_right].first
+    assert_equal 2, style[:padding_left]
+  end
+
   def test_zoom_scales_absolute_sizes_once_and_preserves_relative_dimensions
     html = <<~HTML
       <style>p { width: 50%; font-size: 10pt; padding: 2px; line-height: 1.5 }</style>
@@ -52,9 +62,9 @@ class KumihanCssValuesTest < Minitest::Test
     html = '<p style="width: 50%; margin: 0 auto; padding: 2pt 5pt; border: solid 1pt #ccc">1</p>'
     page = render(html, width: 200).first
 
-    assert_includes page, "122 705 Td"
+    assert_includes page, "122 705.25 Td"
     assert_includes page, "0.8 0.8 0.8 RG"
-    assert_includes page, "116.5 700.1 111 19.4 re"
+    assert_includes page, "116.62 700.48 110.75 19.15 re"
   end
 
   def test_shorthand_order_and_important_sides
@@ -83,7 +93,7 @@ class KumihanCssValuesTest < Minitest::Test
     assert_equal 2, pages.size
     pages.each do |page|
       assert_includes page, "76 47 Td"
-      assert_includes page, "1 0 0 rg 72 34 66 2 re f"
+      assert_includes page, "1 0 0 rg 72 34.5 66 1.5 re f"
     end
   end
 

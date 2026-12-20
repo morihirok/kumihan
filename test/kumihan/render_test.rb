@@ -11,7 +11,7 @@ class KumihanRenderTest < Minitest::Test
       <p>3</p>
     HTML
     page = pdf_page_contents(Kumihan.render(html, font_path:, width: 200)).first
-    assert_match(/re f.*re S.*122 691 Td.*122 664\.6 Td.*72 621\.2 Td/m, page)
+    assert_match(/re f.*re S.*122 691\.25 Td.*122 664\.85 Td.*72 621\.7 Td/m, page)
   end
 
   def test_repeats_nested_div_insets_across_pages
@@ -222,9 +222,9 @@ class KumihanRenderTest < Minitest::Test
   def test_top_only_box_styles_do_not_expand_to_other_edges
     html = '<div style="margin-top: 3pt; padding-top: 4pt; border-top: 1pt solid">1</div><p>2</p>'
     page = pdf_page_contents(Kumihan.render(html, font_path:)).first
-    assert_includes page, "72 716 450 1 re f"
-    assert_includes page, "72 700 Td"
-    assert_includes page, "72 673.6 Td"
+    assert_includes page, "72 716.25 450 0.75 re f"
+    assert_includes page, "72 700.25 Td"
+    assert_includes page, "72 673.85 Td"
     refute_includes page, "re S"
   end
 
@@ -235,7 +235,7 @@ class KumihanRenderTest < Minitest::Test
       </div>
     HTML
     page = pdf_page_contents(Kumihan.render(html, font_path:, width: 100)).first
-    assert_includes page, "152 688 Td"
+    assert_includes page, "152.25 688.25 Td"
     assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:, width: 10) }
   end
 

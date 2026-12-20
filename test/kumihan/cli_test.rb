@@ -266,9 +266,9 @@ class KumihanCLITest < Minitest::Test
       result = run_cli(output, "--font", japanese_font, "--html", input, "--width", "140")
 
       assert_equal 0, result[:status], result[:stderr]
-      assert_pdf_file_includes(output, "q 2 w 76 677.2 34 38.8 re S Q")
-      assert_pdf_file_includes(output, "72 650.8 32 22.4 re S")
-      assert_pdf_file_includes(output, "104 650.8 108 22.4 re S")
+      assert_pdf_file_includes(output, "q 1.5 w 75.75 677.95 33.5 38.3 re S Q")
+      assert_pdf_file_includes(output, "72 651.8 32 22.4 re S")
+      assert_pdf_file_includes(output, "104 651.8 108 22.4 re S")
     end
   end
 
@@ -427,8 +427,8 @@ class KumihanCLITest < Minitest::Test
     HTML
     page = pdf_page_contents(pdf).first
 
-    assert_includes page, "q 1 w 72.5 667.3 31 52.2 re S Q"
-    assert_includes page, "77 674.2 Td <0003> Tj"
+    assert_includes page, "q 0.75 w 72.38 667.68 31.25 51.95 re S Q"
+    assert_includes page, "76.75 674.45 Td <0003> Tj"
     assert_includes page, "104 708 Td <000400050006> Tj"
     assert_equal 1, page.scan(" re S").size
   end
@@ -451,7 +451,7 @@ class KumihanCLITest < Minitest::Test
              'font-weight: normal; background-color: #f00">1</h1>'
     page = pdf_page_contents(render_html(source)).first
 
-    assert_match(/1 0 0 rg 76 691\.6 40 24\.4 re f Q\nq 2 w .* re S Q\nBT .* 81 699 Td/, page)
+    assert_match(/1 0 0 rg 75\.75 692\.35 39\.5 23\.9 re f Q\nq 1\.5 w .* re S Q\nBT .* 80\.5 699\.5 Td/, page)
   end
 
   def test_html_paints_the_background_of_each_paragraph_fragment
@@ -489,8 +489,8 @@ class KumihanCLITest < Minitest::Test
     HTML
 
     page = pdf_page_contents(pdf).first
-    assert_includes page, "q 0.8 0.8 0.8 RG\nq 1 w 72.5 696.1 49 23.4 re S Q\nQ\nBT"
-    assert_includes page, "122 695.6 50 24.4 re S"
+    assert_includes page, "q 0.8 0.8 0.8 RG\nq 0.75 w 72.38 696.48 49.25 23.15 re S Q\nQ\nBT"
+    assert_includes page, "122 696.1 50 23.9 re S"
     assert_equal 1, page.scan(" RG").size
   end
 
@@ -504,7 +504,7 @@ class KumihanCLITest < Minitest::Test
 
     assert_includes page, "q 0.8 0.8 0.8 rg 72 719 100 1 re f Q"
     assert_includes page, "q 0.8 0.8 0.8 rg 72 717 100 1 re f Q"
-    assert_includes page, "q 0 0 0 rg 170 694.6 2 25.4 re f Q"
+    assert_includes page, "q 0 0 0 rg 170.5 694.6 1.5 25.4 re f Q"
     assert_includes page, "76 701 Td <0001> Tj"
   end
 

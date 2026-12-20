@@ -3,6 +3,13 @@
 require "test_helper"
 
 class KumihanPageTest < Minitest::Test
+  def test_line_width_preserves_pdf_points
+    page = Kumihan::Page.new
+    page.line_width(1)
+
+    assert_includes page.content_stream.to_pdf_object, "1 w"
+  end
+
   def test_has_a4_portrait_size_by_default
     page = Kumihan::Page.new
 

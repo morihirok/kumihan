@@ -3,6 +3,14 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_relative_container_without_displacement_keeps_normal_flow
+    html = "<div><p>1</p></div>"
+    expected = Kumihan.render(html, font_path:)
+    css = "div { position:relative; top:0; right:0px }"
+    assert_equal expected, Kumihan.render(html, font_path:, css:)
+    assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:, css: "div { position:relative; top:1pt }") }
+  end
+
   def test_browser_defaults_give_fragments_a_body_and_natural_paragraph_spacing
     html = "<p>1<br>2</p>"
     pdf = Kumihan.render(html, font_path:, html_defaults: :browser)

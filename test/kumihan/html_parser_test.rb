@@ -3,6 +3,23 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_inline_cell_divs_share_a_line_but_block_divs_keep_their_breaks
+    table = parser.parse(<<~HTML).first
+      <style>.inline {display:inline}</style>
+      <table><tr><td>A<div class="inline">B</div> <div class="inline"><b>C</b></div>
+      <div>D</div>E</td></tr></table>
+    HTML
+    assert_equal "AB C\nD\nE", table.rows.first.first.text.to_s
+  end
+
+  def test_collapsed_table_ignores_radius_and_preserves_zero_transparent_borders
+    table = "<table><tr><td>1</td></tr></table>"
+    css = "table { border-collapse:collapse; border-radius:3px } td { border:0px solid transparent }"
+    cell = parser.parse("<style>#{css}</style>#{table}").first.rows.first.first
+    assert(cell.edges.values.all? { |edge| edge.first.zero? })
+    assert_raises(Kumihan::Error) { parser.parse('<div style="border-radius:3px">1</div>') }
+  end
+
   def test_zero_spacing_reset_is_neutral_on_inline_text_and_row_groups
     html = "<table><tbody><tr><td><strong>1</strong> <span>2</span></td></tr></tbody></table>"
     table = parser.parse("<style>* { margin:0; padding:0 }</style>#{html}").first

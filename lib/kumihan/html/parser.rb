@@ -217,7 +217,9 @@ module Kumihan
 
         return parse_rows(element) if row_content?(element)
 
-        style = @policy.filter(@resolver.resolve(element), PARAGRAPH_STYLE_KEYS, "div")
+        style = @resolver.resolve(element)
+        style = style.except(:position, :top, :right) if style[:position] == "relative"
+        style = @policy.filter(style, PARAGRAPH_STYLE_KEYS, "div")
         children = flow_blocks(element, FLOW_BLOCKS, style.slice(*INHERITED_KEYS))
         wrap_container(children, style)
       end
@@ -348,7 +350,7 @@ module Kumihan
       def table_style(element)
         style = @resolver.resolve(element, presentation: percentage_width(element))
         allowed = [*PAGE_BREAK_KEYS, *INHERITED_KEYS, :width, :border_collapse]
-        allowed.concat(CELL_EDGE_KEYS) if style[:border_collapse]
+        allowed.concat(CELL_EDGE_KEYS, [:border_radius]) if style[:border_collapse]
         @policy.filter(style, allowed, "table").except(*INHERITED_KEYS)
       end
 
@@ -507,7 +509,10 @@ module Kumihan
       end
 
       def text_block?(node)
-        node.is_a?(REXML::Element) && (node.name == "div" || PARAGRAPH_TAGS.include?(node.name))
+        return false unless node.is_a?(REXML::Element)
+        return @resolver.resolve(node)[:display] != "inline" if node.name == "div"
+
+        PARAGRAPH_TAGS.include?(node.name)
       end
 
       def block_chunk_text(nodes)
@@ -631,6 +636,8 @@ module Kumihan
       end
 
       def inline_element(element)
+        return styled_inline(element) if element.name == "div" && @resolver.resolve(element)[:display] == "inline"
+
         case element.name
         when "span", "label", "small", *INLINE_FACES.keys then styled_inline(element)
         when "a" then link_text(element)
@@ -660,7 +667,8 @@ module Kumihan
 
       def inline_properties(element)
         style = @resolver.resolve(element)
-        return @policy.filter(style, INHERITED_KEYS + [:nowrap], "span") if element.name == "span"
+        style = style.except(:display) if style[:display] == "inline"
+        return @policy.filter(style, INHERITED_KEYS + [:nowrap], element.name) if %w[span div].include?(element.name)
 
         @policy.filter(@resolver.specified(element), %i[size text_transform], element.name)
         style.slice(:size)

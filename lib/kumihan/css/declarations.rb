@@ -114,13 +114,17 @@ module Kumihan
       end
 
       def apply_box(style, property, value)
-        return style[:height] = points(property, value, allow_zero: true) if property == "height"
+        return apply_dimension(style, property, value) if %w[height border-radius].include?(property)
         return style[:background] = background(value) if %w[background background-color].include?(property)
         return style[:border_color] = hex_color(value) if property == "border-color"
         return style[:display] = display_value(value) if property == "display"
         return style[EDGE_KEYS.fetch(property)] = edge_border(value) if EDGE_KEYS.key?(property)
 
         apply_layout(style, property, value)
+      end
+
+      def apply_dimension(style, property, value)
+        style[property.tr("-", "_").to_sym] = points(property, value, allow_zero: true)
       end
 
       def bold_weight(value)
@@ -131,16 +135,18 @@ module Kumihan
       end
 
       def display_value(value)
-        return value if %w[inline-block table-header-group table-row-group].include?(value)
+        return value if %w[inline inline-block table-header-group table-row-group].include?(value)
 
-        raise Unsupported, "display must be inline-block, table-header-group or table-row-group"
+        raise Unsupported, "Unsupported display: #{value}"
       end
 
       def edge_border(value)
         return [0, "solid", nil].freeze if %w[none 0].include?(value)
 
         width, pattern, color = border_parts(value.split)
-        [border_width(width), pattern, color && hex_color(color)].freeze
+        points = border_width(width)
+        color = nil if points.zero? && color == "transparent"
+        [points, pattern, color && hex_color(color)].freeze
       end
 
       def border_width(width)
@@ -154,7 +160,7 @@ module Kumihan
 
       def border_parts(parts)
         pattern = parts.find { |part| %w[solid double].include?(part) }
-        color = parts.find { |part| part.start_with?("#") }
+        color = parts.find { |part| part.match?(/\A(?:#|transparent\z)/) }
         width = parts - [pattern, color]
         unless pattern && width.one? && parts.size == (color ? 3 : 2)
           raise Unsupported, "Expected border width, solid or double and optional hex color"

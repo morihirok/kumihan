@@ -372,7 +372,7 @@ a minimum of 1px (0.75pt). For example, at normal zoom a 1pt border occupies
 | `br` | Ends the current text line. A trailing break does not add another line; consecutive breaks preserve blank lines. |
 | `hr` | Horizontal rule in block flow. Defaults to a 1px top border with 6pt vertical margins. |
 | `label` | Inline text, without form controls. |
-| `div` in a heading or table cell | Starts a separate line using the surrounding text style. |
+| `div` in a heading or table cell | Starts a separate line unless styled with `display: inline`. |
 | `strong` or `b`, `em` or `i` | Bold uses a supplied font or a synthetic stroke. Italic falls back to regular. The innermost face wins when nested. |
 | `a` | Renders its contents without adding a clickable link or fetching the URL. |
 | `small` | Defaults to 80% of the surrounding font size, on the same baseline |
@@ -420,7 +420,8 @@ wrappers around rows are not supported.
 - **Shared borders:** Set `border-collapse: collapse` on tables with matching
   column spans across rows. Cells then default to 1px padding and no border.
   Adjacent cells share the wider stroke; double wins a tie over solid.
-  Table borders apply to the perimeter.
+  Table borders apply to the perimeter. A single-length `border-radius`
+  has no effect in this mode. Zero-width borders can use `transparent`.
 
 Header cells default to centered text unless alignment is specified or inherited.
 Body cells default to left alignment.

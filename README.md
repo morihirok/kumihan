@@ -293,6 +293,9 @@ For headings and paragraphs, percentage widths use the available layout
 width. Horizontal `auto` margins share the space left after width, padding,
 borders, and fixed margins. Use one to four values for `margin` and `padding`
 in CSS order (top, right, bottom, left), or set a side such as `padding-left`.
+Use `box-sizing: border-box` on a div or paragraph to include padding and
+borders in its declared width. Margins remain outside the box.
+
 Use `border: solid 1px #ccc`, individual edges, or `border: 0` to remove a border.
 
 | Element | Supported styles and behavior |

@@ -17,14 +17,13 @@ module Kumihan
       attr_reader :width, :background, :edges, :border_color
 
       def initialize(width:, **style)
-        @width = width
         @border = nonnegative_points(style.fetch(:border, 0), "Border")
         @edges = style.slice(*EDGE_KEYS).freeze
         @border_color = style[:border_color]
         @background = style[:background]
         @padding = sides(style, :padding)
         @margin = sides(style, :margin)
-        @width ||= remaining_width(style.fetch(:available_width))
+        @width = content_width(width, style)
         distribute_margins(style[:available_width]) if @margin.value?(:auto)
       end
 
@@ -46,6 +45,13 @@ module Kumihan
       end
 
       private
+
+      def content_width(width, style)
+        return remaining_width(style.fetch(:available_width)) unless width
+        return width unless style[:box_sizing] == "border-box"
+
+        width - inner(:left) - inner(:right)
+      end
 
       def sides(style, property)
         SIDES.to_h do |side|

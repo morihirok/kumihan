@@ -151,7 +151,10 @@ module Kumihan
       def paragraph_style(paragraph, font_size)
         style = paragraph.style.except(:size, *Parser::PAGE_BREAK_KEYS)
         width = resolve_length(style[:width], @width)
-        width ||= Layout::Box.new(**style, width: nil, available_width: @width).width if @nested
+        if @nested || style[:box_sizing] == "border-box"
+          width = Layout::Box.new(**style, width:, available_width: @width).width
+        end
+        style.delete(:box_sizing)
         style[:width] = width || @width
         style[:line_height] = resolve_length(style[:line_height], font_size)
         style[:available_width] = @width

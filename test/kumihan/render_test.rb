@@ -228,6 +228,17 @@ class KumihanRenderTest < Minitest::Test
     refute_includes page, "re S"
   end
 
+  def test_border_box_width_includes_padding_and_borders
+    html = <<~HTML
+      <div style="box-sizing: border-box; width: 100%; padding: 5pt; border: 1pt solid">
+        <p style="box-sizing: border-box; width: 100%; padding: 2pt; text-align: right">書</p>
+      </div>
+    HTML
+    page = pdf_page_contents(Kumihan.render(html, font_path:, width: 100)).first
+    assert_includes page, "152 700 Td"
+    assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:, width: 10) }
+  end
+
   private
 
   def document

@@ -23,7 +23,8 @@ module Kumihan
       CELL_PADDING_KEYS = Css::Declarations::PADDING_KEYS.values.freeze
       PARAGRAPH_STYLE_KEYS = (INHERITED_KEYS + CELL_EDGE_KEYS + CELL_PADDING_KEYS +
                               Css::Declarations::MARGIN_KEYS.values +
-                              %i[width background border_color page_break_before page_break_after avoid_break]).freeze
+                              %i[width box_sizing background border_color page_break_before page_break_after
+                                 avoid_break]).freeze
       Container = Data.define(:children, :style)
       Image = Data.define(:source, :width, :height, :style)
       Paragraph = Data.define(:tag, :text, :style)

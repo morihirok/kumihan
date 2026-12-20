@@ -2,6 +2,8 @@
 
 ### Added
 
+- Support border-box sizing for text blocks and divs.
+
 - Align pairs of report items with opposing floats or a right-anchored label.
 
 - Lay out inline-block text, span offsets and images alongside text in paragraphs.

@@ -27,7 +27,7 @@ module Kumihan
       end
 
       def right_float?(node)
-        row_tag?(node) && resolve_style(node)[:float] == "right"
+        row_tag?(node) && @resolver.resolve(node)[:float] == "right"
       end
 
       def aligned_children(element)
@@ -35,7 +35,7 @@ module Kumihan
 
         first, second = element.elements.to_a
 
-        style = resolve_style(element)
+        style = @resolver.resolve(element)
         left, right = right_float?(first) ? [second, first] : [first, second]
         return unless right_float?(right) || anchored?(style, right)
 
@@ -50,14 +50,14 @@ module Kumihan
       end
 
       def anchored?(style, node)
-        child = resolve_style(node)
+        child = @resolver.resolve(node)
         style[:position] == "relative" && child[:position] == "absolute" && child[:right]
       end
 
       def aligned_pair(left, right)
-        left_style = resolve_style(left)
+        left_style = @resolver.resolve(left)
         left_style = left_style.except(:float) if left_style[:float] == "left"
-        right_style = resolve_style(right)
+        right_style = @resolver.resolve(right)
         floating = right_float?(right)
         stacked = !floating && !right_style.key?(:top)
         right_style = floating ? right_style.except(:float) : right_style.except(:position, :right, :top)
@@ -82,7 +82,7 @@ module Kumihan
           next mixed_image?(element) if child.name == "img"
           next false unless row_tag?(child)
 
-          style = resolve_style(child)
+          style = @resolver.resolve(child)
           style[:display] == "inline-block" || (child.name == "span" && style.key?(:margin_left))
         end
       end
@@ -96,7 +96,7 @@ module Kumihan
       end
 
       def parse_rows(element)
-        style = @policy.filter(resolve_style(element), PARAGRAPH_STYLE_KEYS, element.name)
+        style = @policy.filter(@resolver.resolve(element), PARAGRAPH_STYLE_KEYS, element.name)
         rows = element.children.slice_after { |node| node.is_a?(REXML::Element) && node.name == "br" }
         lines = rows.filter_map { |nodes| parse_row_items(nodes, style) }
         return [] if lines.empty?
@@ -125,7 +125,7 @@ module Kumihan
         Paragraph.new("p", text, inherited) unless text.empty?
       end
 
-      def row_paragraph(node, style = resolve_style(node))
+      def row_paragraph(node, style = @resolver.resolve(node))
         tag(node, allowed_attributes: STYLE_ATTRIBUTES)
         style = style.except(:display) if style[:display] == "inline-block"
         style = @policy.filter(style, PARAGRAPH_STYLE_KEYS, node.name)

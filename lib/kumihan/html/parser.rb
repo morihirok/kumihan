@@ -2,8 +2,7 @@
 
 require "rexml/document"
 require_relative "row_parser"
-require_relative "../css/defaults"
-require_relative "../css/stylesheet"
+require_relative "style_resolver"
 require_relative "../layout/inline_text"
 
 module Kumihan
@@ -18,7 +17,7 @@ module Kumihan
                            "&cent;" => 162, "&copy;" => 169, "&reg;" => 174 }.freeze
       INLINE_FACES = { "strong" => :bold, "b" => :bold, "em" => :italic, "i" => :italic }.freeze
       MARKUP_TOKEN = /<!--.*?-->|<!\[CDATA\[.*?\]\]>|<(?:"[^"]*"|'[^']*'|[^<>"'])*>/m
-      INHERITED_KEYS = %i[size line_height align color bold letter_spacing word_break overflow_wrap].freeze
+      INHERITED_KEYS = StyleResolver::INHERITED_KEYS
       CELL_STYLE_KEYS = [*INHERITED_KEYS, :vertical_align, :height, :width, :background, :padding, :border,
                          :border_color].freeze
       CELL_EDGE_KEYS = Css::Declarations::EDGE_KEYS.values.freeze
@@ -46,8 +45,6 @@ module Kumihan
       end
 
       def parse(source)
-        @styles = {}.compare_by_identity
-        @elements = {}.compare_by_identity
         source = normalize_source(source)
         blocks = parse_markup(source)
         raise Error, "HTML input must contain a report block" if blocks.empty?
@@ -57,6 +54,8 @@ module Kumihan
         raise Error, "Invalid HTML fragment: #{e.message.lines.first&.strip}"
       rescue EncodingError => e
         raise Error, "Invalid HTML encoding: #{e.message}"
+      ensure
+        @resolver = nil
       end
 
       private
@@ -103,7 +102,8 @@ module Kumihan
         styles, content = children(root).partition { |element| element.name == "style" }
         sources = (head_styles + styles).map { |element| stylesheet_text(element) }
         sources.unshift(external_stylesheet) unless @external_css.nil?
-        @stylesheet = Css::Stylesheet.new(sources, policy: @policy, declarations: @declarations)
+        sheet = Css::Stylesheet.new(sources, policy: @policy, declarations: @declarations)
+        @resolver = StyleResolver.new(sheet, base_size: @base_size)
         parse_siblings(content)
       end
 
@@ -125,34 +125,6 @@ module Kumihan
         raise Error, "<style> must contain CSS text" unless element.children.all?(REXML::Text)
 
         element.texts.map(&:value).join
-      end
-
-      def resolve_style(element, presentation: {})
-        return {} unless css_element(element)
-
-        inherited = resolve_style(element.parent).slice(*INHERITED_KEYS)
-        own = @styles[element] ||= @stylesheet.resolve(css_element(element), inline: element.attributes["style"])
-        computed_style(element.name, inherited, presentation, own)
-      end
-
-      def computed_style(tag, inherited, presentation, own)
-        defaults = Css::Defaults.for(tag, inherited, @base_size)
-        style = inherited.merge(defaults, presentation, own)
-        resolve_font_size(style, inherited)
-        Css::Defaults.apply_margins(tag, style, @base_size)
-        style.freeze
-      end
-
-      def resolve_font_size(style, inherited)
-        style[:size] = style[:size].points(inherited.fetch(:size, @base_size)) if style[:size].is_a?(Relative)
-      end
-
-      def css_element(element)
-        return unless element.is_a?(REXML::Element) && !element.is_a?(REXML::Document) && element.name != "fragment"
-
-        @elements[element] ||= Css::Selector::Element.new(
-          element.name, element.attributes["id"], element.attributes["class"].to_s.split, css_element(element.parent)
-        )
       end
 
       def normalize_source(source)
@@ -196,7 +168,7 @@ module Kumihan
       def parse_image(element)
         tag(element, allowed_attributes: [*STYLE_ATTRIBUTES, "src", "alt", "width", "height"])
         keys = [*INHERITED_KEYS, *PAGE_BREAK_KEYS, :max_width, :max_height]
-        image_style = @policy.filter(resolve_style(element), keys, "img")
+        image_style = @policy.filter(@resolver.resolve(element), keys, "img")
         source = element.attributes["src"]
         raise Error, "Expected an empty img with src" if source.to_s.empty? || !element.children.empty?
 
@@ -219,7 +191,7 @@ module Kumihan
 
         return parse_rows(element) if row_content?(element)
 
-        style = @policy.filter(resolve_style(element), PARAGRAPH_STYLE_KEYS, "div")
+        style = @policy.filter(@resolver.resolve(element), PARAGRAPH_STYLE_KEYS, "div")
         children = flow_blocks(element, FLOW_BLOCKS, style.slice(*INHERITED_KEYS))
         wrap_container(children, style)
       end
@@ -236,7 +208,7 @@ module Kumihan
 
         return paragraph_blocks(element) unless element.elements["p"]
 
-        style = @policy.filter(resolve_style(element), PARAGRAPH_STYLE_KEYS, "p")
+        style = @policy.filter(@resolver.resolve(element), PARAGRAPH_STYLE_KEYS, "p")
         flow_blocks(element, ["p"], box_style(style))
       end
 
@@ -257,11 +229,11 @@ module Kumihan
       end
 
       def parse_list(element)
-        @policy.filter(resolve_style(element), INHERITED_KEYS, "ul")
+        @policy.filter(@resolver.resolve(element), INHERITED_KEYS, "ul")
         children(element).map do |item|
           raise Error, "Expected <li> inside <ul>" unless tag(item, allowed_attributes: STYLE_ATTRIBUTES) == "li"
 
-          style = @policy.filter(resolve_style(item), PARAGRAPH_STYLE_KEYS, "li")
+          style = @policy.filter(@resolver.resolve(item), PARAGRAPH_STYLE_KEYS, "li")
           parts = item.children.flat_map { |node| inline_node(node) }
           Paragraph.new("li", normalize_parts(["\u2022 ", *parts]), box_style(style))
         end
@@ -276,13 +248,13 @@ module Kumihan
       def paragraph_blocks(element)
         return image_blocks(element) if image_paragraph?(element)
 
-        style = @policy.filter(resolve_style(element), PARAGRAPH_STYLE_KEYS, element.name)
+        style = @policy.filter(@resolver.resolve(element), PARAGRAPH_STYLE_KEYS, element.name)
 
         [Paragraph.new(element.name, inline_text(element), box_style(style))]
       end
 
       def image_blocks(element)
-        style = @policy.filter(resolve_style(element), PARAGRAPH_STYLE_KEYS, element.name)
+        style = @policy.filter(@resolver.resolve(element), PARAGRAPH_STYLE_KEYS, element.name)
         wrap_container([parse_image(children(element).first)], style)
       end
 
@@ -325,7 +297,7 @@ module Kumihan
         rows, footer = table_row_groups(sections)
         header = section ? parse_header(section) : implicit_header(rows)
         rows = parse_body_rows(rows, footer)
-        repeat_header = !section || resolve_style(section)[:display] != "table-row-group"
+        repeat_header = !section || @resolver.resolve(section)[:display] != "table-row-group"
         build_table(header, rows, table_style(element), repeat_header:)
       end
 
@@ -344,7 +316,7 @@ module Kumihan
       end
 
       def table_style(element)
-        style = resolve_style(element, presentation: percentage_width(element))
+        style = @resolver.resolve(element, presentation: percentage_width(element))
         @policy.filter(style, [*PAGE_BREAK_KEYS, *INHERITED_KEYS, :width], "table")
 
         style.slice(:width, *PAGE_BREAK_KEYS)
@@ -409,7 +381,7 @@ module Kumihan
         name = tag(element, allowed_attributes: attributes)
         vertical_alignment(element) if name == "tr"
 
-        @policy.filter(resolve_style(element), INHERITED_KEYS + extra_styles, name)
+        @policy.filter(@resolver.resolve(element), INHERITED_KEYS + extra_styles, name)
         name
       end
 
@@ -428,10 +400,10 @@ module Kumihan
       end
 
       def resolved_cell_style(cell)
-        style = resolve_style(cell, presentation: cell_alignment(cell).merge(percentage_width(cell)))
+        style = @resolver.resolve(cell, presentation: cell_alignment(cell).merge(percentage_width(cell)))
         style = @policy.filter(style, CELL_STYLE_KEYS + CELL_EDGE_KEYS + CELL_PADDING_KEYS, "table cell")
 
-        row_edges = resolve_style(cell.parent).slice(*CELL_EDGE_KEYS)
+        row_edges = @resolver.resolve(cell.parent).slice(*CELL_EDGE_KEYS)
         box_style(row_edges.merge(style))
       end
 
@@ -631,7 +603,7 @@ module Kumihan
       def styled_inline(element)
         tag(element, allowed_attributes: STYLE_ATTRIBUTES)
         style = inline_properties(element)
-        parent_size = resolve_style(element.parent).fetch(:size, @base_size)
+        parent_size = @resolver.resolve(element.parent).fetch(:size, @base_size)
         scale = style.fetch(:size, parent_size).fdiv(parent_size)
         face = INLINE_FACES[element.name]
         parts = element.children.flat_map { |node| inline_node(node) }
@@ -640,10 +612,10 @@ module Kumihan
       end
 
       def inline_properties(element)
-        style = resolve_style(element)
+        style = @resolver.resolve(element)
         return @policy.filter(style, INHERITED_KEYS + [:nowrap], "span") if element.name == "span"
 
-        @policy.filter(@styles.fetch(element), [:size], element.name)
+        @policy.filter(@resolver.specified(element), [:size], element.name)
         style.slice(:size)
       end
 

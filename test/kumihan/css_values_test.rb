@@ -3,6 +3,13 @@
 require "test_helper"
 
 class KumihanCssValuesTest < Minitest::Test
+  def test_percentage_margins_use_parent_content_width_on_both_axes
+    html = '<div style="width: 120pt"><p style="margin: 5% 0% 10% 15%">1</p><p>2</p></div>'
+    expected = html.sub("5% 0% 10% 15%", "6pt 0 12pt 18pt")
+
+    assert_equal render(expected), render(html)
+  end
+
   def test_css_borders_snap_to_whole_pixels_after_zoom
     css = Kumihan::Css::Declarations.new(zoom: 2)
     style = css.parse("border: 1pt solid; border-top: 0.1px solid; border-right: 0pt solid; padding: 1pt")

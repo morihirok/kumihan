@@ -55,6 +55,7 @@ module Kumihan
       def draw(elements, x:, y:, size: 12)
         previous = nil
         elements.each do |element|
+          element = resolve_margins(element)
           top = flow_top(previous, element, y)
           block = without_vertical_margins(element)
           top = @writer.new_content_page if move_together?(block, x:, y: top, size:)
@@ -73,6 +74,14 @@ module Kumihan
       end
 
       private
+
+      def resolve_margins(element)
+        margins = element.style.slice(:margin, *Css::Declarations::MARGIN_KEYS.values)
+        return element unless margins.values.any?(Parser::Relative)
+
+        resolved = margins.transform_values { |value| resolve_length(value, @width) }
+        element.with(style: element.style.merge(resolved))
+      end
 
       def move_together?(element, x:, y:, size:)
         return false if @probing || !element.style[:avoid_break] || y >= @writer.content_top

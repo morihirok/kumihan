@@ -93,6 +93,7 @@ module Kumihan
       end
 
       def measure_item(item, size)
+        item = resolve_margins(item)
         return measure_column(item, size) if item.is_a?(Parser::Container)
 
         if item.is_a?(Parser::Image)

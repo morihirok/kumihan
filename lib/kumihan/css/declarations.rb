@@ -211,6 +211,9 @@ module Kumihan
 
       def spacing(property, value)
         return :auto if value == "auto" && %w[margin-left margin-right].include?(property)
+        if MARGIN_KEYS.key?(property) && value.end_with?("%")
+          return relative(value.delete_suffix("%"), 100, allow_zero: true)
+        end
 
         value == "0" ? 0.0 : points(property, value, allow_zero: true)
       end
@@ -222,10 +225,11 @@ module Kumihan
         relative(value.delete_suffix("%"), 100)
       end
 
-      def relative(value, scale)
+      def relative(value, scale, allow_zero: false)
         raise Unsupported, "Invalid relative CSS length" unless value.match?(/\A[+-]?(?:\d+|\d*\.\d+)\z/)
 
         number = value.to_f / scale
+        return 0 if allow_zero && number.zero?
         raise Error, "Relative CSS length must be positive" unless number.positive? && number.finite?
 
         Relative.new(number)

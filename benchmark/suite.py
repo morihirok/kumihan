@@ -60,7 +60,8 @@ def current_reference():
     manifest = ROOT / "reference.json"
     if not manifest.exists() or load(manifest)["inputs"] != inputs() or load(manifest)["files"] != fingerprints():
         sys.exit("Missing or changed reference inputs: run compatibility:reference")
-    return digest(manifest.read_bytes() + Path("benchmark/compare.py").read_bytes())
+    return digest(manifest.read_bytes() + Path("benchmark/compare.py").read_bytes() +
+                  Path("benchmark/render.rb").read_bytes())
 
 
 def run(folder, selected):

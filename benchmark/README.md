@@ -32,7 +32,9 @@ Compare engines separately. The reference wrapper sets A4, 12.7 mm margins,
 12 pt text, zero block margins and explicit fixed table styling. Both browsers
 use the same font file; Qt loads it as a system font for text extraction.
 The Debian wkhtmltopdf build may shrink content differently from patched Qt.
-Version, case, font and PDF fingerprints are recorded under tmp.
+The Ruby driver mirrors the supported heading sizes, margin reset, table width, cell padding
+and border rules. Changing that driver starts a new comparison series; archive
+initial.json before running a new series. Version, case, font and PDF fingerprints are recorded under tmp.
 
 - Rates count cases, including failures. Missing/extra are differences in
   non-whitespace character counts, including repeated headers. They flag

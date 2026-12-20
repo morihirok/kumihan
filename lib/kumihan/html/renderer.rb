@@ -50,13 +50,19 @@ module Kumihan
         scaled = base * @zoom
         parser = Parser.new(base_size: scaled, zoom: @zoom, **parser_options)
         elements = parser.parse(source)
-        return draw(elements, x:, y:, size: scaled) unless parser.page_rule
+        @page_rule = parser.page_rule
+        return draw(elements, x:, y:, size: scaled) unless @page_rule
 
-        @writer.draw_print_document(parser.page_rule, size: scaled) do |left, top, width|
+        draw_print_blocks(elements, scaled)
+      end
+
+      def draw_print_blocks(elements, scaled)
+        @writer.draw_print_document(@page_rule, size: scaled) do |left, top, width|
           @width = width
           draw(elements, x: left, y: top, size: scaled)
         end
       end
+      private :draw_print_blocks
 
       def draw(elements, x:, y:, size: 12)
         previous = nil
@@ -187,7 +193,7 @@ module Kumihan
         style[:width] = box.width
         style[:word_limit] = word_limit(box, x) if x && width
         style.delete(:box_sizing)
-        style[:line_height] = resolve_length(style[:line_height], font_size)
+        style[:line_height] = line_pitch(style[:line_height], font_size)
         style[:available_width] = @width
         style
       end
@@ -239,7 +245,14 @@ module Kumihan
       end
 
       def cell_line_height(cell, size)
-        resolve_length(cell.line_height, cell.font_size || size)
+        line_pitch(cell.line_height, cell.font_size || size)
+      end
+
+      def line_pitch(value, size)
+        return resolve_length(value, size) if value || !@page_rule
+
+        pixel = Length::UNITS.fetch("px") * @zoom
+        [size, (size * 1.2 / pixel).round * pixel].max
       end
 
       def resolve_columns(table)

@@ -3,6 +3,7 @@
 require "rexml/document"
 require_relative "row_parser"
 require_relative "collapsed_borders"
+require_relative "print_body"
 require_relative "style_resolver"
 require_relative "../layout/inline_text"
 
@@ -59,7 +60,7 @@ module Kumihan
       rescue EncodingError => e
         raise Error, "Invalid HTML encoding: #{e.message}"
       ensure
-        @resolver = nil
+        @resolver = @print_body = nil
       end
 
       private
@@ -110,7 +111,14 @@ module Kumihan
         sheet = Css::Stylesheet.new(sources, policy: @policy, declarations: @declarations)
         @page_rule = sheet.page_rule
         @resolver = StyleResolver.new(sheet, base_size: @base_size)
-        parse_siblings(content)
+        document_blocks(root, content)
+      end
+
+      def document_blocks(root, content)
+        return parse_siblings(content) unless @page_rule && root.name == "body"
+
+        @print_body = PrintBody.new(@resolver.resolve(root), zoom: @zoom, standards: @standards)
+        @print_body.wrap(parse_siblings(content))
       end
 
       def external_stylesheet
@@ -140,7 +148,7 @@ module Kumihan
         raise Error, "HTML input must be valid UTF-8" unless source.valid_encoding?
 
         source = source.sub(/\A(?:\s*<!--.*?-->)+/m, "")
-        source = source.sub(/\A\s*<!doctype\s+html\s*>(?=\s*<(?:html|head|body)(?:\s|>))/i, "")
+        @standards = !source.sub!(/\A\s*<!doctype\s+html\s*>(?=\s*<(?:html|head|body)(?:\s|>))/i, "").nil?
         raise Error, "Unsupported doctype, processing instruction, or ERB" if source.match?(/<!DOCTYPE|<\?|<%/i)
 
         normalize_void_elements(source)
@@ -266,7 +274,9 @@ module Kumihan
         style = @policy.filter(@resolver.resolve(element), PARAGRAPH_STYLE_KEYS, element.name)
 
         text = element.elements["div"] ? block_text(element) : inline_text(element)
-        [Paragraph.new(element.name, text, box_style(style))]
+        paragraph = Paragraph.new(element.name, text, box_style(style))
+        @print_body&.record_first(paragraph, @resolver.specified(element))
+        [paragraph]
       end
 
       def image_blocks(element)

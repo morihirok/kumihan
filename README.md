@@ -230,6 +230,13 @@ of the API defaults or overrides. Configure paper dimensions in Ruby;
 `size: A4` requires A4 portrait. With an embedded font, `@bottom-left`,
 `@bottom-center` and `@bottom-right` accept `content` with quoted strings,
 `counter(page)` and `counter(pages)`. Set `font-size` on `@page` for the footer.
+With this rule an explicit `body` adds an 8px default inset inside the page
+area. Use `body { margin: 0 }` to remove it. Without an HTML doctype the
+first paragraph or heading loses its default top margin at the body edge.
+HTML fragments without a body do not add this inset.
+With `@page`, the default paragraph and table line height is rounded to
+the nearest CSS pixel, never below the font size. Explicit line heights
+retain fractional precision.
 
 Screen-only media
 blocks (`@media screen` or `@media only screen`, optionally with simple

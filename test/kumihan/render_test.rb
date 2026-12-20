@@ -3,6 +3,12 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_draws_horizontal_rule_between_blocks
+    html = '<div><p>1</p><hr style="margin:0"><p>2</p></div>'
+    page = pdf_page_contents(Kumihan.render(html, font_path:, css: "p {margin:0}", width: 90)).first
+    assert_match(/<0001> Tj.*72 704\.85 90 0\.75 re f.*<0002> Tj/m, page)
+  end
+
   def test_centers_div_and_restores_outer_flow
     html = <<~HTML
       <div style="width: 50%; margin: 0 auto; padding: 4pt; border: 1pt solid; background-color: #eeeeee">

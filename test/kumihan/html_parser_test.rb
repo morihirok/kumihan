@@ -3,6 +3,13 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_preserves_heading_blocks_and_inline_labels
+    heading, paragraph = parser.parse("<h2><div>Title</div><small>Code</small></h2><p><label>Qty</label> 3</p>")
+
+    assert_equal "Title\nCode", heading.text.to_s
+    assert_equal "Qty 3", paragraph.text
+  end
+
   def test_preserves_loose_div_text_around_blocks
     blocks = parser.parse(<<~HTML)
       <div style="font-size: 14pt">

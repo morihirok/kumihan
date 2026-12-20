@@ -179,7 +179,7 @@ Palette PNGs and color-key transparency are not supported.
 Pass a UTF-8 HTML fragment or an XML-compatible document with a `body`.
 An optional `head` may contain `style`, `title`, and `meta`.
 
-- Close all non-void tags. Both `br` and `meta` accept self-closing forms.
+- Close all non-void tags. `br`, `hr`, `img` and `meta` accept either void or self-closing syntax.
 - Use XML character references or `&nbsp;`, `&yen;`, `&euro;`, `&pound;`, `&cent;`, `&copy;`, `&reg;`. For other named
   references, use the Unicode character or a numeric reference instead.
 - Provide CSS separately, embed a top-level `style` block, or use inline styles.
@@ -332,6 +332,9 @@ a minimum of 1px (0.75pt). For example, at normal zoom a 1pt border occupies
 | `ul`, `li` | Flat lists of inline content. Each item starts with a bullet (U+2022), which the font must cover. |
 | `h1` to `h6`, `p` | Text properties, content width, margins, padding, borders, and background color. |
 | `br` | Explicit line break |
+| `hr` | Horizontal rule in block flow. Defaults to a 1px top border with 6pt vertical margins. |
+| `label` | Inline text, without form controls. |
+| `div` in a heading or table cell | Starts a separate line using the surrounding text style. |
 | `strong` or `b`, `em` or `i` | Bold uses a supplied font or a synthetic stroke. Italic falls back to regular. The innermost face wins when nested. |
 | `a` | Renders its contents without adding a clickable link or fetching the URL. |
 | `small` | Defaults to 80% of the surrounding font size, on the same baseline |

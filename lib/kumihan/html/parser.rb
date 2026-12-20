@@ -10,7 +10,7 @@ module Kumihan
     # Converts an XML-compatible HTML fragment into report elements.
     class Parser
       PARAGRAPH_TAGS = %w[h1 h2 h3 h4 h5 h6 p].freeze
-      FLOW_BLOCKS = %w[div table ul img].concat(PARAGRAPH_TAGS).freeze
+      FLOW_BLOCKS = %w[div table ul img hr].concat(PARAGRAPH_TAGS).freeze
       STYLE_ATTRIBUTES = %w[style class id].freeze
       XML_CHARACTER_REFERENCES = %w[&amp; &apos; &gt; &lt; &quot;].freeze
       NAMED_REFERENCES = { "&nbsp;" => 160, "&yen;" => 165, "&euro;" => 8364, "&pound;" => 163,
@@ -143,7 +143,7 @@ module Kumihan
       def normalize_void_elements(source)
         # Scan whole tokens so markup-like text in comments, CDATA, or attributes stays untouched.
         source.gsub(MARKUP_TOKEN) do |token|
-          if token.match?(/\A<(?:br|meta|img)(?=[\s>])/) && !token.end_with?("/>")
+          if token.match?(/\A<(?:br|meta|img|hr)(?=[\s>])/) && !token.end_with?("/>")
             "#{token.delete_suffix(">")}/>"
           else
             token
@@ -157,12 +157,20 @@ module Kumihan
         name = tag(element, allowed_attributes: block_attributes(element))
         case name
         when "div" then parse_container(element)
+        when "hr" then [horizontal_rule(element)]
         when "ul" then parse_list(element)
-        when "p" then parse_paragraph_flow(element)
-        when *PARAGRAPH_TAGS then paragraph_blocks(element)
+        when *PARAGRAPH_TAGS then parse_paragraph_flow(element)
         when "table" then [parse_table(element)]
         else raise Error, "Unsupported HTML block <#{element.name}>"
         end
+      end
+
+      def horizontal_rule(element)
+        raise Error, "Expected an empty hr" unless element.children.empty?
+
+        style = @policy.filter(@resolver.resolve(element), PARAGRAPH_STYLE_KEYS, "hr")
+        defaults = { border_top: [Length::UNITS.fetch("px"), "solid", nil], margin_top: 6, margin_bottom: 6 }
+        Paragraph.new("hr", "", box_style(defaults.merge(style)))
       end
 
       def parse_image(element)
@@ -204,6 +212,7 @@ module Kumihan
       end
 
       def parse_paragraph_flow(element)
+        return paragraph_blocks(element) unless element.name == "p"
         return parse_rows(element) if row_content?(element)
 
         return paragraph_blocks(element) unless element.elements["p"]
@@ -242,7 +251,7 @@ module Kumihan
       def block_attributes(element)
         return [*STYLE_ATTRIBUTES, "width"] if element.name == "table"
 
-        (%w[div ul] + PARAGRAPH_TAGS).include?(element.name) ? STYLE_ATTRIBUTES : []
+        (%w[div ul hr] + PARAGRAPH_TAGS).include?(element.name) ? STYLE_ATTRIBUTES : []
       end
 
       def paragraph_blocks(element)
@@ -250,7 +259,8 @@ module Kumihan
 
         style = @policy.filter(@resolver.resolve(element), PARAGRAPH_STYLE_KEYS, element.name)
 
-        [Paragraph.new(element.name, inline_text(element), box_style(style))]
+        text = element.elements["div"] ? block_text(element) : inline_text(element)
+        [Paragraph.new(element.name, text, box_style(style))]
       end
 
       def image_blocks(element)
@@ -432,7 +442,7 @@ module Kumihan
       def build_cell(cell, style)
         span = cell_span(cell, style)
 
-        Cell.new(cell_text(cell), *style.values_at(:width, :align, :size, :line_height), span,
+        Cell.new(block_text(cell), *style.values_at(:width, :align, :size, :line_height), span,
                  *style.values_at(:background, :padding, :border, :border_color),
                  style.slice(*CELL_EDGE_KEYS).freeze, style.slice(*CELL_PADDING_KEYS).freeze,
                  style[:vertical_align] || cell_valign(cell),
@@ -463,25 +473,25 @@ module Kumihan
         normalize_parts(element.children.flat_map { |node| inline_node(node) })
       end
 
-      def cell_text(cell)
-        chunks = cell.children.chunk_while { |left, right| !cell_block?(left) && !cell_block?(right) }
+      def block_text(element)
+        chunks = element.children.chunk_while { |left, right| !text_block?(left) && !text_block?(right) }
         parts = chunks.filter_map do |nodes|
-          text = cell_chunk_text(nodes)
+          text = block_chunk_text(nodes)
           text unless text.empty?
         end
-        join_cell_parts(parts)
+        join_block_parts(parts)
       end
 
-      def cell_block?(node)
-        node.is_a?(REXML::Element) && PARAGRAPH_TAGS.include?(node.name)
+      def text_block?(node)
+        node.is_a?(REXML::Element) && (node.name == "div" || PARAGRAPH_TAGS.include?(node.name))
       end
 
-      def cell_chunk_text(nodes)
+      def block_chunk_text(nodes)
         heading = nodes.first
-        return normalize_parts(nodes.flat_map { |node| inline_node(node) }) unless cell_block?(heading)
+        return normalize_parts(nodes.flat_map { |node| inline_node(node) }) unless text_block?(heading)
 
         tag(heading, allowed_attributes: ["class"])
-        return cell_text(heading) if heading.name == "p" && heading.elements["p"]
+        return block_text(heading) if heading.name == "p" && heading.elements["p"]
 
         inline_text(heading)
       end
@@ -492,7 +502,7 @@ module Kumihan
         part.split("\n", -1).map { |line| line.chars.freeze }
       end
 
-      def join_cell_parts(parts)
+      def join_block_parts(parts)
         return parts.join("\n") if parts.all?(String)
 
         Layout::InlineText.new(parts.flat_map { |part| inline_lines(part) }.freeze)
@@ -585,7 +595,7 @@ module Kumihan
 
       def inline_element(element)
         case element.name
-        when "span", "small", *INLINE_FACES.keys then styled_inline(element)
+        when "span", "label", "small", *INLINE_FACES.keys then styled_inline(element)
         when "a" then link_text(element)
         when "br"
           tag(element)

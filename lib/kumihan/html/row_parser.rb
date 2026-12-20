@@ -6,7 +6,74 @@ module Kumihan
     class Parser
       Row = Data.define(:lines, :style)
 
+      Pair = Data.define(:left, :right, :style)
+
       private
+
+      def parse_siblings(content)
+        nodes = content.dup
+        [].tap do |result|
+          until nodes.empty?
+            node = nodes.shift
+            result.concat(sibling_blocks(node, nodes))
+          end
+        end
+      end
+
+      def sibling_blocks(node, nodes)
+        return parse_block(node) unless nodes.first && right_float?(node) && row_tag?(nodes.first)
+
+        [aligned_pair(nodes.shift, node)]
+      end
+
+      def right_float?(node)
+        row_tag?(node) && resolve_style(node)[:float] == "right"
+      end
+
+      def aligned_children(element)
+        return unless pair_candidate?(element)
+
+        first, second = element.elements.to_a
+
+        style = resolve_style(element)
+        left, right = right_float?(first) ? [second, first] : [first, second]
+        return unless right_float?(right) || anchored?(style, right)
+
+        style = style.except(:position) if style[:position] == "relative"
+        outer = @policy.filter(style, PARAGRAPH_STYLE_KEYS, "div")
+        wrap_container([aligned_pair(left, right)], outer)
+      end
+
+      def pair_candidate?(element)
+        element.elements.size == 2 && element.texts.all? { |text| text.value.strip.empty? } &&
+          element.elements.all? { |child| row_tag?(child) }
+      end
+
+      def anchored?(style, node)
+        child = resolve_style(node)
+        style[:position] == "relative" && child[:position] == "absolute" && child[:right]
+      end
+
+      def aligned_pair(left, right)
+        left_style = resolve_style(left)
+        left_style = left_style.except(:float) if left_style[:float] == "left"
+        right_style = resolve_style(right)
+        right_style = right_float?(right) ? right_style.except(:float) : right_style.except(:position, :right)
+        Pair.new(aligned_item(left, left_style), aligned_item(right, right_style), {})
+      end
+
+      def aligned_item(node, style)
+        return row_paragraph(node, style) unless node.name == "div" && node.elements.any? do |e|
+          FLOW_BLOCKS.include?(e.name)
+        end
+
+        tag(node, allowed_attributes: STYLE_ATTRIBUTES)
+        style = @policy.filter(style, PARAGRAPH_STYLE_KEYS, "aligned div")
+        raise Error, "A grouped side column requires a width" unless style[:width]
+
+        children = flow_blocks(node, FLOW_BLOCKS, style.slice(*INHERITED_KEYS))
+        Container.new(children, box_style(style.except(*INHERITED_KEYS)))
+      end
 
       def row_content?(element)
         element.elements.any? do |child|
@@ -56,9 +123,8 @@ module Kumihan
         Paragraph.new("p", text, inherited) unless text.empty?
       end
 
-      def row_paragraph(node)
+      def row_paragraph(node, style = resolve_style(node))
         tag(node, allowed_attributes: STYLE_ATTRIBUTES)
-        style = resolve_style(node)
         style = style.except(:display) if style[:display] == "inline-block"
         style = @policy.filter(style, PARAGRAPH_STYLE_KEYS, node.name)
         Paragraph.new(node.name, inline_text(node), box_style(style))

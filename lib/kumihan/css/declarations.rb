@@ -7,6 +7,9 @@ module Kumihan
   module Css
     # Parses the supported subset of inline style declarations.
     class Declarations
+      POSITION_VALUES = { "float" => %w[left right], "position" => %w[relative absolute],
+                          "right" => %w[0 0px 0pt] }.freeze
+
       LENGTH_KEYS = { "font-size" => :size, "line-height" => :line_height, "width" => :width,
                       "max-width" => :max_width, "max-height" => :max_height }.freeze
       BREAK_KEYS = { "page-break-inside" => :avoid_break,
@@ -83,7 +86,15 @@ module Kumihan
 
         return apply_text(style, property, value) if %w[word-break overflow-wrap letter-spacing].include?(property)
 
+        return apply_position(style, property, value) if POSITION_VALUES.key?(property)
+
         apply_box(style, property, value)
+      end
+
+      def apply_position(style, property, value)
+        raise Unsupported, "Unsupported #{property}: #{value}" unless POSITION_VALUES.fetch(property).include?(value)
+
+        style[property.to_sym] = value
       end
 
       def apply_text(style, property, value)

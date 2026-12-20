@@ -101,7 +101,7 @@ module Kumihan
         sources = (head_styles + styles).map { |element| stylesheet_text(element) }
         sources.unshift(external_stylesheet) unless @external_css.nil?
         @stylesheet = Css::Stylesheet.new(sources, policy: @policy, declarations: @declarations)
-        content.flat_map { |element| parse_block(element) }
+        parse_siblings(content)
       end
 
       def external_stylesheet
@@ -205,6 +205,9 @@ module Kumihan
       end
 
       def parse_container(element)
+        pair = aligned_children(element)
+        return pair if pair
+
         return parse_rows(element) if row_content?(element)
 
         style = @policy.filter(resolve_style(element), PARAGRAPH_STYLE_KEYS, "div")

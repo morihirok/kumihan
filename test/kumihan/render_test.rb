@@ -195,6 +195,30 @@ class KumihanRenderTest < Minitest::Test
     assert_includes pages.last, "re f"
   end
 
+  def test_places_float_pair_at_opposite_edges
+    html = <<~HTML
+      <style>.label { float: left } .value { float: right }</style>
+      <div><span class="label">請</span><span class="value">書</span></div>
+    HTML
+    page = pdf_page_contents(Kumihan.render(html, font_path:, width: 100)).first
+    assert_includes page, "72 708 Td"
+    assert_includes page, "160 708 Td"
+    assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:, width: 20) }
+  end
+
+  def test_places_absolute_item_at_top_right_of_relative_group
+    html = <<~HTML
+      <div style="position: relative; width: 100pt">
+        <h1>請</h1><p style="position: absolute; right: 0">書</p>
+      </div>
+      <p>求</p>
+    HTML
+    page = pdf_page_contents(Kumihan.render(html, font_path:)).first
+    assert_includes page, "72 696 Td"
+    assert_includes page, "160 708 Td"
+    assert_includes page, "72 673.2 Td"
+  end
+
   private
 
   def document

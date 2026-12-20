@@ -341,6 +341,22 @@ The only inline style on those elements is `white-space: nowrap` on `span`.
 | `thead` | Repeats on each page of the table. Use `display: table-row-group` to show it only once. |
 | `tfoot` | One footer follows the body rows regardless of source order. Its rows paginate like body rows and never repeat. |
 
+For two opposite edges of a report row, use a div with two children:
+
+```html
+<div>
+  <span style="float: left">Subtotal</span>
+  <span style="float: right">1,200</span>
+</div>
+```
+
+A relative div can instead use `position: absolute; right: 0` on the
+second child. A top-level right float pairs with the next text block.
+Give a column containing several blocks (such as a logo and address)
+an explicit width. Both sides start at the same top, must fit side by
+side on one page, and reserve the taller side's height. This is not
+general floating, overlapping, or text wrapping around a box.
+
 Direct children of a paragraph or div can use `display: inline-block` for
 short, top-aligned text boxes. Use `margin-left` on a direct span to add
 space. Items wrap as units; each resulting line must fit on one page.

@@ -12,6 +12,18 @@ class KumihanRasterImageTest < Minitest::Test
     assert_includes page, "72 678 Td"
   end
 
+  def test_right_floating_column_can_contain_a_logo_and_a_label
+    html = <<~HTML
+      <div style="float: right; width: 60pt"><img src="logo" width="80"><p>1</p></div>
+      <h1>2</h1><p>3</p>
+    HTML
+    page = pdf_page_contents(Kumihan.render(html, font_path:, images: { "logo" => png }, width: 200)).first
+    assert_includes page, "60 0 0 30 212 690 cm"
+    assert_includes page, "212 672 Td"
+    assert_includes page, "72 696 Td"
+    assert_includes page, "72 651.6 Td"
+  end
+
   def test_full_width_limit_does_not_overflow_due_to_rounding
     html = '<img src="logo" width="764" style="max-width: 100%">'
     pdf = Kumihan.render(html, font_path:, images: { "logo" => png }, width: 450)

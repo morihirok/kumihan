@@ -4,9 +4,43 @@ module Kumihan
   module Html
     # Measures each row before committing any of its items to a page.
     class Renderer
-      RowItem = Data.define(:width, :height, :layout, :source)
+      RowItem = Data.define(:width, :height, :paint) do
+        def draw(x, y)
+          paint.call(x, y)
+        end
+      end
 
       private
+
+      def draw_pair(pair, x:, y:, size:)
+        left = measure_item(pair.left, size)
+        right = measure_item(pair.right, size)
+        draw_sides(left, right, x:, y:)
+      end
+
+      def draw_sides(left, right, x:, y:)
+        validate_pair_width(x, left.width + right.width)
+
+        height = [left.height, right.height].max
+        top = @writer.row_top(y, height)
+        left.draw(x, top)
+        right.draw(x + @width - right.width, top)
+        top - height
+      end
+
+      def validate_pair_width(x, width)
+        validate_page_width(x, @width, "HTML pair")
+        raise Error, "Aligned items exceed layout width" if width > @width + 1e-9
+      end
+
+      def measure_column(item, size)
+        box = container_box(item, 0)
+        width = box.width + box.inset(:left) + box.inset(:right)
+        height = @writer.trial_height { |top| draw_container(item, x: 0, y: top, size:) }
+        raise Error, "Side column exceeds page height" unless height
+
+        RowItem.new(width, height, ->(x, y) { draw_container(item, x:, y:, size:) })
+      end
 
       def draw_row(element, x:, y:, size:)
         element.lines.each do |items|
@@ -36,7 +70,7 @@ module Kumihan
         left = row_left(style, x, width)
         validate_page_width(left, width, "HTML row")
         line.each do |item|
-          paint_item(item, left, top)
+          item.draw(left, top)
           left += item.width
         end
         top - height
@@ -47,16 +81,13 @@ module Kumihan
         x + ((@width - width) * offset)
       end
 
-      def paint_item(item, x, y)
-        return @writer.draw_paragraph(item.layout, x:, y:) if item.layout
-
-        @writer.draw_image(item.source, x:, y:, width: item.width, height: item.height)
-      end
-
       def measure_item(item, size)
+        return measure_column(item, size) if item.is_a?(Parser::Container)
+
         if item.is_a?(Parser::Image)
           width, height = image_dimensions(item)
-          return RowItem.new(width, height, nil, item.source)
+          paint = ->(x, y) { @writer.draw_image(item.source, x:, y:, width:, height:) }
+          return RowItem.new(width, height, paint)
         end
 
         measure_text_item(item, size)
@@ -76,14 +107,20 @@ module Kumihan
         lines.map(&:width).max || box.width
       end
 
+      def validate_item_width(block, width)
+        return unless block.text_layout.lines.any? { |line| line.width > width + 1e-9 }
+
+        raise Error, "Text exceeds inline item width"
+      end
+
       def measure_row_text(text, size, style)
         layout = @writer.measure_text_blocks([text], size:, **style)
         block = layout.blocks.first
-        if block.text_layout.lines.any? { |line| line.width > style[:width] + 1e-9 }
-          raise Error, "Text exceeds inline item width"
-        end
+        width = style.fetch(:width)
+        validate_item_width(block, width)
 
-        RowItem.new(style[:width] + block.horizontal_insets, layout.height, layout, nil)
+        paint = ->(x, y) { @writer.draw_paragraph(layout, x:, y:) }
+        RowItem.new(width + block.horizontal_insets, layout.height, paint)
       end
     end
   end

@@ -91,6 +91,7 @@ module Kumihan
       end
 
       def draw_element(element, x:, y:, size:)
+        return draw_pair(element, x:, y:, size:) if element.is_a?(Parser::Pair)
         return draw_row(element, x:, y:, size:) if element.is_a?(Parser::Row)
         return draw_container(element, x:, y:, size:) if element.is_a?(Parser::Container)
         return draw_image(element, x:, y:) if element.is_a?(Parser::Image)

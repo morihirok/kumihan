@@ -123,13 +123,18 @@ module Kumihan
     end
 
     # Trial layout shares resource caches but never appends to the document pages.
-    def needs_fresh_page?(y)
+    def trial_height
       pages = @pages
       @pages = [build_page]
       bottom = yield(content_top)
-      page_count == 1 && content_top - bottom > available_height(y) + 1e-9
+      content_top - bottom if page_count == 1
     ensure
       @pages = pages
+    end
+
+    def needs_fresh_page?(y, &)
+      height = trial_height(&)
+      height && height > available_height(y) + 1e-9
     end
 
     def content_top

@@ -4,6 +4,19 @@ module Kumihan
   module Html
     # Body margins sit inside the page area, not in the repeating page margin.
     class PrintBody
+      def self.fixed_overflow(style)
+        keys = %i[position left width top bottom margin_top margin_bottom]
+        unless (style.keys - keys).empty? && style.key?(:top) != style.key?(:bottom)
+          raise Error, "Expected a fixed box anchored to one vertical edge"
+        end
+
+        side = style.key?(:bottom) ? :bottom : :top
+        margin = style.fetch(:"margin_#{side}", 0)
+        raise Error, "Fixed box requires an absolute margin" unless margin.is_a?(Numeric)
+
+        side == :bottom ? -margin : 0
+      end
+
       def initialize(style, zoom:, standards:)
         @standards = standards
         inset = 8 * Length::UNITS.fetch("px") * zoom

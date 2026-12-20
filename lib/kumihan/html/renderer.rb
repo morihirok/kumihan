@@ -54,11 +54,11 @@ module Kumihan
         @page_rule = parser.page_rule
         return draw(elements, x:, y:, size: scaled) unless @page_rule
 
-        draw_print_blocks(elements, scaled)
+        draw_print_blocks(elements, scaled, parser.fixed_overflow)
       end
 
-      def draw_print_blocks(elements, scaled)
-        @writer.draw_print_document(@page_rule, size: scaled) do |left, top, width|
+      def draw_print_blocks(elements, scaled, overflow)
+        @writer.draw_print_document(@page_rule, size: scaled, overflow:) do |left, top, width|
           @width = width
           draw(elements, x: left, y: top, size: scaled)
         end

@@ -110,7 +110,7 @@ module Kumihan
       bottom
     end
 
-    def draw_print_document(rule, size:)
+    def draw_print_document(rule, size:, overflow: 0)
       top, right, bottom, left = rule.margins
       width = page_width - left - right
       raise Error, "Page margins leave no usable width" unless width.positive?
@@ -118,6 +118,7 @@ module Kumihan
       validate_paper(rule)
       initialize_margins(page_margin_top: top, page_margin_bottom: bottom)
       result = yield(left, content_top, width)
+      extend_print_area(overflow) if overflow.positive?
       draw_footers(rule, size) unless rule.footers.empty?
       result
     end
@@ -258,6 +259,14 @@ module Kumihan
       return unless rule.paper == :a4 && [page_width, page_height] != [Page::WIDTH, Page::HEIGHT]
 
       raise Error, "CSS page size conflicts with configured paper"
+    end
+
+    # Fixed offsets are relative to the first page, not the last body page.
+    def extend_print_area(overflow)
+      pages = overflow.fdiv(available_height(content_top))
+      raise Error, "Fixed box extends too far beyond the page" if pages > 100
+
+      new_page while page_count < 1 + pages.ceil
     end
 
     def draw_footers(rule, size)

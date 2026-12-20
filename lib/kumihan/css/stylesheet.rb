@@ -23,6 +23,14 @@ module Kumihan
       end
 
       def resolve(element, inline:)
+        style = cascade(element, inline)
+        validate_margins(style) unless style[:position] == "fixed" && element.tag == "div"
+        style.freeze
+      end
+
+      private
+
+      def cascade(element, inline)
         normal = {}
         important = {}
         @rules.each do |rule|
@@ -32,10 +40,17 @@ module Kumihan
           important.merge!(rule.style.important)
         end
         local = @declarations.layers(inline)
-        normal.merge!(local.normal, important, local.important).freeze
+        normal.merge!(local.normal, important, local.important)
       end
 
-      private
+      def validate_margins(style)
+        %i[margin_top margin_bottom].each do |key|
+          next unless style[key].is_a?(Numeric) && style[key].negative?
+
+          @policy.unsupported("Negative #{key.to_s.tr("_", "-")} requires a fixed box")
+          style.delete(key)
+        end
+      end
 
       def parse(source)
         uncommented = source.gsub(COMMENT_OR_STRING) { |token| token.start_with?("/*") ? " " : token }

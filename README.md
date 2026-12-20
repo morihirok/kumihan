@@ -107,6 +107,12 @@ paragraph and heading line spacing. Explicit CSS margins and line heights
 take precedence. This does not select fonts, relax CSS validation, or
 enable a browser engine.
 
+With `:browser` and an explicit `@page`, empty fixed `div` elements may
+anchor to `top: 0` or `bottom: 0` with an absolute vertical margin.
+Like Chromium, a negative bottom margin can extend the printable area
+and produce pages containing only generated footers. The extension is
+limited to 100 page heights. Fixed content is not supported.
+
 The first block starts at x = 72 pt and y = 720 pt or the top margin,
 whichever is lower. An explicit `y:` overrides the starting height.
 Subsequent pages start at the top margin.

@@ -3,6 +3,34 @@
 require "test_helper"
 
 class KumihanPageRuleTest < Minitest::Test
+  def test_rejects_excessive_fixed_overflow_after_the_cascade
+    css = "#{FOOTER_CSS} div { bottom:0; margin-bottom:-100000pt } .edge { position:fixed }"
+    html = '<div class="edge"></div><p>1</p>'
+    error = assert_raises(Kumihan::Error) { render(html, css, html_defaults: :browser) }
+    assert_match(/extends too far/, error.message)
+  end
+
+  def test_fixed_overflow_sets_a_minimum_page_count_before_resolving_counters
+    css = "#{FOOTER_CSS} div { position:fixed; bottom:0; left:0; margin-bottom:-2pt }"
+    html = "<p>1</p><div></div>"
+    pages = render(html, css, html_defaults: :browser)
+    assert_equal 2, pages.size
+    assert_match(/9 Tf 24 [\d.]+ Td <0002>/, pages.last)
+    assert_match(/9 Tf 56\d[.\d]* [\d.]+ Td <0002>/, pages.first)
+    extra = '<p style="page-break-before:always">2</p>'
+    assert_equal 2, render(html + extra, css, html_defaults: :browser).size
+    assert_equal 3, render(html, css.sub("-2pt", "-800pt"), html_defaults: :browser).size
+  end
+
+  def test_fixed_overflow_does_not_hide_content_or_enable_negative_flow_margins
+    css = "#{FOOTER_CSS} div { position:fixed; top:0; margin-top:-2pt }"
+    html = "<div></div><p>1</p>"
+    assert_equal 1, render(html, css, html_defaults: :browser).size
+    assert_raises(Kumihan::Error) { render(html, css) }
+    assert_raises(Kumihan::Error) { render("<div>1</div>", css, html_defaults: :browser) }
+    assert_raises(Kumihan::Error) { render('<p style="margin-top:-2pt">1</p>', css, html_defaults: :browser) }
+  end
+
   def test_print_line_pitch_rounds_only_implicit_leading_to_css_pixels
     css = "@page { margin: 30pt } p { margin: 0; font-size: 10pt }"
     body = "<p>1<br>2</p>"

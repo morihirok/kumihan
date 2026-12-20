@@ -39,7 +39,7 @@ module Kumihan
       Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background, :padding, :border,
                          :border_color, :edges, :padding_edges, :valign, :text_style, :height)
 
-      attr_reader :page_rule
+      attr_reader :page_rule, :fixed_overflow
 
       def initialize(base_size: 12, zoom: 1, css: nil, html_defaults: :report, **)
         raise Error, "Expected :report or :browser HTML defaults" unless %i[report browser].include?(html_defaults)
@@ -49,7 +49,7 @@ module Kumihan
         @zoom = zoom
         @base_size = base_size
         @policy = Css::Policy.new(**)
-        @declarations = Css::Declarations.new(policy: @policy, zoom:)
+        @declarations = Css::Declarations.new(policy: @policy, zoom:, browser: @browser_defaults)
       end
 
       def parse(source)
@@ -119,6 +119,7 @@ module Kumihan
       end
 
       def document_blocks(root, content)
+        @fixed_overflow = 0
         return parse_siblings(content) unless (@page_rule || @browser_defaults) && root.name == "body"
 
         @print_body = PrintBody.new(@resolver.resolve(root), zoom: @zoom, standards: @standards)
@@ -212,16 +213,28 @@ module Kumihan
       end
 
       def parse_container(element)
+        style = @resolver.resolve(element)
+        return fixed_box(element, style) if style[:position] == "fixed"
+
         pair = aligned_children(element)
         return pair if pair
 
         return parse_rows(element) if row_content?(element)
 
-        style = @resolver.resolve(element)
         style = style.except(:position, :top, :right) if style[:position] == "relative"
         style = @policy.filter(style, PARAGRAPH_STYLE_KEYS, "div")
         children = flow_blocks(element, FLOW_BLOCKS, style.slice(*INHERITED_KEYS))
         wrap_container(children, style)
+      end
+
+      def fixed_box(element, style)
+        raise Error, "Fixed boxes require @page" unless @page_rule
+        raise Error, "Only empty fixed boxes are supported" unless element.elements.empty? &&
+                                                                   element.texts.all? { |text| text.value.strip.empty? }
+
+        overflow = PrintBody.fixed_overflow(style.except(*INHERITED_KEYS))
+        @fixed_overflow = [@fixed_overflow, overflow].max
+        []
       end
 
       def wrap_container(children, style)

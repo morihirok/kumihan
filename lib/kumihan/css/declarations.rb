@@ -13,6 +13,8 @@ module Kumihan
                    "vertical-align" => %w[top middle bottom],
                    "box-sizing" => %w[border-box content-box], "right" => %w[0 0px 0pt],
                    "top" => %w[0 0px 0pt] }.freeze
+      BROWSER_KEYWORDS = KEYWORDS.merge("position" => %w[relative absolute fixed],
+                                        "bottom" => %w[0 0px 0pt], "left" => %w[0 0px 0pt]).freeze
 
       LENGTH_KEYS = { "font-size" => :size, "line-height" => :line_height, "width" => :width,
                       "max-width" => :max_width, "max-height" => :max_height }.freeze
@@ -32,7 +34,9 @@ module Kumihan
       end
       private_constant :Unsupported
 
-      def initialize(policy: Policy.new, zoom: 1)
+      def initialize(policy: Policy.new, zoom: 1, browser: false)
+        @browser = browser
+        @keywords = browser ? BROWSER_KEYWORDS : KEYWORDS
         @zoom = zoom
         @policy = policy
       end
@@ -91,13 +95,13 @@ module Kumihan
         return apply_text(style, property, value) if %w[word-break overflow-wrap letter-spacing
                                                         font-family].include?(property)
 
-        return apply_keyword(style, property, value) if KEYWORDS.key?(property)
+        return apply_keyword(style, property, value) if @keywords.key?(property)
 
         apply_box(style, property, value)
       end
 
       def apply_keyword(style, property, value)
-        raise Unsupported, "Unsupported #{property}: #{value}" unless KEYWORDS.fetch(property).include?(value)
+        raise Unsupported, "Unsupported #{property}: #{value}" unless @keywords.fetch(property).include?(value)
 
         style[property.tr("-", "_").to_sym] = value
       end
@@ -228,11 +232,18 @@ module Kumihan
         raise Unsupported, "#{property} must be a length in pt, px, mm, cm or in" unless number
 
         number *= @zoom
+        return number if deferred_margin?(property, number)
+
         check_margin(number) if MARGIN_KEYS.key?(property)
 
         return number if number.finite? && (allow_zero ? number >= 0 : number.positive?)
 
         raise Error, "Invalid #{property} length"
+      end
+
+      # Fixed positioning may come from a different rule in the cascade.
+      def deferred_margin?(property, number)
+        @browser && %w[margin-top margin-bottom].include?(property) && number.finite?
       end
 
       def check_margin(number)

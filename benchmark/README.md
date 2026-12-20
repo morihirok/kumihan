@@ -82,3 +82,31 @@ Run both metric test files with:
 ```sh
 tmp/compat-env/bin/python -B -m unittest discover -s benchmark
 ```
+
+## Expanded comparison (Phase 9)
+
+The default 60-case core suite retains its original files and scores. The
+expanded suite adds 180 distinct inputs under `tmp/compatibility/phase9/`.
+It uses the same drivers, font and thresholds, but has independent references,
+history and gallery. Do not average the two suites' percentages.
+
+```sh
+# Once, in the prepared lab, for a new expanded reference series only:
+CORPUS=expanded bundle exec rake compatibility:reference
+# Repeat after changes:
+CORPUS=expanded bundle exec rake compatibility:run
+CORPUS=expanded bundle exec rake compatibility:status
+CORPUS=expanded bundle exec rake compatibility:report
+CORPUS=expanded BASE=initial bundle exec rake compatibility:diff
+```
+
+Eight 4-by-5 matrices probe wrapping, cascade, nested boxes, mixed typography,
+images, cells, table boundaries and pagination. Five report families vary
+from 1 to 80 records. These are development probes, not independent holdouts
+or a promise of support. Use `CATEGORY=boundary` or `CASE=reports-ledger-80`
+with the expanded run and inspection commands to isolate a case or family.
+
+In the category breakdown, errors are counted separately. Other columns
+cover rendered outputs only and may overlap: e.g. a partial match can already
+exceed the position limit. Overall rates still include failures. Review
+repeated headers and extraction order before diagnosing missing body text.

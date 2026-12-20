@@ -9,6 +9,12 @@ import sys
 from cases import cases
 
 ROOT = Path("tmp/compatibility")
+CORPUS = os.getenv("CORPUS", "core")
+if CORPUS == "expanded":
+    from expanded import expanded_cases as cases
+    ROOT = ROOT / "phase9"
+elif CORPUS != "core":
+    sys.exit("CORPUS must be core or expanded")
 FONT = Path(os.getenv("FONT", "tmp/ZenKakuGothicNew-Regular.ttf"))
 ENGINES = ("chromium", "wkhtmltopdf")
 
@@ -155,12 +161,27 @@ def verdict(value, target, *, maximum=False, unresolved=False):
     return "REVIEW" if unresolved else "PASS"
 
 
+def category_counts(rows, audits, limit):
+    for group in sorted({name.split("-")[0] for name in rows}):
+        names = [n for n in rows if n.startswith(group + "-")]
+        rendered = [n for n in names if "error" not in rows[n]]
+        yield (group, len(names), len(names) - len(rendered),
+               sum(not rows[n]["page_match"] for n in rendered),
+               sum(not audits[n]["complete"] for n in rendered),
+               sum(audits[n]["p95_pt"] is not None and audits[n]["p95_pt"] > limit
+                   for n in rendered))
+
+
 def status(data):
     goals = load(Path("benchmark/goals.json"))
     primary = goals["primary"]
     raw = data["summary"][primary]
     checks = data["audit_summary"]
     print("Primary:", primary, data["versions"][primary])
+    if CORPUS == "expanded":
+        print("Category total errors page_mismatch incomplete_position over_limit")
+        for counts in category_counts(data["engines"][primary], data["audit"], goals["max_case_p95_pt"]):
+            print(*counts)
     for key in ("render_rate", "page_match_rate"):
         print(key, raw[key], "target", goals[key], verdict(raw[key], goals[key]))
     for key, pending in (("wrap_within_tolerance_rate", "wrap_unresolved"),

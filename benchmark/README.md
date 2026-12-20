@@ -49,3 +49,29 @@ initial.json before running a new series. Version, case, font and PDF fingerprin
   missing pages, clipping, overlaps and image-only cases manually.
 - goals.json contains proposals, not a CI gate or release certification.
   External apps are evaluated separately and never included in this corpus.
+
+### Structural review
+
+Chromium print is primary. wkhtmltopdf measures migration differences only.
+Keep strict extraction and geometry metrics alongside the structural checks;
+never interpret missing coordinate comparisons as zero error.
+
+The structural audit covers synthetic, single-table fixtures with an explicit
+thead and tbody. It checks the complete ordered sequence of non-whitespace text
+against source rows and requires a repeated header and at least one detail row
+on each table page. Signed row offsets are cumulative counts at **each** page
+boundary (Kumihan minus Chromium). Aim for zero; tolerate at most one row per
+boundary with equal page counts. Unsupported structures or inconsistent rows
+require review, not an automatic pass.
+
+For text cases, compare the number and offsets of inferred line endings after
+removing only verified repeated headers. Automatic breaks may move by one
+non-whitespace character. Explicit br positions must match exactly. The metric
+uses extraction order and baseline changes, not OCR or a semantic analysis of
+cells. Check mixed sizes, punctuation, numeric splits, blank pages, images,
+overlap, clipping and forced/avoided page breaks visually before acceptance.
+
+Run both metric test files with:
+```sh
+tmp/compat-env/bin/python -B -m unittest discover -s benchmark
+```

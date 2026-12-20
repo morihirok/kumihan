@@ -29,6 +29,8 @@ section{display:grid;grid-template-columns:repeat(3,1fr);gap:15px} img{width:100
 details{background:white;margin:6px;padding:12px}summary{cursor:pointer}pre{white-space:pre-wrap}</style>
 <h1>Kumihan / report comparison</h1>""")
         html.write(escape(str(results["versions"])))
+        checks = results.get("audit_summary", "NOT MEASURED")
+        html.write(f'<h2>Chromium structural checks</h2><pre>{escape(json.dumps(checks, indent=2))}</pre>')
         for engine, rows in results["engines"].items():
             html.write(f'<h2>{engine}</h2><pre>{escape(json.dumps(results["summary"][engine], indent=2))}</pre>')
             for name, row in rows.items():

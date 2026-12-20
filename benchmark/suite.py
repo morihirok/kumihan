@@ -65,6 +65,7 @@ def current_reference():
 
 
 def run(folder, selected):
+    from audit import assess, summarize
     from compare import extract, compare
     key = current_reference()
     output = folder / "kumihan"
@@ -73,6 +74,7 @@ def run(folder, selected):
         (output / f"{name}.pdf").unlink(missing_ok=True)
     errors = json.loads(subprocess.check_output(
         ["ruby", "benchmark/render.rb", str(FONT), str(output)], input=json.dumps(selected), text=True))
+    checks = {}
     engines = {engine: {} for engine in ENGINES}
     for name in selected:
         actual = extract(output / f"{name}.pdf") if name not in errors else (0, [])
@@ -81,11 +83,15 @@ def run(folder, selected):
             if not ref[1] and name != "inline-09":
                 sys.exit(f"Unextractable reference: {engine}/{name}")
             rows[name] = compare(ref, actual)
+            if engine == "chromium":
+                checks[name] = assess(selected[name], ref, actual)
             if name in errors:
                 rows[name]["error"] = errors[name]
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     dirty = bool(subprocess.check_output(["git", "status", "--porcelain"]))
     data = dict(key=key, revision=revision, dirty=dirty,
+                audit_key=digest(Path("benchmark/audit.py").read_bytes()),
+                audit=checks, audit_summary=summarize(checks),
                 versions=load(ROOT / "reference.json")["versions"], engines=engines,
                 summary={engine: summary(rows) for engine, rows in engines.items()})
     if not (folder / "initial.json").exists():
@@ -133,6 +139,12 @@ def diff(folder, data):
             if changes:
                 print(label, name, changes)
         print(counts)
+    if old.get("audit_key") and old["audit_key"] == data.get("audit_key"):
+        for name, check in data["audit"].items():
+            if check != old["audit"][name]:
+                print("Structural change:", name, old["audit"][name], "->", check)
+    else:
+        print("No comparable structural baseline; raw metrics only.")
 
 
 def status(data):
@@ -140,12 +152,13 @@ def status(data):
     for engine, values in data["summary"].items():
         print(engine, data["versions"][engine])
         for key, value in values.items():
-            target = goals.get(key)
+            target = goals.get(key) if engine == "chromium" else None
             if target is None:
                 print(key, value)
                 continue
             passed = value is not None and (value >= target if key.endswith("_rate") else value <= target)
             print(key, value, "target", target, "PASS" if passed else "FAIL")
+    print("Chromium structural checks:", json.dumps(data.get("audit_summary", "NOT MEASURED"), indent=2))
     names = data["engines"]["chromium"]
     reports = sum(n.startswith("reports-") for n in names)
     print("Primitive:", len(names) - reports, "/", goals["primitive_cases"])
@@ -172,6 +185,8 @@ def main(action):
     data = load(folder / "current.json")
     if data["key"] != current_reference():
         sys.exit("Stale results: rerun comparison")
+    if data.get("audit_key") != digest(Path("benchmark/audit.py").read_bytes()):
+        sys.exit("Structural checks changed: rerun comparison")
     if action == "report":
         from report import report
         return report(folder, ROOT, data)

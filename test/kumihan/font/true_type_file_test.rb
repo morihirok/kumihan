@@ -147,7 +147,27 @@ class KumihanFontTrueTypeFileTest < Minitest::Test
     end
   end
 
+  def test_maps_format_12_groups_and_gaps
+    with_format12([65, 67, 1], [0x20000, 0x20001, 10]) do |font|
+      assert_equal([0, 1, 3, 0, 10, 11], [64, 65, 67, 68, 0x20000, 0x20001].map { |c| font.glyph_id_for(c) })
+    end
+  end
+
+  def test_rejects_broken_format_12_groups
+    [[[2, 1, 1]], [[1, 5, 1], [5, 7, 2]], [[1, 2, 65_535]], [[1, 2]]].each do |groups|
+      with_format12(*groups) { |font| assert_raises(Kumihan::Error) { font.glyph_id_for(1) } }
+    end
+  end
+
   private
+
+  def with_format12(*groups)
+    records = groups.flatten.pack("N*")
+    cmap = [0, 1, 3, 10, 12, 12, 0, 16 + records.bytesize, 0, groups.size].pack("n4Nn2N3")
+    with_generated_true_type_file_for_edge_case("cmap" => cmap + records) do |path|
+      yield Kumihan::Font::TrueTypeFile.new(path)
+    end
+  end
 
   def with_glyph_records(offsets, format: 1, data: "abcd")
     head = MinimalTrueType.head_table(units_per_em: 1000)

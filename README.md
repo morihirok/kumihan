@@ -110,7 +110,7 @@ reference size. A fixed-width box can therefore exceed the page after zooming.
 When migrating from wkhtmltopdf, compare the resulting line and page breaks;
 the same zoom factor does not guarantee identical layout.
 
-Use standalone static TrueType fonts with a Unicode `cmap` format 4 table.
+Use standalone static TrueType fonts with a Unicode `cmap` format 4 or 12 table.
 Choose fonts that permit embedding. By default, Kumihan compresses and
 embeds one subset per font for the whole document, including the components
 of composite glyphs. If the font prohibits subsetting, Kumihan embeds the

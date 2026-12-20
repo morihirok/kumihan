@@ -6,8 +6,8 @@ module Kumihan
     class Metrics
       attr_reader :font_file
 
-      def self.load(path)
-        new(TrueTypeFile.new(path))
+      def self.load(path, face_index: nil)
+        new(TrueTypeFile.new(path, face_index:))
       end
 
       def initialize(font_file)

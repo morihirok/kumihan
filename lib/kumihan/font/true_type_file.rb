@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "cmap_format12"
+
 module Kumihan
   module Font
     # Reads the table directory, metrics and glyph records of a TrueType font.
@@ -9,11 +11,12 @@ module Kumihan
 
       attr_reader :path, :scaler_type, :tables, :data
 
-      def initialize(path)
+      def initialize(path, face_index: nil)
         @path = path
         @data = File.binread(path).freeze
-        @scaler_type = read_uint32(0)
-        @tables = read_table_directory
+        offset = directory_offset(face_index)
+        @scaler_type = read_uint32(offset)
+        @tables = read_table_directory(offset)
       end
 
       def table?(tag)
@@ -75,6 +78,8 @@ module Kumihan
       def glyph_id_for(character)
         codepoint = character_codepoint(character)
         cmap = unicode_cmap_subtable
+        return cmap.glyph_id(codepoint) if cmap.is_a?(CmapFormat12)
+
         segment = cmap_format4_segments(cmap).bsearch { |entry| entry[:end_code] >= codepoint }
         return 0 unless segment && codepoint >= segment[:start_code]
 
@@ -178,22 +183,31 @@ module Kumihan
 
       def read_unicode_cmap_subtable
         cmap = table_data("cmap")
-        offset = cmap_format4_subtable_offset(cmap)
+        offset = unicode_subtable_offset(cmap)
+        if read_uint16_from(cmap, offset) == 12
+          return CmapFormat12.new(read_bytes(cmap, offset, read_uint32_from(cmap, offset + 4)))
+        end
+
         read_bytes(cmap, offset, read_uint16_from(cmap, offset + 2), label: "TrueType cmap subtable")
       end
 
-      def cmap_format4_subtable_offset(cmap)
-        table_count = read_uint16_from(cmap, 2)
-
-        table_count.times do |index|
-          record_offset = 4 + (index * 8)
-          next unless unicode_cmap_record?(cmap, record_offset)
-
-          offset = read_uint32_from(cmap, record_offset + 4)
-          return offset if read_uint16_from(cmap, offset) == 4
+      def unicode_subtable_offset(cmap)
+        fallback = nil
+        each_unicode_offset(cmap) do |offset|
+          case read_uint16_from(cmap, offset)
+          when 12 then return offset
+          when 4 then fallback ||= offset
+          end
         end
 
-        raise Error, "No Unicode cmap format 4 subtable found"
+        fallback || raise(Error, "No Unicode cmap format 4 or 12 subtable found")
+      end
+
+      def each_unicode_offset(cmap)
+        read_uint16_from(cmap, 2).times do |index|
+          record = 4 + (index * 8)
+          yield read_uint32_from(cmap, record + 4) if unicode_cmap_record?(cmap, record)
+        end
       end
 
       def unicode_cmap_record?(cmap, offset)
@@ -218,11 +232,36 @@ module Kumihan
         (glyph_id + segment[:id_delta]) & 0xffff
       end
 
-      def read_table_directory
-        table_count = read_uint16(4)
+      def directory_offset(index)
+        return collection_offset(index) if @data.start_with?("ttcf")
+        raise Error, "Face index requires a font collection" unless index.nil?
 
+        0
+      end
+
+      def collection_offset(index)
+        version = read_uint32(4)
+        raise Error, "Unsupported font collection version" unless [0x10000, 0x20000].include?(version)
+
+        count = read_uint32(8)
+        raise Error, "Invalid collection face index" unless index.is_a?(Integer) && index.between?(0, count - 1)
+
+        validate_face_offset(read_uint32(12 + (index * 4)), count, version)
+      end
+
+      def validate_face_offset(offset, count, version)
+        header = 12 + (count * 4) + (version == 0x20000 ? 12 : 0)
+        raise Error, "Invalid collection face offset" unless offset.between?(header, @data.bytesize - 12)
+
+        offset
+      end
+
+      def read_table_directory(offset)
+        table_count = read_uint16(offset + 4)
+
+        # Only the directory moves in a collection. Tables can be shared between faces.
         table_count.times.each_with_object({}) do |index, tables|
-          entry = read_table_entry(12 + (index * 16))
+          entry = read_table_entry(offset + 12 + (index * 16))
           tables[entry.tag] = entry
         end
       end

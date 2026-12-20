@@ -239,6 +239,14 @@ class KumihanRenderTest < Minitest::Test
     assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:, width: 10) }
   end
 
+  def test_auto_width_reserves_padding_at_the_root_and_in_containers
+    html = '<p style="padding: 6pt; text-align: right">書</p>'
+    page = pdf_page_contents(Kumihan.render(html, font_path:, width: 100)).first
+    assert_includes page, "154 690 Td"
+    nested = Kumihan.render(%(<div style="width: 100pt">#{html}</div>), font_path:)
+    assert_equal page, pdf_page_contents(nested).first
+  end
+
   def test_header_cells_default_to_center_but_respect_explicit_alignment
     html = <<~HTML
       <table><tr><th>書</th><th style="text-align: left">請</th></tr>

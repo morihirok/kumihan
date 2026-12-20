@@ -2,6 +2,7 @@
 
 ### Changed
 
+- Reserve padding, borders and margins within the available width for auto-sized root paragraphs.
 - Snap CSS borders to whole pixels after zoom, with a one-pixel minimum
   for positive widths. This may change wrapping and page breaks. Direct
   Ruby drawing retains point widths.

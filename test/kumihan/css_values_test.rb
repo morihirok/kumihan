@@ -93,7 +93,7 @@ class KumihanCssValuesTest < Minitest::Test
     assert_equal 2, pages.size
     pages.each do |page|
       assert_includes page, "76 47 Td"
-      assert_includes page, "1 0 0 rg 72 34.5 66 1.5 re f"
+      assert_includes page, "1 0 0 rg 72 34.5 60 1.5 re f"
     end
   end
 

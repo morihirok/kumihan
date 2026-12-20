@@ -19,3 +19,19 @@ namespace :example do
 end
 
 task default: %i[test rubocop]
+
+namespace :compatibility do
+  desc "Install isolated comparison tools and build the wkhtmltopdf image"
+  task :setup do
+    sh ENV.fetch("PYTHON", "python3"), "-m", "venv", "tmp/compat-env"
+    sh "tmp/compat-env/bin/pip", "install", "-r", "benchmark/requirements.txt"
+    sh "docker", "build", "-t", "kumihan-wkhtml:bookworm", "benchmark/wkhtml"
+  end
+
+  %w[reference run status diff report].each do |action|
+    desc "Compatibility: #{action}"
+    task action do
+      sh "tmp/compat-env/bin/python", "-B", "benchmark/suite.py", action
+    end
+  end
+end

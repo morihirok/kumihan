@@ -1,0 +1,48 @@
+# Report compatibility lab
+
+Development only. Chrome (Chromium engine), Docker, Python 3.12 with venv,
+and a local static Zen Kaku Gothic New Regular TTF are required in addition
+to the Ruby bundle. No browser or Python packages ship in the gem.
+Only run trusted synthetic fixtures: the browser has local file access.
+Do not put external app data, fonts or generated files in this directory.
+
+```sh
+export FONT="$PWD/tmp/ZenKakuGothicNew-Regular.ttf"
+PYTHON=python3.12 bundle exec rake compatibility:setup
+tmp/compat-env/bin/python -B benchmark/test_compare.py
+bundle exec rake compatibility:reference
+bundle exec rake compatibility:run
+bundle exec rake compatibility:status
+bundle exec rake compatibility:report
+# After changing the engine:
+bundle exec rake compatibility:run
+bundle exec rake compatibility:diff
+```
+
+Open `tmp/compatibility/index.html`. Repeat report after each run to refresh
+the gallery. Use `CASE=box-04` or `CATEGORY=table` with run, status, report
+or diff for isolated results. Do not run concurrent jobs in one checkout.
+The previous full result rotates on each full run. Copy current.json to a
+local snapshot before experiments. Regenerating references invalidates comparisons;
+keep the same machine, browser, font and Docker image for a series.
+
+The 50 primitive and 10 report cases are synthetic, not a population estimate.
+Compare engines separately. The reference wrapper sets A4, 12.7 mm margins,
+12 pt text, zero block margins and explicit fixed table styling. Both browsers
+use the same font file; Qt loads it as a system font for text extraction.
+The Debian wkhtmltopdf build may shrink content differently from patched Qt.
+Version, case, font and PDF fingerprints are recorded under tmp.
+
+- Rates count cases, including failures. Missing/extra are differences in
+  non-whitespace character counts, including repeated headers. They flag
+  candidates, not confirmed lost or duplicated body content.
+- Break match requires identical extracted character order and the same
+  page transitions and baseline changes (>2 pt). Columns and mixed font
+  sizes can affect extraction. Compare character origins only for identical
+  sequences and same-page pairs. See compared_chars for coverage. The
+  summary reports the worst per-case nearest-rank p95 distance, not a pooled percentile.
+- The report shows grayscale pages and absolute pixel differences at 72 dpi
+  within the common page area. Darker pixels indicate differences. Check
+  missing pages, clipping, overlaps and image-only cases manually.
+- goals.json contains proposals, not a CI gate or release certification.
+  External apps are evaluated separately and never included in this corpus.

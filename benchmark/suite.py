@@ -1,0 +1,155 @@
+"""Run only the repository's trusted synthetic corpus."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from cases import cases
+
+ROOT = Path("tmp/compatibility")
+FONT = Path(os.getenv("FONT", "tmp/ZenKakuGothicNew-Regular.ttf"))
+ENGINES = ("chromium", "wkhtmltopdf")
+
+
+def dump(path, data):
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+    temp.replace(path)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def inputs():
+    return {"cases": digest(json.dumps(cases()).encode()), "font": digest(FONT.read_bytes()),
+            "driver": digest(Path("benchmark/reference.py").read_bytes())}
+
+
+def fingerprints():
+    return {f"{engine}/{name}": digest((ROOT / engine / f"{name}.pdf").read_bytes())
+            for name in cases() for engine in ENGINES}
+
+
+def references():
+    from reference import generate
+    versions = generate(ROOT, FONT, cases())
+    dump(ROOT / "reference.json", dict(inputs=inputs(), versions=versions, files=fingerprints()))
+    print(versions)
+
+
+def load(path):
+    return json.loads(path.read_text())
+
+
+def summary(rows):
+    ok = [row for row in rows.values() if "error" not in row]
+    positions = [row["p95_pt"] for row in ok if row["p95_pt"] is not None]
+    result = {"cases": len(rows), "render_rate": len(ok) / len(rows),
+              "max_case_p95_pt": max(positions, default=None)}
+    for field in ("text_match", "page_match", "breaks_match"):
+        result[field + "_rate"] = sum(row[field] for row in ok) / len(rows)
+    for field in ("missing", "extra", "compared_chars", "reference_chars"):
+        result[field] = sum(row[field] for row in rows.values())
+    return result
+
+
+def current_reference():
+    manifest = ROOT / "reference.json"
+    if not manifest.exists() or load(manifest)["inputs"] != inputs() or load(manifest)["files"] != fingerprints():
+        sys.exit("Missing or changed reference inputs: run compatibility:reference")
+    return digest(manifest.read_bytes() + Path("benchmark/compare.py").read_bytes())
+
+
+def run(folder, selected):
+    from compare import extract, compare
+    key = current_reference()
+    output = folder / "kumihan"
+    output.mkdir(exist_ok=True)
+    for name in selected:
+        (output / f"{name}.pdf").unlink(missing_ok=True)
+    errors = json.loads(subprocess.check_output(
+        ["ruby", "benchmark/render.rb", str(FONT), str(output)], input=json.dumps(selected), text=True))
+    engines = {engine: {} for engine in ENGINES}
+    for name in selected:
+        actual = extract(output / f"{name}.pdf") if name not in errors else (0, [])
+        for engine, rows in engines.items():
+            ref = extract(ROOT / engine / f"{name}.pdf")
+            if not ref[1] and name != "inline-09":
+                sys.exit(f"Unextractable reference: {engine}/{name}")
+            rows[name] = compare(ref, actual)
+            if name in errors:
+                rows[name]["error"] = errors[name]
+    data = dict(key=key, revision=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(), versions=load(ROOT / "reference.json")["versions"], engines=engines,
+                summary={engine: summary(rows) for engine, rows in engines.items()})
+    path = folder / "current.json"
+    if path.exists() and load(path)["key"] == key:
+        dump(folder / "previous.json", load(path))
+    dump(path, data)
+    print(json.dumps(data["summary"], indent=2))
+    print("Errors:", errors)
+
+
+def diff(folder, data):
+    old = load(folder / "previous.json")
+    if old["key"] != data["key"]:
+        sys.exit("Reference or comparison code changed")
+    for engine, rows in data["engines"].items():
+        print(engine)
+        for name, row in rows.items():
+            before = old["engines"][engine][name]
+            changes = {k: (before.get(k), row.get(k)) for k in before.keys() | row.keys()
+                       if before.get(k) != row.get(k)}
+            if changes:
+                print(name, changes)
+
+
+def status(data):
+    goals = load(Path("benchmark/goals.json"))
+    for engine, values in data["summary"].items():
+        print(engine, data["versions"][engine])
+        for key, value in values.items():
+            target = goals.get(key)
+            if target is None:
+                print(key, value)
+                continue
+            passed = value is not None and (value >= target if key.endswith("_rate") else value <= target)
+            print(key, value, "target", target, "PASS" if passed else "FAIL")
+    names = data["engines"]["chromium"]
+    reports = sum(n.startswith("reports-") for n in names)
+    print("Primitive:", len(names) - reports, "/", goals["primitive_cases"])
+    print("Reports:", reports, "/", goals["report_cases"])
+    print("External applications: unmeasured /", goals["external_apps"])
+    print("Provisional goals; manual checks required for overlaps, clipping and external applications.")
+
+
+def main(action):
+    ROOT.mkdir(parents=True, exist_ok=True)
+    if action == "reference":
+        return references()
+    name, category = os.getenv("CASE"), os.getenv("CATEGORY")
+    selected = {k: v for k, v in cases().items() if (not name or name == k)
+                and (not category or k.startswith(category + "-"))}
+    if not selected:
+        sys.exit("No matching cases")
+    folder = ROOT / (name or category) if name or category else ROOT
+    folder.mkdir(exist_ok=True)
+    if action == "run":
+        return run(folder, selected)
+    if not (folder / "current.json").exists():
+        sys.exit("No results: run compatibility:run first")
+    data = load(folder / "current.json")
+    if data["key"] != current_reference():
+        sys.exit("Stale results: rerun comparison")
+    if action == "report":
+        from report import report
+        return report(folder, ROOT, data)
+    if action == "diff":
+        return diff(folder, data)
+    status(data)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

@@ -147,24 +147,42 @@ def diff(folder, data):
         print("No comparable structural baseline; raw metrics only.")
 
 
+def verdict(value, target, *, maximum=False, unresolved=False):
+    if value is None:
+        return "UNMEASURED"
+    if (value > target if maximum else value < target):
+        return "FAIL"
+    return "REVIEW" if unresolved else "PASS"
+
+
 def status(data):
     goals = load(Path("benchmark/goals.json"))
+    primary = goals["primary"]
+    raw = data["summary"][primary]
+    checks = data["audit_summary"]
+    print("Primary:", primary, data["versions"][primary])
+    for key in ("render_rate", "page_match_rate"):
+        print(key, raw[key], "target", goals[key], verdict(raw[key], goals[key]))
+    for key, pending in (("wrap_within_tolerance_rate", "wrap_unresolved"),
+                         ("max_case_p95_pt", "position_unresolved")):
+        result = verdict(checks[key], goals[key], maximum=key == "max_case_p95_pt",
+                         unresolved=bool(checks[pending]))
+        print(key, checks[key], "target", goals[key], result)
+    print("Position coverage:", checks["compared_chars"], "/", raw["reference_chars"])
+    over = {name: row["p95_pt"] for name, row in data["audit"].items()
+            if row["p95_pt"] is not None and row["p95_pt"] > goals["max_case_p95_pt"]}
+    print("Over position limit (pt):", over)
+    print("Chromium structural checks:", json.dumps(checks, indent=2))
+    for key in ("body_omissions", "body_duplicates", "unintended_overlaps", "overflow"):
+        print(key, "target", goals[key], "MANUAL REVIEW")
     for engine, values in data["summary"].items():
-        print(engine, data["versions"][engine])
-        for key, value in values.items():
-            target = goals.get(key) if engine == "chromium" else None
-            if target is None:
-                print(key, value)
-                continue
-            passed = value is not None and (value >= target if key.endswith("_rate") else value <= target)
-            print(key, value, "target", target, "PASS" if passed else "FAIL")
-    print("Chromium structural checks:", json.dumps(data.get("audit_summary", "NOT MEASURED"), indent=2))
-    names = data["engines"]["chromium"]
+        print(engine, "raw diagnostics only:", values)
+    names = data["engines"][primary]
     reports = sum(n.startswith("reports-") for n in names)
     print("Primitive:", len(names) - reports, "/", goals["primitive_cases"])
     print("Reports:", reports, "/", goals["report_cases"])
     print("External applications: unmeasured /", goals["external_apps"])
-    print("Provisional goals; manual checks required for overlaps, clipping and external applications.")
+    print("Release not certified: manual and unresolved checks cannot pass automatically.")
 
 
 def main(action):

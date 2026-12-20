@@ -47,7 +47,14 @@ initial.json before running a new series. Version, case, font and PDF fingerprin
 - The report shows grayscale pages and absolute pixel differences at 72 dpi
   within the common page area. Darker pixels indicate differences. Check
   missing pages, clipping, overlaps and image-only cases manually.
-- goals.json contains proposals, not a CI gate or release certification.
+- goals.json defines the Chromium targets: 100% generation, at least 98%
+  page-count agreement and 98% wrapping within tolerance. Every text case
+  must have a p95 displacement of at most 5 pt. Missing or duplicated body
+  content, unintended overlaps and overflow must all be zero. These require
+  manual review. Unknown results never certify a pass. Qt is diagnostic only.
+- For verified tables, compare repeated headers separately from body text.
+  Measure distances only on the same page. Partial p95 values can reveal a
+  failure but cannot establish a pass. Raw sequence metrics remain diagnostic.
   External apps are evaluated separately and never included in this corpus.
 
 ### Structural review

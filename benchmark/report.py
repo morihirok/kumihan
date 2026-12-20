@@ -34,7 +34,14 @@ details{background:white;margin:6px;padding:12px}summary{cursor:pointer}pre{whit
         for engine, rows in results["engines"].items():
             html.write(f'<h2>{engine}</h2><pre>{escape(json.dumps(results["summary"][engine], indent=2))}</pre>')
             for name, row in rows.items():
-                html.write(f'<details><summary>{name} | {escape(str(row.get("error", row.get("p95_pt"))))} pt</summary>')
+                audit = results["audit"][name] if engine == "chromium" else {}
+                value = audit.get("p95_pt", row.get("p95_pt"))
+                label = "not measured" if value is None else f"{value} pt"
+                if audit and not audit["complete"]:
+                    label += " (review)"
+                html.write(f'<details><summary>{name} | {escape(row.get("error", label))}</summary>')
+                if audit:
+                    html.write(f"<pre>{escape(json.dumps(audit, indent=2))}</pre>Raw metrics:")
                 html.write(f"<pre>{escape(json.dumps(row, indent=2))}</pre>")
                 html.writelines(previews(folder, root, engine, name, "error" in row))
                 html.write("</details>")

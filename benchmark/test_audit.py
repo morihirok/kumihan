@@ -2,6 +2,7 @@ import unittest
 
 from audit import assess, table_boundaries
 from cases import table
+from suite import verdict
 
 
 def document(*pages):
@@ -9,6 +10,13 @@ def document(*pages):
 
 
 class AuditTest(unittest.TestCase):
+    def test_gate_includes_thresholds_and_keeps_unknown_results_open(self):
+        self.assertEqual(verdict(5, 5, maximum=True), "PASS")
+        self.assertEqual(verdict(5.01, 5, maximum=True), "FAIL")
+        self.assertEqual(verdict(0.98, 0.98), "PASS")
+        self.assertEqual(verdict(0.98, 0.98, unresolved=True), "REVIEW")
+        self.assertEqual(verdict(None, 5, maximum=True), "UNMEASURED")
+
     def setUp(self):
         self.html = table(6)
         self.header = "項目合計"
@@ -22,6 +30,21 @@ class AuditTest(unittest.TestCase):
         ref = self.pages(1, 3)
         self.assertEqual(assess(self.html, ref, self.pages(2, 4))["row_deltas"], [1, 1])
         self.assertEqual(assess(self.html, ref, self.pages(2, 5))["row_deltas"], [1, 2])
+
+    def test_verified_headers_keep_same_page_coordinates_without_hiding_page_moves(self):
+        ref = self.pages(2)
+        result = assess(self.html, ref, self.pages(3))
+        self.assertEqual(result["compared_chars"], len(ref[1]) - len(self.rows[2]))
+        self.assertEqual(result["p95_pt"], 0)
+        self.assertFalse(result["complete"])
+        self.assertTrue(assess(self.html, ref, ref)["complete"])
+
+    def test_incomplete_or_reordered_text_cannot_pass_position_checks(self):
+        ref = self.pages(2)
+        for out in [self.pages(3, 4), document("bad"), (0, [])]:
+            result = assess(self.html, ref, out)
+            self.assertFalse(result["complete"])
+            self.assertIsNone(result["p95_pt"])
 
     def test_malformed_output_is_not_a_tolerated_offset(self):
         page = self.header + "".join(self.rows)

@@ -3,7 +3,9 @@ from html import unescape
 from itertools import groupby
 import re
 
-from compare import breaks
+from math import dist
+
+from compare import breaks, p95
 
 
 def compact(markup):
@@ -50,7 +52,9 @@ def table_boundaries(html, document):
 def assess(html, reference, actual):
     html = re.sub(r"<style>.*?</style>", "", html, flags=re.S)
     ref, out = reference[1], actual[1]
-    result = {"wrap_delta": None, "explicit_match": None, "row_deltas": None,
+    repeated = ([], [])
+    result = {"complete": False, "compared_chars": 0, "p95_pt": None,
+              "wrap_delta": None, "explicit_match": None, "row_deltas": None,
               "table": "<thead>" in html, "text_expected": bool(ref), "images": "<img" in html}
     if result["table"]:
         a, b = table_boundaries(html, reference), table_boundaries(html, actual)
@@ -59,9 +63,14 @@ def assess(html, reference, actual):
         result["row_deltas"] = [y - x for x, y in zip(a, b)]
         # Strip only verified header copies; keep original page IDs for breaks.
         header = compact(html.split("<thead>")[1].split("</thead>")[0])
-        ref, out = (without_repeats(chars, len(header)) for chars in (ref, out))
+        (ref, ref_headers), (out, out_headers) = (split_headers(chars, len(header)) for chars in (ref, out))
+        repeated = (ref_headers, out_headers)
     if not ref or text(ref) != text(out):
         return result
+    pairs = zip(ref + repeated[0], out + repeated[1])
+    distances = [dist(a[2:], b[2:]) for a, b in pairs if a[1] == b[1]]
+    result.update(p95_pt=p95(distances), compared_chars=len(distances),
+                  complete=len(distances) == len(reference[1]) and reference[0] == actual[0])
     expected, observed = breaks(ref), breaks(out)
     explicit = [len(compact(html[:m.start()])) - 1 for m in re.finditer(r"<br\s*/?>", html)]
     result["explicit_match"] = all(i in expected and i in observed for i in explicit)
@@ -70,11 +79,14 @@ def assess(html, reference, actual):
     return result
 
 
-def without_repeats(chars, length):
-    result = []
+def split_headers(chars, length):
+    body, headers = [], []
     for page, group in groupby(chars, key=lambda c: c[1]):
-        result.extend(list(group)[length if page else 0:])
-    return result
+        line = list(group)
+        split = length if page else 0
+        headers.extend(line[:split])
+        body.extend(line[split:])
+    return body, headers
 
 
 def summarize(results):
@@ -84,6 +96,9 @@ def summarize(results):
     tables = {k: r["row_deltas"] for k, r in results.items() if r["table"]}
     return {
         "text_cases": len(texts),
+        "compared_chars": sum(r["compared_chars"] for r in texts),
+        "max_case_p95_pt": max((r["p95_pt"] for r in texts if r["p95_pt"] is not None), default=None),
+        "position_unresolved": [k for k, r in results.items() if r["text_expected"] and not r["complete"]],
         "wrap_within_tolerance_rate": len(wraps) / len(texts) if texts else None,
         "wrap_unresolved": [k for k, r in results.items() if r["text_expected"] and r["wrap_delta"] is None],
         "explicit_mismatch": [k for k, r in results.items() if r["explicit_match"] is False],

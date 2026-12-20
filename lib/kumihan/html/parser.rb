@@ -41,7 +41,10 @@ module Kumihan
 
       attr_reader :page_rule
 
-      def initialize(base_size: 12, zoom: 1, css: nil, **)
+      def initialize(base_size: 12, zoom: 1, css: nil, html_defaults: :report, **)
+        raise Error, "Expected :report or :browser HTML defaults" unless %i[report browser].include?(html_defaults)
+
+        @browser_defaults = html_defaults == :browser
         @external_css = css
         @zoom = zoom
         @base_size = base_size
@@ -70,7 +73,8 @@ module Kumihan
         if source.match?(/\A\s*<html(?:\s|>)/)
           parse_document(REXML::Document.new(source).root)
         else
-          parse_fragment(REXML::Document.new("<fragment>#{source}</fragment>").root)
+          root = @browser_defaults ? "body" : "fragment"
+          parse_fragment(REXML::Document.new("<#{root}>#{source}</#{root}>").root)
         end
       end
 
@@ -115,7 +119,7 @@ module Kumihan
       end
 
       def document_blocks(root, content)
-        return parse_siblings(content) unless @page_rule && root.name == "body"
+        return parse_siblings(content) unless (@page_rule || @browser_defaults) && root.name == "body"
 
         @print_body = PrintBody.new(@resolver.resolve(root), zoom: @zoom, standards: @standards)
         @print_body.wrap(parse_siblings(content))

@@ -230,6 +230,13 @@ class KumihanCLITest < Minitest::Test
     refute_equal render_html(html), full
   end
 
+  def test_browser_defaults_match_ruby_api
+    html = "<p>1<br>2</p>"
+    expected = Kumihan.render(html, font_path: japanese_font, html_defaults: :browser)
+    assert_equal expected, render_html(html, "--html-defaults", "browser")
+    refute_equal expected, render_html(html)
+  end
+
   def test_html_option_renders_a_heading_and_table
     Dir.mktmpdir do |dir|
       input = File.join(dir, "report.html")

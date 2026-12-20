@@ -11,7 +11,7 @@ module Kumihan
     # Maps a parsed report to the existing text and table writer APIs.
     class Renderer
       def self.draw_source(source, writer:, width: nil, zoom: 1, **options)
-        css = options.slice(:css, :unsupported_css, :on_warning)
+        css = options.slice(:css, :unsupported_css, :on_warning, :html_defaults)
         images = options.slice(:images, :asset_root, :image_resolver)
         position = initial_position(writer, options.except(*images.keys, *css.keys))
         width ||= [450, writer.page_width - position.fetch(:x)].min
@@ -48,6 +48,7 @@ module Kumihan
         raise Error, "Invalid HTML font size" unless base&.finite? && base.positive?
 
         scaled = base * @zoom
+        @browser_defaults = parser_options[:html_defaults] == :browser
         parser = Parser.new(base_size: scaled, zoom: @zoom, **parser_options)
         elements = parser.parse(source)
         @page_rule = parser.page_rule
@@ -200,7 +201,8 @@ module Kumihan
 
       def paragraph_pitch(paragraph, size)
         height = paragraph.style[:line_height]
-        return line_pitch(height, size) if height || @nested || paragraph.tag != "anonymous"
+        natural = @browser_defaults || (!@nested && paragraph.tag == "anonymous")
+        return line_pitch(height, size) if height || !natural
 
         @writer.natural_line_height(size, pixel: Length::UNITS.fetch("px") * @zoom)
       end

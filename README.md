@@ -98,6 +98,14 @@ use `page_width: "80mm", page_height: "190mm"` or
 | `width:` | `--width` | Layout width (default: 450 pt or the space to the right edge, whichever is smaller) |
 | `size:` | `--size` | Base font size (default: 12 pt) |
 | `zoom:` | `--zoom` | Positive HTML content scale (default: 1) |
+| `html_defaults:` | `--html-defaults` | `:report` (default) or `:browser` |
+
+Use `html_defaults: :browser` when the template relies on browser defaults.
+It gives fragments an implicit `body`, applies an 8px body margin inside
+the layout area, and uses the regular font's vertical metrics for automatic
+paragraph and heading line spacing. Explicit CSS margins and line heights
+take precedence. This does not select fonts, relax CSS validation, or
+enable a browser engine.
 
 The first block starts at x = 72 pt and y = 720 pt or the top margin,
 whichever is lower. An explicit `y:` overrides the starting height.
@@ -247,7 +255,7 @@ of the API defaults or overrides. Configure paper dimensions in Ruby;
 With this rule an explicit `body` adds an 8px default inset inside the page
 area. Use `body { margin: 0 }` to remove it. Without an HTML doctype the
 first paragraph or heading loses its default top margin at the body edge.
-HTML fragments without a body do not add this inset.
+In the default report mode, fragments without a body do not add this inset.
 With `@page`, the default paragraph and table line height is rounded to
 the nearest CSS pixel, never below the font size. Explicit line heights
 retain fractional precision.

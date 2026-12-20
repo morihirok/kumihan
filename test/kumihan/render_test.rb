@@ -3,6 +3,22 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_browser_defaults_give_fragments_a_body_and_natural_paragraph_spacing
+    html = "<p>1<br>2</p>"
+    pdf = Kumihan.render(html, font_path:, html_defaults: :browser)
+    page = pdf_page_contents(pdf).first
+    assert_includes page, "78 702 Td"
+    assert_includes page, "78 684 Td"
+    assert_equal pdf, Kumihan.render("<body>#{html}</body>", font_path:, html_defaults: :browser)
+    assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:, html_defaults: :unknown) }
+  end
+
+  def test_explicit_body_and_line_height_override_browser_defaults
+    css = "body { margin:0; line-height:15pt }"
+    pdf = Kumihan.render("<p>1<br>2</p>", font_path:, css:, html_defaults: :browser)
+    assert_includes pdf_page_contents(pdf).first, "72 693 Td"
+  end
+
   def test_right_aligned_span_shares_a_padded_paragraph_with_styled_text
     html = <<~HTML
       <p style="margin:0; padding:4pt"><span style="float:right">書</span><strong>請</strong></p>

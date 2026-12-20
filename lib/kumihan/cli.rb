@@ -73,7 +73,7 @@ module Kumihan
     def validate_html_options(options)
       return if options[:html]
 
-      %i[zoom css asset_root unsupported_css].each do |key|
+      %i[zoom css asset_root unsupported_css html_defaults].each do |key|
         raise Error, "--#{key.to_s.tr("_", "-")} requires --html" if options.key?(key)
       end
     end
@@ -104,11 +104,16 @@ module Kumihan
     end
 
     def define_html_options(opts, options)
-      opts.on("--unsupported-css MODE", Css::Policy::MODES.map(&:to_s)) { |mode| options[:unsupported_css] = mode.to_sym }
+      define_html_modes(opts, options)
       opts.on("--asset-root DIR") { |path| options[:asset_root] = path }
       opts.on("--css PATH") { |path| options[:css] = path }
       opts.on("--zoom FACTOR", Float) { |value| options[:zoom] = value }
       opts.on("--html PATH") { |path| options[:html] = path }
+    end
+
+    def define_html_modes(opts, options)
+      opts.on("--html-defaults MODE", %w[report browser]) { |mode| options[:html_defaults] = mode.to_sym }
+      opts.on("--unsupported-css MODE", Css::Policy::MODES.map(&:to_s)) { |mode| options[:unsupported_css] = mode.to_sym }
     end
 
     def define_page_options(opts, options)
@@ -202,7 +207,7 @@ module Kumihan
 
     def draw_html(writer, options)
       source = read_source(options.fetch(:html), "HTML")
-      settings = options.slice(:width, :x, :y, :size, :asset_root, :unsupported_css, :zoom)
+      settings = options.slice(:width, :x, :y, :size, :asset_root, :unsupported_css, :zoom, :html_defaults)
       settings[:css] = read_source(options[:css], "CSS") if options[:css]
       Html::Renderer.draw_source(source, writer:, **settings, on_warning: ->(warning) { @stderr.puts warning.message })
     end
@@ -254,6 +259,8 @@ module Kumihan
           --asset-root DIR  Resolve HTML image paths under this directory.
           --css PATH      Read a UTF-8 stylesheet before embedded HTML styles.
           --zoom FACTOR   Scale HTML content before layout (default: 1).
+          --html-defaults MODE
+                          Use report (default) or browser text and body defaults.
           --html PATH     Read an XML-compatible HTML fragment (requires --font).
           --font PATH     Embed a standalone TrueType font or a collection face.
           --font-index N, --bold-font-index N, --italic-font-index N

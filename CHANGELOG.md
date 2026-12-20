@@ -2,6 +2,10 @@
 
 ### Added
 
+- Use CSS height as a minimum content height for table cells.
+
+- Keep blocks and tables together with page-break-inside: avoid when they fit on a fresh page.
+
 - Limit image dimensions with CSS max-width and max-height, including percentage widths.
 
 - Lay out nested divs with content widths, automatic horizontal margins and per-page box decorations.

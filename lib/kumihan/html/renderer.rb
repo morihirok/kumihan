@@ -58,6 +58,7 @@ module Kumihan
           if index.positive?
             y = forced_break?(elements[index - 1], element) ? @writer.new_content_page : y - (size / 2.0)
           end
+          y = @writer.new_content_page if move_together?(element, x:, y:, size:)
           y = draw_element(element, x:, y:, size:)
         end
         y
@@ -72,6 +73,17 @@ module Kumihan
       end
 
       private
+
+      def move_together?(element, x:, y:, size:)
+        return false if @probing || !element.style[:avoid_break] || y >= @writer.content_top
+
+        @probing = true
+        begin
+          @writer.needs_fresh_page?(y) { |top| draw_element(element, x:, y: top, size:) }
+        ensure
+          @probing = false
+        end
+      end
 
       def forced_break?(previous, current)
         previous.style[:page_break_after] || current.style[:page_break_before]
@@ -167,7 +179,7 @@ module Kumihan
           Layout::TableLayout::CellText.new(cell.text, cell.align || :left,
                                             font_size: cell.font_size,
                                             line_height: cell_line_height(cell, size),
-                                            colspan: cell.colspan, background: cell.background,
+                                            height: cell.height, colspan: cell.colspan, background: cell.background,
                                             padding: cell_padding(cell), border: cell.border,
                                             border_color: cell.border_color,
                                             valign: cell.valign, text_style: cell.text_style,

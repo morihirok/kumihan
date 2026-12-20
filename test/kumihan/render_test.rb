@@ -152,6 +152,29 @@ class KumihanRenderTest < Minitest::Test
     assert_raises(Kumihan::Error) { Kumihan.render("<p><%= title %></p>", font_path:) }
   end
 
+  def test_avoid_moves_group_to_next_page_only_if_it_fits
+    html = '<p>1</p><div style="page-break-inside: avoid"><p>2</p><p>3</p></div>'
+    pages = pdf_page_contents(Kumihan.render(html, font_path:, page_height: 190))
+    assert_equal([1, 2], pages.map { |page| page.scan(" Tj").size })
+
+    tall = html.sub("</div>", "<p>1</p></div>")
+    pages = pdf_page_contents(Kumihan.render(tall, font_path:, page_height: 190))
+    assert_equal([2, 2], pages.map { |page| page.scan(" Tj").size })
+  end
+
+  def test_cell_height_is_a_minimum_and_table_can_move_together
+    html = <<~HTML
+      <p>1</p><table style="page-break-inside: avoid">
+        <tr><td style="height: 30pt">2</td></tr>
+        <tr><td style="height: 1pt">3</td></tr>
+      </table>
+    HTML
+    pages = pdf_page_contents(Kumihan.render(html, font_path:, page_height: 215))
+    assert_equal 2, pages.size
+    assert_includes pages.last, "76 127 Td"
+    assert_includes pages.last, "76 89 Td"
+  end
+
   private
 
   def document

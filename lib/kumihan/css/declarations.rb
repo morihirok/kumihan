@@ -9,7 +9,8 @@ module Kumihan
     class Declarations
       LENGTH_KEYS = { "font-size" => :size, "line-height" => :line_height, "width" => :width,
                       "max-width" => :max_width, "max-height" => :max_height }.freeze
-      BREAK_KEYS = { "page-break-before" => :page_break_before, "page-break-after" => :page_break_after }.freeze
+      BREAK_KEYS = { "page-break-inside" => :avoid_break,
+                     "page-break-before" => :page_break_before, "page-break-after" => :page_break_after }.freeze
       EDGE_KEYS = %w[top right bottom left].to_h { |side| ["border-#{side}", :"border_#{side}"] }.freeze
       PADDING_KEYS = %w[top right bottom left].to_h { |side| ["padding-#{side}", :"padding_#{side}"] }.freeze
       MARGIN_KEYS = %w[top right bottom left].to_h { |side| ["margin-#{side}", :"margin_#{side}"] }.freeze
@@ -83,6 +84,7 @@ module Kumihan
       end
 
       def apply_box(style, property, value)
+        return style[:height] = points(property, value, allow_zero: true) if property == "height"
         return style[:background] = background(value) if %w[background background-color].include?(property)
         return style[:border_color] = hex_color(value) if property == "border-color"
         return style[:display] = header_display(value) if property == "display"
@@ -154,9 +156,10 @@ module Kumihan
       end
 
       def apply_page_break(style, property, value)
-        raise Unsupported, "#{property} must be auto or always" unless %w[auto always].include?(value)
+        active = property == "page-break-inside" ? "avoid" : "always"
+        raise Unsupported, "#{property} must be auto or #{active}" unless ["auto", active].include?(value)
 
-        style[BREAK_KEYS.fetch(property)] = value == "always"
+        style[BREAK_KEYS.fetch(property)] = value == active
       end
 
       def points(property, value, allow_zero: false)

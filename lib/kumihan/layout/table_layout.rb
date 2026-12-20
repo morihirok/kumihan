@@ -11,7 +11,7 @@ module Kumihan
       # Text and optional per-cell overrides for table measurement.
       class CellText
         attr_reader :text, :align, :font_size, :line_height, :colspan, :background, :padding, :border, :border_color,
-                    :edges, :padding_edges, :valign, :text_style
+                    :edges, :padding_edges, :valign, :text_style, :min_height
 
         def initialize(text, align, colspan: 1, **style)
           raise Error, "colspan must be a positive integer" unless colspan.is_a?(Integer) && colspan.positive?
@@ -19,6 +19,7 @@ module Kumihan
           @text = text
           @align = align
           @colspan = colspan
+          @min_height = nonnegative_points(style.delete(:height) || 0)
           @valign = style.delete(:valign) || "top"
           @text_style = style.delete(:text_style) || {}
           initialize_style(**style)
@@ -54,9 +55,13 @@ module Kumihan
         end
       end
       Cell = Data.define(:x_offset, :width, :text_layout, :background, :insets, :border, :border_color, :edges,
-                         :valign) do
+                         :valign, :min_height) do
+        def minimum_space
+          min_height + insets[:top] + insets[:bottom]
+        end
+
         def height
-          [text_layout.height, text_layout.line_height].max + insets[:top] + insets[:bottom]
+          [text_layout.height, text_layout.line_height, min_height].max + insets[:top] + insets[:bottom]
         end
       end
       Row = Data.define(:cells, :y_offset, :height) do
@@ -71,7 +76,7 @@ module Kumihan
 
         def fragment(slices, index)
           parts = cells.zip(slices).map do |cell, lines|
-            cell.with(text_layout: cell.text_layout.with(lines: lines.fetch(index, []).freeze))
+            cell.with(min_height: 0, text_layout: cell.text_layout.with(lines: lines.fetch(index, []).freeze))
           end
           with(cells: parts.freeze, height: parts.map(&:height).max)
         end
@@ -83,6 +88,8 @@ module Kumihan
         end
 
         def split_cell(cell, count, space)
+          raise Error, "Cell height exceeds page space" if cell.minimum_space > space
+
           lines = cell.text_layout.lines
           limit = capacity(cell, space)
           raise Error, "Not enough page space for table row" unless limit.positive?
@@ -158,7 +165,7 @@ module Kumihan
 
       def build_cell(offset, width, text, value, insets)
         Cell.new(offset, width, text, value.background, insets, value.border, value.border_color,
-                 value.edges, value.valign)
+                 value.edges, value.valign, value.min_height)
       end
 
       def cell_insets(value)

@@ -17,22 +17,22 @@ module Kumihan
       INLINE_FACES = { "strong" => :bold, "b" => :bold, "em" => :italic, "i" => :italic }.freeze
       MARKUP_TOKEN = /<!--.*?-->|<!\[CDATA\[.*?\]\]>|<(?:"[^"]*"|'[^']*'|[^<>"'])*>/m
       INHERITED_KEYS = %i[size line_height align color bold].freeze
-      CELL_STYLE_KEYS = [*INHERITED_KEYS, :width, :background, :padding, :border, :border_color].freeze
+      CELL_STYLE_KEYS = [*INHERITED_KEYS, :height, :width, :background, :padding, :border, :border_color].freeze
       CELL_EDGE_KEYS = Css::Declarations::EDGE_KEYS.values.freeze
       CELL_PADDING_KEYS = Css::Declarations::PADDING_KEYS.values.freeze
       PARAGRAPH_STYLE_KEYS = (INHERITED_KEYS + CELL_EDGE_KEYS + CELL_PADDING_KEYS +
                               Css::Declarations::MARGIN_KEYS.values +
-                              %i[width background border_color page_break_before page_break_after]).freeze
+                              %i[width background border_color page_break_before page_break_after avoid_break]).freeze
       Container = Data.define(:children, :style)
       Image = Data.define(:source, :width, :height, :style)
       Paragraph = Data.define(:tag, :text, :style)
       InlinePart = Data.define(:text, :group, :face, :scale)
       INLINE_SPACE = /[ \t\r\f]/
-      PAGE_BREAK_KEYS = %i[page_break_before page_break_after].freeze
+      PAGE_BREAK_KEYS = %i[page_break_before page_break_after avoid_break].freeze
       Relative = Css::Declarations::Relative
       Table = Data.define(:header, :rows, :column_widths, :style, :repeat_header)
       Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background, :padding, :border,
-                         :border_color, :edges, :padding_edges, :valign, :text_style)
+                         :border_color, :edges, :padding_edges, :valign, :text_style, :height)
 
       def initialize(base_size: 12, zoom: 1, css: nil, **)
         @external_css = css
@@ -428,13 +428,19 @@ module Kumihan
       end
 
       def build_cell(cell, style)
-        span = column_span(cell.attributes["colspan"])
-        raise Error, "Set width on single-column cells" if span > 1 && style.key?(:width)
+        span = cell_span(cell, style)
 
         Cell.new(cell_text(cell), *style.values_at(:width, :align, :size, :line_height), span,
                  *style.values_at(:background, :padding, :border, :border_color),
                  style.slice(*CELL_EDGE_KEYS).freeze, style.slice(*CELL_PADDING_KEYS).freeze,
-                 cell_valign(cell), style.slice(:color, :bold).freeze)
+                 cell_valign(cell), style.slice(:color, :bold).freeze, style[:height])
+      end
+
+      def cell_span(cell, style)
+        span = column_span(cell.attributes["colspan"])
+        raise Error, "Set width on single-column cells" if span > 1 && style.key?(:width)
+
+        span
       end
 
       def cell_valign(cell)

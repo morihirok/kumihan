@@ -314,6 +314,7 @@ wrappers around rows are not supported.
   Use `colspan` to merge adjacent columns.
 - **Percentages:** CSS and HTML widths on `table` are relative to the
   available width. On cells it is relative to the table. CSS width takes precedence.
+- **Height:** CSS `height` sets a minimum content height on cells; padding and borders are additional.
 - **Text:** Cells support `font-size`, `line-height`, and `text-align`.
   CSS alignment overrides the legacy `align` attribute.
 - **Padding:** Set one to four `padding` values or override individual sides with
@@ -339,6 +340,9 @@ The only inline style on those elements is `white-space: nowrap` on `span`.
 | Table rows | Rows move intact when possible. A row too tall for a fresh page splits between lines. |
 | `thead` | Repeats on each page of the table. Use `display: table-row-group` to show it only once. |
 | `tfoot` | One footer follows the body rows regardless of source order. Its rows paginate like body rows and never repeat. |
+
+Use `page-break-inside: avoid` on a div, paragraph or table to move it to a
+fresh page if necessary. Taller blocks still split. Explicit breaks take priority.
 
 To force a break between blocks, set `page-break-before: always` or
 `page-break-after: always` on a heading, paragraph, or table.

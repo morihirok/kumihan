@@ -61,6 +61,7 @@ module Kumihan
       private
 
       def parse_markup(source)
+        source = "<html>#{source}</html>" if source.match?(/\A\s*<(?:head|body)(?:\s|>)/)
         if source.match?(/\A\s*<html(?:\s|>)/)
           parse_document(REXML::Document.new(source).root)
         else
@@ -134,7 +135,7 @@ module Kumihan
         raise Error, "HTML input must be valid UTF-8" unless source.valid_encoding?
 
         source = source.sub(/\A(?:\s*<!--.*?-->)+/m, "")
-        source = source.sub(/\A\s*<!doctype\s+html\s*>(?=\s*<html(?:\s|>))/i, "")
+        source = source.sub(/\A\s*<!doctype\s+html\s*>(?=\s*<(?:html|head|body)(?:\s|>))/i, "")
         raise Error, "Unsupported doctype, processing instruction, or ERB" if source.match?(/<!DOCTYPE|<\?|<%/i)
 
         normalize_void_elements(source)

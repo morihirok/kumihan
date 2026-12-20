@@ -177,6 +177,7 @@ Palette PNGs and color-key transparency are not supported.
 ## HTML and CSS support
 
 Pass a UTF-8 HTML fragment or an XML-compatible document with a `body`.
+The surrounding `html` tag may be omitted when the document starts with `head` or `body`.
 An optional `head` may contain `style`, `title`, and `meta`.
 
 - Close all non-void tags. `br`, `hr`, `img` and `meta` accept either void or self-closing syntax.
@@ -222,7 +223,9 @@ pdf = Kumihan.render(
 )
 ```
 
-Zero line height is unsupported and follows this policy. Screen-only media
+Zero line height, negative absolute margins and plain `@page` blocks follow
+this policy. Skipping `@page` also drops its generated headers and footers.
+Screen-only media
 blocks (`@media screen` or `@media only screen`, optionally with simple
 `and (...)` conditions) are skipped for print. Mixed media lists are not supported.
 

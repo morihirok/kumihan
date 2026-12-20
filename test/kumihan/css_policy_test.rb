@@ -3,6 +3,28 @@
 require "test_helper"
 
 class KumihanCssPolicyTest < Minitest::Test
+  def test_negative_margin_is_unsupported_but_negative_padding_is_invalid
+    html = '<p style="margin-top:-1mm">1</p>'
+    warnings = []
+    assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:) }
+    Kumihan.render(html, font_path:, unsupported_css: :warn, on_warning: warnings.method(:<<))
+    assert_match(/margin-top/, warnings.fetch(0).message)
+    assert_raises(Kumihan::Error) do
+      Kumihan.render(html.sub("margin", "padding"), font_path:, unsupported_css: :ignore)
+    end
+  end
+
+  def test_unsupported_page_boxes_are_reported_without_eating_following_styles
+    css = '@page { @bottom-left { content: "Page" } } p { font-size: 16pt }'
+    warnings = []
+    html = "<p>1</p>"
+    assert_raises(Kumihan::Error) { Kumihan.render(html, css:, font_path:) }
+    result = Kumihan.render(html, css:, font_path:, unsupported_css: :warn, on_warning: warnings.method(:<<))
+
+    assert_equal Kumihan.render(html, css: "p { font-size:16pt }", font_path:), result
+    assert_match(/@page/, warnings.fetch(0).message)
+  end
+
   def test_zero_line_height_requires_an_explicit_relaxed_policy
     html = '<p style="line-height:0; font-size:14pt">1</p>'
     warnings = []

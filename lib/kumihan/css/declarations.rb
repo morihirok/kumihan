@@ -204,9 +204,15 @@ module Kumihan
         raise Unsupported, "#{property} must be a length in pt, px, mm, cm or in" unless number
 
         number *= @zoom
+        check_margin(number) if MARGIN_KEYS.key?(property)
+
         return number if number.finite? && (allow_zero ? number >= 0 : number.positive?)
 
         raise Error, "Invalid #{property} length"
+      end
+
+      def check_margin(number)
+        raise Unsupported, "Negative margins are not supported" if number.finite? && number.negative?
       end
 
       def spacing(property, value)

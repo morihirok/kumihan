@@ -3,6 +3,13 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_optional_document_wrapper_preserves_head_styles_and_body_validation
+    source = "<head><style>p { font-size: 18pt }</style></head><body><p>Title</p></body>"
+    assert_equal parser.parse("<html>#{source}</html>"), parser.parse(source)
+    assert_equal parser.parse("<p>X</p>"), parser.parse("<!doctype html><body><p>X</p></body>")
+    assert_raises(Kumihan::Error) { parser.parse("#{source}<body><p>Other</p></body>") }
+  end
+
   def test_preserves_heading_blocks_and_inline_labels
     heading, paragraph = parser.parse("<h2><div>Title</div><small>Code</small></h2><p><label>Qty</label> 3</p>")
 

@@ -43,10 +43,18 @@ module Kumihan
           scanner.skip(/\s+/)
           return rules if scanner.eos?
 
-          next skip_screen_block(scanner) if scanner.skip(SCREEN_ONLY)
+          next skip_block(scanner) if skip_block_header?(scanner)
 
           rules.concat(read_rule(scanner))
         end
+      end
+
+      def skip_block_header?(scanner)
+        return true if scanner.skip(SCREEN_ONLY)
+        return false unless scanner.skip(/@page\s*\{/i)
+
+        @policy.unsupported("Unsupported @page rule including page margins and generated content")
+        true
       end
 
       def read_rule(scanner)
@@ -63,13 +71,13 @@ module Kumihan
         selectors.map { |selector| Rule.new(selector, style) }
       end
 
-      def skip_screen_block(scanner)
+      def skip_block(scanner)
         depth = 1
         until depth.zero?
           next if scanner.skip(COMMENT_OR_STRING) || scanner.skip(/[^{}"'\\]+/) || scanner.skip(/\\./m)
 
           brace = scanner.getch
-          raise Error, "Unclosed screen media block" unless %w[{ }].include?(brace)
+          raise Error, "Unclosed CSS block" unless %w[{ }].include?(brace)
 
           depth += brace == "{" ? 1 : -1
         end

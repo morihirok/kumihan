@@ -31,6 +31,18 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(assess(self.html, ref, self.pages(2, 4))["row_deltas"], [1, 1])
         self.assertEqual(assess(self.html, ref, self.pages(2, 5))["row_deltas"], [1, 2])
 
+    def test_after_table_page_is_body_not_a_header_copy(self):
+        html = self.html + "<p>合計123</p>"
+        page = self.header + "".join(self.rows)
+        ref = document(page, "合計123")
+        result = assess(html, ref, ref)
+        self.assertEqual(result["row_deltas"], [])
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["wrap_delta"], 0)
+        for bad in ["合計12", "合計123合計123", self.header + "合計123"]:
+            self.assertIsNone(table_boundaries(html, document(page, bad)))
+        self.assertFalse(assess(html, ref, document(page + "合計", "123"))["complete"])
+
     def test_verified_headers_keep_same_page_coordinates_without_hiding_page_moves(self):
         ref = self.pages(2)
         result = assess(self.html, ref, self.pages(3))

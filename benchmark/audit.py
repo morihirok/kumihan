@@ -33,7 +33,7 @@ def table_boundaries(html, document):
     pages[0] = pages[0][len(compact(prefix)):]
     boundaries = []
     index = 0
-    for page in pages:
+    for number, page in enumerate(pages):
         if not page.startswith(header):
             return None
         page = page[len(header):]
@@ -41,12 +41,16 @@ def table_boundaries(html, document):
         while index < len(rows) and page.startswith(rows[index]):
             page = page[len(rows[index]):]
             index += 1
-        if index == start or (page and (index != len(rows) or page != compact(suffix))):
+        if index == start:
+            return None
+        if index == len(rows):
+            # Everything after the final row is body, even across page breaks.
+            trailing = page + "".join(pages[number + 1:])
+            return boundaries if trailing == compact(suffix) else None
+        if page:
             return None
         boundaries.append(index)
-    if index != len(rows) or page != compact(suffix):
-        return None
-    return boundaries[:-1]
+    return None
 
 
 def assess(html, reference, actual):
@@ -63,7 +67,8 @@ def assess(html, reference, actual):
         result["row_deltas"] = [y - x for x, y in zip(a, b)]
         # Strip only verified header copies; keep original page IDs for breaks.
         header = compact(html.split("<thead>")[1].split("</thead>")[0])
-        (ref, ref_headers), (out, out_headers) = (split_headers(chars, len(header)) for chars in (ref, out))
+        ref, ref_headers = split_headers(ref, len(header), len(a))
+        out, out_headers = split_headers(out, len(header), len(b))
         repeated = (ref_headers, out_headers)
     if not ref or text(ref) != text(out):
         return result
@@ -79,11 +84,11 @@ def assess(html, reference, actual):
     return result
 
 
-def split_headers(chars, length):
+def split_headers(chars, length, repeats):
     body, headers = [], []
     for page, group in groupby(chars, key=lambda c: c[1]):
         line = list(group)
-        split = length if page else 0
+        split = length if 0 < page <= repeats else 0
         headers.extend(line[:split])
         body.extend(line[split:])
     return body, headers

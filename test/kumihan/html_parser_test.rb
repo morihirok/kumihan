@@ -3,6 +3,17 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_transforms_decoded_text_before_layout_and_respects_inline_overrides
+    paragraph, table = parser.parse(<<~HTML)
+      <style>div { text-transform: uppercase } span { text-transform: none }</style>
+      <div><p>ab&#99; <span>Code</span> <b style="text-transform: lowercase">XYZ</b></p>
+      <table><tr><td>Item</td></tr></table></div>
+    HTML
+    assert_equal "ABC Code xyz", paragraph.text.to_s
+    assert_equal "ITEM", table.rows.first.first.text
+    assert_raises(Kumihan::Error) { parser.parse('<p style="text-transform: unknown">A</p>') }
+  end
+
   def test_optional_document_wrapper_preserves_head_styles_and_body_validation
     source = "<head><style>p { font-size: 18pt }</style></head><body><p>Title</p></body>"
     assert_equal parser.parse("<html>#{source}</html>"), parser.parse(source)

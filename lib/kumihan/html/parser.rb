@@ -576,9 +576,18 @@ module Kumihan
 
       def inline_node(node)
         case node
-        when REXML::Text then decoded_text(node).tr("\r\n", " ")
+        when REXML::Text then transformed_text(node)
         when REXML::Comment then ""
         else inline_element(node)
+        end
+      end
+
+      def transformed_text(node)
+        text = decoded_text(node).tr("\r\n", " ")
+        case @resolver.resolve(node.parent)[:text_transform]
+        when "uppercase" then text.upcase
+        when "lowercase" then text.downcase
+        else text
         end
       end
 
@@ -629,7 +638,7 @@ module Kumihan
         style = @resolver.resolve(element)
         return @policy.filter(style, INHERITED_KEYS + [:nowrap], "span") if element.name == "span"
 
-        @policy.filter(@resolver.specified(element), [:size], element.name)
+        @policy.filter(@resolver.specified(element), %i[size text_transform], element.name)
         style.slice(:size)
       end
 

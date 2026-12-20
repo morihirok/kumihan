@@ -9,7 +9,8 @@ module Kumihan
     # Resolves styles for one document. Only the ordinary inherited style is
     # reusable: presentation attributes belong to a particular rendering context.
     class StyleResolver
-      INHERITED_KEYS = %i[size line_height align color bold letter_spacing word_break overflow_wrap].freeze
+      INHERITED_KEYS = %i[size line_height align color bold letter_spacing word_break overflow_wrap
+                          text_transform].freeze
       EMPTY = {}.freeze
 
       def initialize(stylesheet, base_size:)

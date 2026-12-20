@@ -355,6 +355,8 @@ when the word fits on a line.
 
 Text properties also inherit through tables. Child declarations override
 inherited values. Alignment accepts `left`, `center`, or `right`.
+`text-transform` accepts `uppercase`, `lowercase`, or `none`. Case conversion
+uses Ruby's locale-independent Unicode rules before measuring and wrapping.
 For headings, paragraphs, and cells, use `background-color` or a color-only
 `background` with `#RGB`, `#RRGGBB`, or `transparent`.
 

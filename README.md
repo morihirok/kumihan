@@ -390,9 +390,12 @@ For two opposite edges of a report row, use a div with two children:
 ```
 
 A relative div can instead use `position: absolute; right: 0` on the
-second child. A top-level right float pairs with the next text block.
+second child. Without `top`, it starts below the first child, aligned right.
+Kumihan reserves both heights to prevent overlap with later content.
+Add `top: 0` to align the two items at the top instead.
+A top-level right float pairs with the next text block.
 Give a column containing several blocks (such as a logo and address)
-an explicit width. Both sides start at the same top, must fit side by
+an explicit width. For floats and `top: 0`, both sides must fit side by
 side on one page, and reserve the taller side's height. This is not
 general floating, overlapping, or text wrapping around a box.
 

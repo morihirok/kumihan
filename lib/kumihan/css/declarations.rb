@@ -8,7 +8,8 @@ module Kumihan
     # Parses the supported subset of inline style declarations.
     class Declarations
       KEYWORDS = { "float" => %w[left right], "position" => %w[relative absolute],
-                   "box-sizing" => %w[border-box content-box], "right" => %w[0 0px 0pt] }.freeze
+                   "box-sizing" => %w[border-box content-box], "right" => %w[0 0px 0pt],
+                   "top" => %w[0 0px 0pt] }.freeze
 
       LENGTH_KEYS = { "font-size" => :size, "line-height" => :line_height, "width" => :width,
                       "max-width" => :max_width, "max-height" => :max_height }.freeze

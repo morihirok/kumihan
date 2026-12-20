@@ -15,7 +15,18 @@ module Kumihan
       def draw_pair(pair, x:, y:, size:)
         left = measure_item(pair.left, size)
         right = measure_item(pair.right, size)
+        return draw_stacked_pair(left, right, x:, y:) if pair.style[:stacked]
+
         draw_sides(left, right, x:, y:)
+      end
+
+      def draw_stacked_pair(left, right, x:, y:)
+        validate_pair_width(x, [left.width, right.width].max)
+        height = left.height + right.height
+        top = @writer.row_top(y, height)
+        left.draw(x, top)
+        right.draw(x + @width - right.width, top - left.height)
+        top - height
       end
 
       def draw_sides(left, right, x:, y:)

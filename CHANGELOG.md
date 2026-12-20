@@ -2,6 +2,9 @@
 
 ### Changed
 
+- Place an absolute right child below its sibling when top is omitted.
+  Add `top: 0` to retain the previous top-right alignment.
+
 - Reserve padding, borders and margins within the available width for auto-sized root paragraphs.
 - Snap CSS borders to whole pixels after zoom, with a one-pixel minimum
   for positive widths. This may change wrapping and page breaks. Direct

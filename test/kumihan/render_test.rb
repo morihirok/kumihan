@@ -206,10 +206,22 @@ class KumihanRenderTest < Minitest::Test
     assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:, width: 20) }
   end
 
+  def test_absolute_item_without_top_starts_below_the_first_child
+    html = <<~HTML
+      <div style="position: relative">
+        <h1>請</h1><p style="position: absolute; right: 0">書</p>
+      </div>
+      <p>求</p>
+    HTML
+    page = pdf_page_contents(Kumihan.render(html, font_path:, width: 30, css: "h1, p { margin: 0 }")).first
+    assert_includes page, "90 679.2 Td"
+    assert_includes page, "72 664.8 Td"
+  end
+
   def test_places_absolute_item_at_top_right_of_relative_group
     html = <<~HTML
       <div style="position: relative; width: 100pt">
-        <h1>請</h1><p style="position: absolute; right: 0">書</p>
+        <h1>請</h1><p style="position: absolute; right: 0; top: 0">書</p>
       </div>
       <p>求</p>
     HTML

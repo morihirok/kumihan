@@ -58,8 +58,10 @@ module Kumihan
         left_style = resolve_style(left)
         left_style = left_style.except(:float) if left_style[:float] == "left"
         right_style = resolve_style(right)
-        right_style = right_float?(right) ? right_style.except(:float) : right_style.except(:position, :right)
-        Pair.new(aligned_item(left, left_style), aligned_item(right, right_style), {})
+        floating = right_float?(right)
+        stacked = !floating && !right_style.key?(:top)
+        right_style = floating ? right_style.except(:float) : right_style.except(:position, :right, :top)
+        Pair.new(aligned_item(left, left_style), aligned_item(right, right_style), { stacked: })
       end
 
       def aligned_item(node, style)

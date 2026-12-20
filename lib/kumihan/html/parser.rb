@@ -413,11 +413,16 @@ module Kumihan
         actual_tag = tag(cell, allowed_attributes: [*STYLE_ATTRIBUTES, "align", "valign", "colspan", "width"])
         raise Error, "Expected <#{cell_tag}> in table row" unless actual_tag == cell_tag
 
+        build_cell(cell, resolved_cell_style(cell, cell_tag))
+      end
+
+      def resolved_cell_style(cell, cell_tag)
         style = resolve_style(cell, presentation: cell_alignment(cell).merge(percentage_width(cell)))
         style = @policy.filter(style, CELL_STYLE_KEYS + CELL_EDGE_KEYS + CELL_PADDING_KEYS, "table cell")
 
+        style = { align: "center" }.merge(style) if cell_tag == "th"
         row_edges = resolve_style(cell.parent).slice(*CELL_EDGE_KEYS)
-        build_cell(cell, box_style(row_edges.merge(style)))
+        box_style(row_edges.merge(style))
       end
 
       def cell_alignment(cell)

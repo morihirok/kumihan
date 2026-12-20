@@ -239,6 +239,19 @@ class KumihanRenderTest < Minitest::Test
     assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:, width: 10) }
   end
 
+  def test_header_cells_default_to_center_but_respect_explicit_alignment
+    html = <<~HTML
+      <table><tr><th>書</th><th style="text-align: left">請</th></tr>
+        <tr><td>求</td><td>書</td></tr></table>
+    HTML
+    page = pdf_page_contents(Kumihan.render(html, font_path:, width: 200)).first
+    assert_includes page, "116 704 Td"
+    assert_includes page, "176 704 Td"
+    assert_includes page, "76 681.6 Td"
+    inherited = html.sub("<table>", '<table style="text-align: right">')
+    assert_includes pdf_page_contents(Kumihan.render(inherited, font_path:, width: 200)).first, "156 704 Td"
+  end
+
   private
 
   def document

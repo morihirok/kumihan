@@ -340,6 +340,9 @@ wrappers around rows are not supported.
   uniform border when declared later. Borders on `tr` apply to its cells
   unless the cell specifies its own edge.
 
+Header cells default to centered text unless alignment is specified or inherited.
+Body cells default to left alignment.
+
 Set `valign="top"` (default), `middle`, or `bottom` on a row or cell.
 The cell setting takes precedence.
 

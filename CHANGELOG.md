@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Changed
+
+- Center HTML header cells by default while respecting inherited and explicit alignment.
+
 ### Added
 
 - Support border-box sizing for text blocks and divs.

@@ -3,6 +3,20 @@
 require "test_helper"
 
 class KumihanCssPolicyTest < Minitest::Test
+  def test_generic_family_fallback_uses_the_supplied_font_for_page_and_body
+    html = "<body><p>1</p></body>"
+    css = '@page { margin:24pt; @bottom-left { content:"2" } }'
+    family = 'font-family: "Local Face", Example, sans-serif;'
+    styled = css.sub("margin:", "#{family} margin:") + " body { #{family} }"
+    assert_equal Kumihan.render(html, css:, font_path:), Kumihan.render(html, css: styled, font_path:)
+  end
+
+  def test_family_requires_a_valid_generic_fallback
+    ["Example", "'sans-serif'", "url(example), sans-serif", "Example,,serif"].each do |family|
+      assert_raises(Kumihan::Error) { Kumihan.render("<p>1</p>", font_path:, css: "p { font-family: #{family} }") }
+    end
+  end
+
   def test_negative_margin_is_unsupported_but_negative_padding_is_invalid
     html = '<p style="margin-top:-1mm">1</p>'
     warnings = []

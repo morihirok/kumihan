@@ -119,6 +119,10 @@ When migrating from wkhtmltopdf, compare the resulting line and page breaks;
 the same zoom factor does not guarantee identical layout.
 
 Use standalone static TrueType fonts with a Unicode `cmap` format 4 or 12 table.
+For CSS `font-family` lists ending in `sans-serif`, `serif`, `monospace` or
+`system-ui`, the supplied font and its variants serve as the generic fallback.
+Kumihan does not search for installed fonts or download named faces.
+Lists without a supported generic fallback follow the unsupported CSS policy.
 Choose fonts that permit embedding. By default, Kumihan compresses and
 embeds one subset per font for the whole document, including the components
 of composite glyphs. If the font prohibits subsetting, Kumihan embeds the

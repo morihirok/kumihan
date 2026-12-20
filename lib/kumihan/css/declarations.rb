@@ -88,7 +88,8 @@ module Kumihan
         return style[:color] = hex_color(value) if property == "color"
         return style[:bold] = bold_weight(value) if property == "font-weight"
 
-        return apply_text(style, property, value) if %w[word-break overflow-wrap letter-spacing].include?(property)
+        return apply_text(style, property, value) if %w[word-break overflow-wrap letter-spacing
+                                                        font-family].include?(property)
 
         return apply_keyword(style, property, value) if KEYWORDS.key?(property)
 
@@ -102,6 +103,8 @@ module Kumihan
       end
 
       def apply_text(style, property, value)
+        return resolve_family(value) if property == "font-family"
+
         if property == "letter-spacing"
           style[:letter_spacing] = value == "normal" ? 0 : spacing(property, value)
           return
@@ -111,6 +114,19 @@ module Kumihan
         raise Unsupported, "Expected normal or #{active}" unless ["normal", active].include?(value)
 
         style[property.tr("-", "_").to_sym] = value
+      end
+
+      # The caller supplies the only available family. No system font lookup.
+      def resolve_family(value)
+        names = value.split(",", -1).map(&:strip)
+        fallback = names.pop
+        unless %w[serif sans-serif monospace system-ui].include?(fallback)
+          raise Unsupported, "font-family requires a generic fallback"
+        end
+
+        return if names.all? { |name| name.match?(/\A(?:"[^"\\]+"|'[^'\\]+'|[[:alpha:]_-][[:alnum:]_ -]*)\z/) }
+
+        raise Unsupported, "Unsupported font-family list"
       end
 
       def apply_box(style, property, value)

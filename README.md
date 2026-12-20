@@ -407,8 +407,11 @@ short, top-aligned text boxes. Use `margin-left` on a direct span to add
 space. Items wrap as units; each resulting line must fit on one page.
 
 Nonnegative `letter-spacing` affects wrapping and PDF character advances.
-`word-break: break-all` allows breaks inside words. `overflow-wrap: anywhere`
-uses the default fallback for words that exceed the entire line.
+In undecorated HTML paragraphs, an unbroken word may exceed the declared
+width if it fits within the parent and page. Cell text and bordered or
+background-filled paragraphs stay constrained. Use `overflow-wrap: anywhere`
+to split oversized words or `word-break: break-all` to break within words
+even when the word would fit on a fresh line.
 
 ## Pagination
 

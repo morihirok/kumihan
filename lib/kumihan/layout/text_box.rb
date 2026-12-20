@@ -90,6 +90,7 @@ module Kumihan
         @bold = style[:bold]
         @spacing = style.fetch(:letter_spacing, 0)
         @break_all = style[:word_break] == "break-all"
+        @word_limit = style[:word_limit] unless style[:overflow_wrap] == "anywhere"
       end
 
       def plain_lines(value)
@@ -175,6 +176,7 @@ module Kumihan
         segments = word.flatten
         width = segments.sum(&:width)
         return [[segments, width]] unless exceeds_width?(width)
+        return [[segments, width]] if @word_limit && width <= @word_limit
 
         word.map { |run| [run, run.sum(&:width)] }
       end

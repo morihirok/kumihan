@@ -35,8 +35,12 @@ module Kumihan
         border_box(0, height - inset(:top) - inset(:bottom))
       end
 
+      def decorated?
+        @border.positive? || @background || !@edges.empty?
+      end
+
       def border_box(offset, height)
-        return if @border.zero? && !@background && @edges.empty?
+        return unless decorated?
 
         half = @border / 2
         width = @width + extra(:left, :right)

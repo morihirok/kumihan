@@ -168,20 +168,28 @@ module Kumihan
 
       def draw_paragraph(paragraph, x:, y:, size:)
         font_size = paragraph.style.fetch(:size, size)
-        style = paragraph_style(paragraph, font_size)
+        style = paragraph_style(paragraph, font_size, x:)
         layout = @writer.measure_text_blocks([paragraph.text], size: font_size, **style)
         validate_paragraph_width(layout.blocks.first, Float(style.fetch(:width)), x)
         @writer.draw_paragraph(layout, x:, y:)
       end
 
-      def paragraph_style(paragraph, font_size)
+      def paragraph_style(paragraph, font_size, x: nil)
         style = paragraph.style.except(:size, *Parser::PAGE_BREAK_KEYS)
         width = resolve_length(style[:width], @width)
-        style[:width] = Layout::Box.new(**style, width:, available_width: @width).width
+        box = Layout::Box.new(**style, width:, available_width: @width)
+        style[:width] = box.width
+        style[:word_limit] = word_limit(box, x) if x && width
         style.delete(:box_sizing)
         style[:line_height] = resolve_length(style[:line_height], font_size)
         style[:available_width] = @width
         style
+      end
+
+      def word_limit(box, x)
+        return if box.decorated?
+
+        [@width, @writer.page_width - x].min - box.inset(:left) - box.inset(:right)
       end
 
       def validate_paragraph_width(block, width, x)

@@ -3,6 +3,20 @@
 require "test_helper"
 
 class KumihanCssValuesTest < Minitest::Test
+  def test_long_word_can_use_free_space_but_not_cross_a_container_or_border
+    html = '<p style="width:12pt">1231</p>'
+    assert_equal 1, render(html).first.scan(" Tj").size
+    assert_operator render(html, width: 15).first.scan(" Tj").size, :>, 1
+    assert_operator render(html, x: 580).first.scan(" Tj").size, :>, 1
+  end
+
+  def test_explicit_wrapping_and_borders_prevent_word_overflow
+    html = '<p style="width:12pt">1231</p>'
+    ["overflow-wrap:anywhere", "word-break:break-all", "border:1pt solid"].each do |rule|
+      assert_operator render(html.sub("12pt", "12pt;#{rule}")).first.scan(" Tj").size, :>, 1
+    end
+  end
+
   def test_inline_size_does_not_enable_unimplemented_styles
     assert_raises(Kumihan::Error) { render('<p><strong style="color:#333">1</strong></p>') }
   end

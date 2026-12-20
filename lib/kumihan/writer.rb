@@ -6,6 +6,7 @@ require_relative "object_store"
 require_relative "page"
 require_relative "font/embedded_true_type"
 require_relative "layout/text_box"
+require_relative "layout/page_footer"
 require_relative "layout/block_layout"
 require_relative "layout/paragraph_paginator"
 require_relative "layout/table_layout"
@@ -106,6 +107,18 @@ module Kumihan
       bottom = with_box_margins(box) { yield(y - box.inset(:top)) } - box.inset(:bottom)
       decorate_container(box, start, x:, y:, bottom:)
       bottom
+    end
+
+    def draw_print_document(rule, size:)
+      top, right, bottom, left = rule.margins
+      width = page_width - left - right
+      raise Error, "Page margins leave no usable width" unless width.positive?
+
+      validate_paper(rule)
+      initialize_margins(page_margin_top: top, page_margin_bottom: bottom)
+      result = yield(left, content_top, width)
+      draw_footers(rule, size) unless rule.footers.empty?
+      result
     end
 
     def new_page
@@ -221,6 +234,22 @@ module Kumihan
 
         stream = @pages[index].content_stream
         stream.insert_before(index == first ? marker : 0) { paint_box(stream, box, border, x:, top:) }
+      end
+    end
+
+    def validate_paper(rule)
+      return unless rule.paper == :a4 && [page_width, page_height] != [Page::WIDTH, Page::HEIGHT]
+
+      raise Error, "CSS page size conflicts with configured paper"
+    end
+
+    def draw_footers(rule, size)
+      raise Error, "Page footers require an embedded TrueType font" unless @font
+
+      footer = Layout::PageFooter.new(rule, metrics: @font.metrics, width: page_width, size:)
+      @pages.each_with_index do |page, index|
+        draw = -> { footer.draw(page, index + 1, page_count) }
+        page.content_stream.command_count.zero? ? draw.call : page.content_stream.insert_before(0, &draw)
       end
     end
 

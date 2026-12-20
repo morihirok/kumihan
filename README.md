@@ -223,8 +223,14 @@ pdf = Kumihan.render(
 )
 ```
 
-Zero line height, negative absolute margins and plain `@page` blocks follow
-this policy. Skipping `@page` also drops its generated headers and footers.
+Zero line height, negative absolute margins and unsupported page rules follow
+this policy. A single unqualified `@page` rule with explicit absolute margins
+on all four sides sets the body origin, width and pagination margins instead
+of the API defaults or overrides. Configure paper dimensions in Ruby;
+`size: A4` requires A4 portrait. With an embedded font, `@bottom-left`,
+`@bottom-center` and `@bottom-right` accept `content` with quoted strings,
+`counter(page)` and `counter(pages)`. Set `font-size` on `@page` for the footer.
+
 Screen-only media
 blocks (`@media screen` or `@media only screen`, optionally with simple
 `and (...)` conditions) are skipped for print. Mixed media lists are not supported.

@@ -37,6 +37,8 @@ module Kumihan
       Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background, :padding, :border,
                          :border_color, :edges, :padding_edges, :valign, :text_style, :height)
 
+      attr_reader :page_rule
+
       def initialize(base_size: 12, zoom: 1, css: nil, **)
         @external_css = css
         @base_size = base_size
@@ -104,6 +106,7 @@ module Kumihan
         sources = (head_styles + styles).map { |element| stylesheet_text(element) }
         sources.unshift(external_stylesheet) unless @external_css.nil?
         sheet = Css::Stylesheet.new(sources, policy: @policy, declarations: @declarations)
+        @page_rule = sheet.page_rule
         @resolver = StyleResolver.new(sheet, base_size: @base_size)
         parse_siblings(content)
       end

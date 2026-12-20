@@ -2,6 +2,7 @@
 
 require "strscan"
 require_relative "declarations"
+require_relative "page_rule"
 require_relative "selector"
 
 module Kumihan
@@ -11,6 +12,8 @@ module Kumihan
       Rule = Data.define(:selector, :style)
       SCREEN_ONLY = /@media\s+(?:only\s+)?screen(?:\s+and\s+\([^,{};()]+\))*\s*\{/i
       COMMENT_OR_STRING = %r{"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|/\*.*?\*/}m
+
+      attr_reader :page_rule
 
       def initialize(sources, policy: Policy.new, declarations: Declarations.new(policy:))
         @declarations = declarations
@@ -43,18 +46,31 @@ module Kumihan
           scanner.skip(/\s+/)
           return rules if scanner.eos?
 
-          next skip_block(scanner) if skip_block_header?(scanner)
+          next if consume_at_rule?(scanner)
 
           rules.concat(read_rule(scanner))
         end
       end
 
-      def skip_block_header?(scanner)
-        return true if scanner.skip(SCREEN_ONLY)
-        return false unless scanner.skip(/@page\s*\{/i)
-
-        @policy.unsupported("Unsupported @page rule including page margins and generated content")
+      def consume_at_rule?(scanner)
+        if scanner.skip(SCREEN_ONLY)
+          skip_block(scanner)
+        elsif scanner.skip(/@page\s*\{/i)
+          start = scanner.pos
+          skip_block(scanner)
+          register_page(scanner.string.byteslice(start...(scanner.pos - 1)))
+        else
+          return false
+        end
         true
+      end
+
+      def register_page(source)
+        rule = PageRule.new(source, policy: @policy)
+        return @policy.unsupported("Only one @page rule is supported") if @page_rule
+        return @policy.unsupported("@page requires four explicit margins") unless rule.explicit_margins?
+
+        @page_rule = rule
       end
 
       def read_rule(scanner)

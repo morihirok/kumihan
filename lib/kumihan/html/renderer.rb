@@ -48,8 +48,14 @@ module Kumihan
         raise Error, "Invalid HTML font size" unless base&.finite? && base.positive?
 
         scaled = base * @zoom
-        elements = Parser.new(base_size: scaled, zoom: @zoom, **parser_options).parse(source)
-        draw(elements, x:, y:, size: scaled)
+        parser = Parser.new(base_size: scaled, zoom: @zoom, **parser_options)
+        elements = parser.parse(source)
+        return draw(elements, x:, y:, size: scaled) unless parser.page_rule
+
+        @writer.draw_print_document(parser.page_rule, size: scaled) do |left, top, width|
+          @width = width
+          draw(elements, x: left, y: top, size: scaled)
+        end
       end
 
       def draw(elements, x:, y:, size: 12)

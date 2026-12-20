@@ -72,7 +72,10 @@ boundary with equal page counts. Unsupported structures or inconsistent rows
 require review, not an automatic pass.
 
 For text cases, compare the number and offsets of inferred line endings after
-removing only verified repeated headers. Automatic breaks may move by one
+removing only verified repeated headers. For tables, verify source text order
+and compare each cell independently: a change of baseline between columns
+is not a wrap. Non-cell text before and after the table is checked separately.
+The raw whole-page break diagnostic is unchanged. Automatic breaks may move by one
 non-whitespace character. Explicit br positions must match exactly. The metric
 uses extraction order and baseline changes, not OCR or a semantic analysis of
 cells. Check mixed sizes, punctuation, numeric splits, blank pages, images,

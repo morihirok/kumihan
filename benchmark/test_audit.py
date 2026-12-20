@@ -10,6 +10,17 @@ def document(*pages):
 
 
 class AuditTest(unittest.TestCase):
+    def test_cell_boundaries_are_not_wraps_but_intra_cell_breaks_are(self):
+        html = "<table><tr><td>AB</td><td>CD</td></tr></table>"
+        ref = document("ABCD")
+        out = document("ABCD")
+        out[1][2:] = [(ch, 0, 50, 3) for ch in "CD"]
+        self.assertEqual(assess(html, ref, out)["wrap_delta"], 0)
+        out[1][-1] = ("D", 0, 50, 15)
+        self.assertIsNone(assess(html, ref, out)["wrap_delta"])
+        ref[1][1] = ("B", 0, 0, 15)
+        self.assertIsNone(assess(html, ref, out)["wrap_delta"])
+
     def test_gate_includes_thresholds_and_keeps_unknown_results_open(self):
         self.assertEqual(verdict(5, 5, maximum=True), "PASS")
         self.assertEqual(verdict(5.01, 5, maximum=True), "FAIL")

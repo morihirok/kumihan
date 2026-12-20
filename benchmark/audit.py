@@ -53,6 +53,27 @@ def table_boundaries(html, document):
     return None
 
 
+def wrap_delta(html, ref, out):
+    # Trusted synthetic HTML only. Verify source order before using cell offsets.
+    if "<table" in html:
+        if compact(html) != text(ref):
+            return None
+        parts = re.split(r"</?t[dh]\b[^>]*>", html)
+        lengths = [len(compact(part)) for part in parts]
+    else:
+        lengths = [len(ref)]
+    offset = delta = 0
+    for length in lengths:
+        end = offset + length
+        expected = breaks(ref[offset:end])
+        observed = breaks(out[offset:end])
+        if len(expected) != len(observed):
+            return None
+        delta = max(delta, max((abs(x - y) for x, y in zip(expected, observed)), default=0))
+        offset = end
+    return delta if offset == len(ref) else None
+
+
 def assess(html, reference, actual):
     html = re.sub(r"<style>.*?</style>", "", html, flags=re.S)
     ref, out = reference[1], actual[1]
@@ -79,8 +100,7 @@ def assess(html, reference, actual):
     expected, observed = breaks(ref), breaks(out)
     explicit = [len(compact(html[:m.start()])) - 1 for m in re.finditer(r"<br\s*/?>", html)]
     result["explicit_match"] = all(i in expected and i in observed for i in explicit)
-    if len(expected) == len(observed):
-        result["wrap_delta"] = max((abs(x - y) for x, y in zip(expected, observed)), default=0)
+    result["wrap_delta"] = wrap_delta(html, ref, out)
     return result
 
 

@@ -613,9 +613,8 @@ module Kumihan
 
       def inline_element(element)
         case element.name
-        when "span" then inline_span(element)
+        when "span", "small", *INLINE_FACES.keys then styled_inline(element)
         when "a" then link_text(element)
-        when "small", *INLINE_FACES.keys then styled_inline(element)
         when "br"
           tag(element)
           line_break(element)
@@ -631,25 +630,30 @@ module Kumihan
 
       def styled_inline(element)
         tag(element, allowed_attributes: STYLE_ATTRIBUTES)
-        @declarations.parse(element.attributes["style"], context: element.name)
+        style = inline_properties(element)
+        parent_size = resolve_style(element.parent).fetch(:size, @base_size)
+        scale = style.fetch(:size, parent_size).fdiv(parent_size)
         face = INLINE_FACES[element.name]
-        element.children.flat_map { |node| inline_node(node) }.map do |part|
-          part = InlinePart.new(part, nil, nil, nil) if part.is_a?(String)
-          decorate_inline(part, face)
-        end
-      end
-
-      def decorate_inline(part, face)
-        return part.with(face: part.face || face) if face
-
-        part.with(scale: (part.scale || 1.0) * 0.8)
-      end
-
-      def inline_span(element)
-        tag(element, allowed_attributes: %w[class style])
         parts = element.children.flat_map { |node| inline_node(node) }
-        style = @policy.filter(resolve_style(element), INHERITED_KEYS + [:nowrap], "span")
+        parts = decorate_parts(parts, face, scale)
         style[:nowrap] ? unbreakable_parts(parts) : parts
+      end
+
+      def inline_properties(element)
+        style = resolve_style(element)
+        return @policy.filter(style, INHERITED_KEYS + [:nowrap], "span") if element.name == "span"
+
+        @policy.filter(@styles.fetch(element), [:size], element.name)
+        style.slice(:size)
+      end
+
+      def decorate_parts(parts, face, scale)
+        return parts unless face || scale != 1
+
+        parts.map do |part|
+          part = InlinePart.new(part, nil, nil, nil) if part.is_a?(String)
+          part.with(face: part.face || face, scale: (part.scale || 1.0) * scale)
+        end
       end
 
       def unbreakable_parts(parts)

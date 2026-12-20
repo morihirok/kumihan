@@ -18,25 +18,18 @@ module Kumihan
       private
 
       def split(block, first_height:, page_height:)
-        lines = block.text_layout.lines
-        page_count = line_capacity(block, page_height)
-        raise Error, "One HTML paragraph line and its box cannot fit on a page" if page_count.zero? || lines.empty?
+        text = block.text_layout
+        space = page_height - block.vertical_insets
+        raise Error, "One HTML paragraph line and its box cannot fit on a page" if text.capacity(space).zero?
 
-        first_count = line_capacity(block, first_height)
-        first = fragment(block, lines.first(first_count)) if first_count.positive?
-        rest = lines.drop(first_count).each_slice(page_count).map { |slice| fragment(block, slice) }
-        [first, *rest]
+        count = text.capacity(first_height - block.vertical_insets)
+        pages = text.slices_after(count, space).map { |lines| fragment(block, lines) }
+        pages.unshift(nil) if count.zero?
+        pages
       end
 
       def fits?(height, available)
         height - available <= TOLERANCE
-      end
-
-      def line_capacity(block, available)
-        text = block.text_layout
-        text_height = available - block.vertical_insets - text.height_adjustment
-        capacity = (text_height + TOLERANCE).fdiv(text.line_height)
-        capacity.clamp(0, text.lines.length).floor
       end
 
       def fragment(block, lines)

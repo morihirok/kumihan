@@ -392,10 +392,10 @@ module Kumihan
     end
 
     def draw_text_box(layout, x:, y:)
-      layout.lines.each_with_index do |line, index|
-        next if line.text.empty?
-
-        draw_text_line(line, x: x + line.x_offset, y: y - (index * layout.line_height))
+      layout.lines.each do |line|
+        baseline = y - layout.baseline_offset(line)
+        draw_text_line(line, x: x + line.x_offset, y: baseline) unless line.text.empty?
+        y -= layout.advance(line)
       end
     end
 

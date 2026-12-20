@@ -10,6 +10,7 @@ module Kumihan
                   "h4" => 1.33, "h5" => 1.67, "h6" => 2.33 }.freeze
 
       def self.for(tag, inherited, base_size)
+        return { size: inherited.fetch(:size, base_size) * 0.8 } if tag == "small"
         return { bold: true, align: inherited.fetch(:align, "center") } if tag == "th"
         return {} unless HEADING_SIZES.key?(tag)
 

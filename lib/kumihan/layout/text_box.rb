@@ -19,7 +19,44 @@ module Kumihan
         def height
           return 0 if lines.empty?
 
-          (lines.length * line_height) + height_adjustment
+          lines.sum { |line| advance(line) } + height_adjustment
+        end
+
+        def baseline_offset(line)
+          [(line.segments.map(&:size).max || font_size) - font_size, 0].max
+        end
+
+        def advance(line)
+          line_height + (baseline_offset(line) * 1.2)
+        end
+
+        def capacity(available)
+          remaining = available - height_adjustment + 1e-9
+          lines.each_with_index do |line, index|
+            remaining -= advance(line)
+            return index if remaining.negative?
+          end
+          lines.length
+        end
+
+        def slices_after(count, available)
+          rest = page_slices(lines.drop(count), available)
+          count.zero? ? rest : rest.unshift(lines.first(count))
+        end
+
+        def page_slices(remaining, available)
+          limit = available - height_adjustment + 1e-9
+          used = 0
+          remaining.slice_before do |line|
+            height = advance(line)
+            raise Error, "Line exceeds available height" if height > limit
+
+            used += height
+            next false if used <= limit
+
+            used = height
+            true
+          end.to_a
         end
 
         def height_adjustment

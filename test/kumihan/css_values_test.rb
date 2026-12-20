@@ -3,6 +3,39 @@
 require "test_helper"
 
 class KumihanCssValuesTest < Minitest::Test
+  def test_inline_size_does_not_enable_unimplemented_styles
+    assert_raises(Kumihan::Error) { render('<p><strong style="color:#333">1</strong></p>') }
+  end
+
+  def test_table_fragments_account_for_large_inline_text
+    html = '<table><tr><td style="padding:0">1<br><b style="font-size:20pt">2</b><br>3</td></tr></table>'
+    pages = render(html, page_height: 80, page_margin_top: 20, page_margin_bottom: 20)
+
+    assert_equal 2, pages.size
+    assert_includes pages.first, "20 Tf 72 25.6 Td"
+    assert_includes pages.last, "12 Tf 72 48 Td"
+  end
+
+  def test_nested_inline_sizes_share_a_baseline_and_expand_only_their_line
+    html = "<style>strong { font-size: 20pt }</style>" \
+           '<p style="margin:0">1<strong>2<span style="font-size:75%">3</span></strong><br>1</p>'
+    page = render(html).first
+
+    assert_match(/12 Tf 72 700 Td/, page)
+    assert_match(/20 Tf [\d.]+ 700 Td/, page)
+    assert_match(/15 Tf [\d.]+ 700 Td/, page)
+    assert_includes page, "12 Tf 72 684 Td"
+  end
+
+  def test_explicit_small_size_overrides_default_and_affects_page_breaks
+    html = '<p style="margin:0">1<br><small style="font-size:20pt">2</small><br>3</p>'
+    pages = render(html, page_height: 80, page_margin_top: 20, page_margin_bottom: 20)
+
+    assert_equal 2, pages.size
+    assert_includes pages.first, "20 Tf 72 25.6 Td"
+    assert_includes pages.last, "12 Tf 72 48 Td"
+  end
+
   def test_percentage_margins_use_parent_content_width_on_both_axes
     html = '<div style="width: 120pt"><p style="margin: 5% 0% 10% 15%">1</p><p>2</p></div>'
     expected = html.sub("5% 0% 10% 15%", "6pt 0 12pt 18pt")

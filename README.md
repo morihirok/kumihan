@@ -330,7 +330,7 @@ a minimum of 1px (0.75pt). For example, at normal zoom a 1pt border occupies
 | `br` | Explicit line break |
 | `strong` or `b`, `em` or `i` | Bold uses a supplied font or a synthetic stroke. Italic falls back to regular. The innermost face wins when nested. |
 | `a` | Renders its contents without adding a clickable link or fetching the URL. |
-| `small` | 80% of the surrounding font size, on the same baseline |
+| `small` | Defaults to 80% of the surrounding font size, on the same baseline |
 | `span` | Inline `white-space: nowrap` keeps text together but respects explicit breaks. Runs wider than a full line wrap as a last resort. |
 
 Use `color: #333` or a six-digit hex value for text. `font-weight` accepts
@@ -372,8 +372,9 @@ Cell CSS `vertical-align: top | middle | bottom` takes precedence over these att
 The cell setting takes precedence.
 
 Paragraphs and headings directly inside cells start a separate line and use the cell's
-text style. Class styles do not apply to these headings or inline elements.
-The only inline style on those elements is `white-space: nowrap` on `span`.
+text style. Inline `span`, `strong`, `b`, `em`, `i` and `small` support CSS
+`font-size`, including percentages relative to their parent. Larger inline
+text expands its own line and participates in page breaks.
 
 ### Horizontal layout
 

@@ -83,19 +83,14 @@ module Kumihan
 
         def capacity(cell, available)
           text = cell.text_layout
-          space = available - cell.insets[:top] - cell.insets[:bottom] - text.height_adjustment
-          ((space + 1e-9) / text.line_height).floor
+          space = available - cell.insets[:top] - cell.insets[:bottom]
+          text.capacity(space)
         end
 
         def split_cell(cell, count, space)
           raise Error, "Cell height exceeds page space" if cell.minimum_space > space
 
-          lines = cell.text_layout.lines
-          limit = capacity(cell, space)
-          raise Error, "Not enough page space for table row" unless limit.positive?
-
-          first = count.positive? ? [lines.first(count)] : []
-          first + lines.drop(count).each_slice(limit).to_a
+          cell.text_layout.slices_after(count, space - cell.insets[:top] - cell.insets[:bottom])
         end
       end
       Result = Data.define(:rows, :height, :header, :repeat_header)

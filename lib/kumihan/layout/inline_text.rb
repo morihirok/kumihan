@@ -16,7 +16,7 @@ module Kumihan
       end
 
       def empty?
-        lines.empty? || lines == [[]]
+        lines.empty?
       end
     end
   end

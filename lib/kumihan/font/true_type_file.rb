@@ -36,6 +36,10 @@ module Kumihan
         read_uint16_from(head, 18)
       end
 
+      def vertical_extents
+        @vertical_extents ||= read_bytes(table_data("hhea"), 4, 6).unpack("s>3").freeze
+      end
+
       def number_of_h_metrics
         hhea = table_data("hhea")
 

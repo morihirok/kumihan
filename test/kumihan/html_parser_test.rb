@@ -3,6 +3,15 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_trailing_break_ends_the_current_line_without_starting_another
+    blocks = parser.parse("<div>A<br> </div><p><b>B</b><br><br> </p><div><br></div>")
+    plain, styled, blank = blocks.map(&:text)
+    assert_equal "A", plain
+    assert_equal "B\n", styled.to_s
+    assert_equal [[]], blank.lines
+    refute blank.empty?
+  end
+
   def test_collapsed_cells_keep_explicit_padding
     table = parser.parse(<<~HTML).first
       <table style="border-collapse: collapse"><tr><td>1</td><td style="padding:0">2</td></tr></table>

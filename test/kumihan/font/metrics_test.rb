@@ -3,6 +3,13 @@
 require "test_helper"
 
 class KumihanFontMetricsTest < Minitest::Test
+  def test_line_height_rounds_each_extent_and_falls_back_for_missing_extents
+    metrics = Kumihan::Font::Metrics.load(fixture_path("fonts/zen-kaku-gothic-new-subset.ttf"))
+    assert_equal 18, metrics.line_height(font_size: 12, pixel: 0.75)
+    minimal = Kumihan::Font::Metrics.load(fixture_path("fonts/minimal.ttf"))
+    assert_in_delta 14.4, minimal.line_height(font_size: 12, pixel: 0.75)
+  end
+
   def test_loads_true_type_file
     metrics = Kumihan::Font::Metrics.load(fixture_path("fonts/minimal.ttf"))
 

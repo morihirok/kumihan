@@ -248,7 +248,7 @@ module Kumihan
 
       def anonymous_paragraph(nodes, style)
         text = normalize_parts(nodes.flat_map { |node| inline_node(node) })
-        text.empty? ? [] : [Paragraph.new("p", text, style)]
+        text.empty? ? [] : [Paragraph.new("anonymous", text, style)]
       end
 
       def parse_list(element)
@@ -540,7 +540,7 @@ module Kumihan
           line.pop if line.last.first == "\n"
           normalize_inline_line(line)
         end
-        lines << [].freeze if tokens.last&.first == "\n"
+        lines.pop if lines.last&.empty? && tokens.last.first != "\n"
         lines
       end
 
@@ -587,7 +587,11 @@ module Kumihan
       end
 
       def normalize_lines(text)
-        text.split("\n", -1).map { |line| line.gsub(/[ \t\r\f]+/, " ").strip }.join("\n")
+        normalized = text.split("\n", -1).map { |line| line.gsub(/[ \t\r\f]+/, " ").strip }.join("\n")
+        # A single explicit blank line cannot be represented by an empty string.
+        return Layout::InlineText.new([[].freeze].freeze) if normalized == "\n"
+
+        normalized.delete_suffix("\n")
       end
 
       def inline_node(node)

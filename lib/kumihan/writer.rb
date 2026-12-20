@@ -183,6 +183,10 @@ module Kumihan
       y - height
     end
 
+    def natural_line_height(size, pixel:)
+      @font_metrics[:regular]&.line_height(font_size: size, pixel:)
+    end
+
     def measure_table(rows, columns:, size: 12, **)
       raise Error, "Tables require an embedded TrueType font" unless @font
 

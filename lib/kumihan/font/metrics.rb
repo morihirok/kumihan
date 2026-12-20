@@ -18,6 +18,13 @@ module Kumihan
         font_file.units_per_em
       end
 
+      def line_height(font_size:, pixel:)
+        scale = font_size.fdiv(units_per_em * pixel)
+        ascent, descent, gap = font_file.vertical_extents.map { |value| (value * scale).round }
+        pixels = ascent - descent + gap
+        pixels.positive? ? [pixels * pixel, font_size].max : font_size * 1.2
+      end
+
       def glyph_id_for(character)
         font_file.glyph_id_for(character)
       end

@@ -3,6 +3,14 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_loose_text_uses_font_line_metrics_unless_line_height_is_set
+    html = "<div>1<br></div><div>2</div>"
+    page = pdf_page_contents(Kumihan.render(html, font_path:)).first
+    assert_includes page, "72 690 Td"
+    page = pdf_page_contents(Kumihan.render(html, font_path:, css: "div { line-height: 15pt }")).first
+    assert_includes page, "72 693 Td"
+  end
+
   def test_draws_horizontal_rule_between_blocks
     html = '<div><p>1</p><hr style="margin:0"><p>2</p></div>'
     page = pdf_page_contents(Kumihan.render(html, font_path:, css: "p {margin:0}", width: 90)).first

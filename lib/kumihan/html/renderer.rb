@@ -193,9 +193,16 @@ module Kumihan
         style[:width] = box.width
         style[:word_limit] = word_limit(box, x) if x && width
         style.delete(:box_sizing)
-        style[:line_height] = line_pitch(style[:line_height], font_size)
+        style[:line_height] = paragraph_pitch(paragraph, font_size)
         style[:available_width] = @width
         style
+      end
+
+      def paragraph_pitch(paragraph, size)
+        height = paragraph.style[:line_height]
+        return line_pitch(height, size) if height || @nested || paragraph.tag != "anonymous"
+
+        @writer.natural_line_height(size, pixel: Length::UNITS.fetch("px") * @zoom)
       end
 
       def word_limit(box, x)

@@ -347,7 +347,7 @@ a minimum of 1px (0.75pt). For example, at normal zoom a 1pt border occupies
 | `div` | Passes on text color, weight, `font-size`, `line-height`, and `text-align`. Loose text and inline runs become paragraphs. Supports width, margin (including horizontal auto), padding, borders and background color. Box decorations repeat on each page containing children. |
 | `ul`, `li` | Flat lists of inline content. Each item starts with a bullet (U+2022), which the font must cover. |
 | `h1` to `h6`, `p` | Text properties, content width, margins, padding, borders, and background color. |
-| `br` | Explicit line break |
+| `br` | Ends the current text line. A trailing break does not add another line; consecutive breaks preserve blank lines. |
 | `hr` | Horizontal rule in block flow. Defaults to a 1px top border with 6pt vertical margins. |
 | `label` | Inline text, without form controls. |
 | `div` in a heading or table cell | Starts a separate line using the surrounding text style. |
@@ -359,6 +359,10 @@ a minimum of 1px (0.75pt). For example, at normal zoom a 1pt border occupies
 Use `color: #333` or a six-digit hex value for text. `font-weight` accepts
 `normal`, `400`, `bold`, or `700`. ASCII letters and digits stay together
 when the word fits on a line.
+
+Loose text in the main flow outside layout boxes uses the regular font's
+ascent, descent and line gap for automatic line spacing. Set `line-height`
+explicitly for consistent spacing across fonts and nested boxes.
 
 Text properties also inherit through tables. Child declarations override
 inherited values. Alignment accepts `left`, `center`, or `right`.

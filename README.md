@@ -536,7 +536,7 @@ even when the word would fit on a fresh line.
 | Table rows | Rows move intact when possible. A row too tall for a fresh page splits between lines. |
 | Rows connected by `rowspan` | Move together. The group must fit on a fresh page including any repeating header. |
 | `thead` | Repeats on each page of the table. Use `display: table-row-group` to show it only once. |
-| `tfoot` | One footer follows the body rows regardless of source order. Its rows paginate like body rows and never repeat. |
+| `tfoot` | One footer follows the body regardless of source order. Its rows repeat together on every table page. Use `tfoot { display: table-row-group }` to paginate them once as body rows. |
 
 Use `page-break-inside: avoid` on a div, paragraph or table to move it to a
 fresh page if necessary. Taller blocks still split. Explicit breaks take priority.

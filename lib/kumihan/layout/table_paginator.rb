@@ -9,7 +9,18 @@ module Kumihan
         @continuation_height = continuation_height
       end
 
-      def paginate(rows, header: nil, repeat_header: true)
+      def paginate(rows, header: nil, repeat_header: true, footer: nil)
+        return paginate_body(rows, header, repeat_header) unless footer
+
+        body = TablePaginator.new(first_height: @first_height - footer.height,
+                                  continuation_height: @continuation_height - footer.height)
+        pages = body.paginate(rows, header:, repeat_header:)
+        pages.each { |page| page << footer unless page.empty? }
+      end
+
+      private
+
+      def paginate_body(rows, header, repeat_header)
         groups = rows.map { |row| [row] }
         return paginate_groups(groups, @first_height, @continuation_height) unless header
         return paginate([header]) if groups.empty?
@@ -18,8 +29,6 @@ module Kumihan
         pages = paginate_groups(groups, @first_height - header.height, @continuation_height - header.height)
         pages.each { |page| page.unshift(header) unless page.empty? }
       end
-
-      private
 
       def paginate_once(groups, header)
         groups.first.unshift(header)

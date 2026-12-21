@@ -130,7 +130,7 @@ module Kumihan
           rows.flat_map(&:cells)
         end
       end
-      Result = Data.define(:rows, :height, :header, :repeat_header, :top_gap)
+      Result = Data.define(:rows, :height, :header, :repeat_header, :top_gap, :footer)
 
       def initialize(metrics:, columns:, font_size:, spacing: [0, 0])
         @metrics = metrics
@@ -141,7 +141,7 @@ module Kumihan
         @heights = RowHeightResolver.new(gap: vertical)
       end
 
-      def layout(values, header: nil, headers: nil, repeat_header: true, auto_columns: false)
+      def layout(values, header: nil, headers: nil, auto_columns: false, **pagination)
         headers ||= [header].compact
         rows = headers + values
         grid = TableGrid.new(rows, column_count: @column_count) do |value|
@@ -149,7 +149,7 @@ module Kumihan
         end
         columns = @widths.resolve(grid, flexible: auto_columns) { |cell| preferred_width(cell) }
         cells = measure_cells(grid, columns)
-        @heights.resolve(cells, header_count: headers.size, repeat_header:)
+        @heights.resolve(cells, header_count: headers.size, **pagination)
       end
 
       private

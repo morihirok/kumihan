@@ -5,6 +5,14 @@ require "test_helper"
 class KumihanTablePaginatorTest < Minitest::Test
   Row = Data.define(:height)
 
+  def test_footer_is_reserved_only_on_pages_with_body_content
+    header, row, footer = [10, 30, 15].map { |height| Row.new(height) }
+    paginator = Kumihan::Layout::TablePaginator.new(first_height: 50, continuation_height: 55)
+
+    assert_equal [[], [header, row, footer], [row, footer]],
+                 paginator.paginate([row, row], header:, footer:, repeat_header: false)
+  end
+
   def test_keeps_nonrepeating_header_with_first_row_and_uses_full_continuation_height
     header, first, second = [15, 30, 45].map { |height| Row.new(height) }
     paginator = Kumihan::Layout::TablePaginator.new(first_height: 30, continuation_height: 45)

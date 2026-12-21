@@ -531,11 +531,11 @@ class KumihanCLITest < Minitest::Test
     assert_equal [%w[0001 0002], %w[0003]], encoded_pages(pdf)
   end
 
-  def test_html_draws_footer_once_after_body_across_pages
+  def test_html_draws_normal_flow_footer_once_after_body_across_pages
     pdf = render_html(<<~HTML, "--y", "130")
       <table>
         <thead><tr><th>No.</th></tr></thead>
-        <tfoot><tr><td>3</td></tr></tfoot>
+        <tfoot style="display:table-row-group"><tr><td>3</td></tr></tfoot>
         <tbody><tr><td>1</td></tr><tr><td>2</td></tr></tbody>
       </table>
     HTML

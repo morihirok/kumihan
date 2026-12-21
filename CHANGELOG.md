@@ -2,6 +2,9 @@
 
 ### Changed
 
+- Repeat `tfoot` on every table page. Use `tfoot { display: table-row-group }`
+  to keep the previous non-repeating behavior.
+
 - Treat partial CSS cell widths on sized tables as content widths when space
   permits. Set `box-sizing: border-box` for the previous outer width.
 
@@ -112,7 +115,7 @@
 - Generate Japanese report PDFs from HTML with `Kumihan.render` or the
   `kumihan --html` CLI, using a supplied TrueType font.
 - Support configurable page dimensions and vertical margins, automatic
-  pagination, repeating table headers, and non-repeating table footers.
+  pagination, repeating table headers, and table footers.
 - Support report tables with fixed or percentage column widths, colspan,
   cell alignment, per-side padding and borders, and cell backgrounds.
 - Support embedded CSS with simple selectors, pixel lengths, paragraph

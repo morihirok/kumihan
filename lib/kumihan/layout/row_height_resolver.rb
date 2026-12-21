@@ -8,16 +8,21 @@ module Kumihan
         @gap = gap
       end
 
-      def resolve(rows, header_count:, repeat_header:)
+      def resolve(rows, header_count:, repeat_header: true, footer_count: 0)
         heights = resolve_heights(rows, header_count) if spanning?(rows)
         measured = stack(rows, heights)
-        height = measured.empty? ? @gap : measured.last.y_offset + measured.last.height
+        height = table_height(measured)
         heading = group(measured.shift(header_count))
+        footer = group(measured.pop(footer_count))
         body = heights ? body_groups(measured) : measured.freeze
-        TableLayout::Result.new(body, height, heading, repeat_header, @gap)
+        TableLayout::Result.new(body, height, heading, repeat_header, @gap, footer)
       end
 
       private
+
+      def table_height(rows)
+        rows.empty? ? @gap : rows.last.y_offset + rows.last.height
+      end
 
       def spanning?(rows)
         rows.any? { |row| row.any? { |cell| cell.rowspan > 1 } }

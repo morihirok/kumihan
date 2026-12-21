@@ -313,7 +313,7 @@ module Kumihan
     end
 
     def table_text_layouts(layout)
-      [layout.header, *layout.rows].compact.flat_map { |row| row.cells.map(&:text_layout) }
+      [layout.header, *layout.rows, layout.footer].compact.flat_map { |row| row.cells.map(&:text_layout) }
     end
 
     def validate_layout_size(text_layouts, size)
@@ -336,8 +336,13 @@ module Kumihan
     def table_pages(layout, y)
       paginator = Layout::TablePaginator.new(first_height: available_height(y) - layout.top_gap,
                                              continuation_height: available_height(content_top) - layout.top_gap)
-      pages = paginator.paginate(layout.rows, header: layout.header, repeat_header: layout.repeat_header)
-      pages.map { |page| page.flat_map { |row| row.is_a?(Layout::TableLayout::RowGroup) ? row.rows : row } }
+      pages = paginator.paginate(layout.rows, header: layout.header, repeat_header: layout.repeat_header,
+                                              footer: layout.footer)
+      pages.map { |page| expand_groups(page) }
+    end
+
+    def expand_groups(page)
+      page.flat_map { |row| row.is_a?(Layout::TableLayout::RowGroup) ? row.rows : row }
     end
 
     def paragraph_pages(layout, y)

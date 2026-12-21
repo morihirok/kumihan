@@ -254,7 +254,7 @@ module Kumihan
         rows = table.rows.map { |row| table_cells(row, size, separate) }
         headers = table.headers.map { |row| table_cells(row, size, separate) }
         @writer.measure_table(rows, columns:, size:, headers:, auto_columns:, spacing:,
-                                    repeat_header: table.repeat_header)
+                                    repeat_header: table.repeat_header, footer_count: table.footer_count)
       end
 
       def flexible_columns(table, widths)

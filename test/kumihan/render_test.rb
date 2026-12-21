@@ -3,6 +3,30 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_multirow_footer_repeats_as_one_group
+    html = <<~HTML
+      <table><tr><td>1</td></tr><tr><td>1</td></tr>
+        <tfoot><tr><td>2</td></tr><tr><td>3</td></tr></tfoot></table>
+    HTML
+    options = { font_path: font_path, page_height: 120, page_margin_top: 25, page_margin_bottom: 25 }
+    pages = pdf_page_contents(Kumihan.render(html, **options))
+    assert_equal(Array.new(2, %w[0001 0002 0003]), pages.map { |page| page.scan(/<(\w+)> Tj/).flatten })
+    assert_raises(Kumihan::Error) { Kumihan.render(html, **options, page_height: 100) }
+  end
+
+  def test_footer_repeats_with_the_header_unless_in_normal_flow
+    html = <<~HTML
+      <table><thead><tr><th>1</th></tr></thead>
+        <tr><td>2</td></tr><tr><td>2</td></tr><tr><td>2</td></tr>
+        <tfoot><tr><td>3</td></tr></tfoot></table>
+    HTML
+    options = { font_path: font_path, page_height: 120, page_margin_top: 25, page_margin_bottom: 25 }
+    pages = pdf_page_contents(Kumihan.render(html, **options))
+    assert_equal(Array.new(3, %w[0001 0002 0003]), pages.map { |page| page.scan(/<(\w+)> Tj/).flatten })
+    once = Kumihan.render(html, **options, css: "tfoot {display:table-row-group}")
+    assert_equal 1, pdf_page_contents(once).join.scan("<0003> Tj").size
+  end
+
   def test_partial_css_column_width_is_content_width_on_a_sized_table
     html = <<~HTML
       <table style="width:200pt"><tr>

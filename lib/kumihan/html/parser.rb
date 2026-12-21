@@ -41,7 +41,7 @@ module Kumihan
       INLINE_SPACE = /[ \t\r\f]/
       PAGE_BREAK_KEYS = %i[page_break_before page_break_after avoid_break].freeze
       Relative = Css::Declarations::Relative
-      Table = Data.define(:headers, :rows, :column_widths, :style, :repeat_header, :span_widths) do
+      Table = Data.define(:headers, :rows, :column_widths, :style, :repeat_header, :span_widths, :footer_count) do
         def header
           headers.first
         end
@@ -351,14 +351,13 @@ module Kumihan
         sections = table_children(element)
         columns = extract_columns(sections)
         section = sections.shift if sections.first&.name == "thead"
-        rows, footer = table_row_groups(sections)
+        rows, footer, footer_count = table_row_groups(sections)
         headers = section ? parse_header(section) : [implicit_header(rows)].compact
         rows = parse_body_rows(rows, footer)
-        repeat_header = repeat_header?(section)
-        build_table(headers, rows, table_style(element), columns:, repeat_header:)
+        build_table(headers, rows, table_style(element), columns:, footer_count:, repeat_header: repeating?(section))
       end
 
-      def repeat_header?(section)
+      def repeating?(section)
         !section || @resolver.resolve(section)[:display] != "table-row-group"
       end
 
@@ -398,7 +397,8 @@ module Kumihan
         raise Error, "HTML table accepts only one <tfoot>" if footers.length > 1
 
         rows = body.flat_map { |group| row_elements(group) }
-        [rows, footers.flat_map { |group| row_elements(group) }]
+        footer = footers.flat_map { |group| row_elements(group) }
+        [rows, footer, repeating?(footers.first) ? footer.size : 0]
       end
 
       def table_style(element)
@@ -409,12 +409,13 @@ module Kumihan
         @policy.filter(style, allowed, "table").except(*INHERITED_KEYS)
       end
 
-      def build_table(headers, rows, style, columns:, repeat_header:)
+      def build_table(headers, rows, style, columns:, **pagination)
         cells, style = table_boxes(headers + rows, style)
         widths, spans = column_widths(cells, columns, style)
         box = style.slice(:width, :table_layout, :margin_top, :margin_bottom, :border_spacing, *PAGE_BREAK_KEYS)
         header_rows = cells.shift(headers.length)
-        Table.new(header_rows, cells, widths, box, repeat_header, spans)
+        Table.new(header_rows, cells, widths, box, pagination.fetch(:repeat_header), spans,
+                  pagination.fetch(:footer_count))
       end
 
       def table_boxes(rows, style)

@@ -19,6 +19,25 @@
 
 ### Added
 
+- Opt into browser-style HTML defaults with `html_defaults: :browser` or
+  `--html-defaults browser`. Use font metrics for automatic line spacing,
+  center table cells vertically, and share flexible column widths by content.
+  Unused stylesheet rules no longer trigger unsupported declaration errors
+  in this mode. The default remains `:report`.
+
+- Support explicit `@page` margins and bottom page counters, skip screen-only
+  media blocks, and render horizontal rules and inline labels.
+
+- Support collapsed table borders, separate border spacing, `:first-child`,
+  text transforms, numeric font weights, RGB colors, and `em` padding and
+  border widths.
+
+- Select static CID-keyed CFF1 collection faces with `font_indices:` and
+  `subset: false`. Support Unicode format 12 character maps.
+
+- Add a development-only comparison suite for synthetic reports with
+  per-page visual comparisons against Chromium and wkhtmltopdf.
+
 - Support border-box sizing for text blocks and divs.
 
 - Align pairs of report items with opposing floats or a right-anchored label.

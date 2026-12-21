@@ -19,6 +19,9 @@
 
 ### Added
 
+- Mix `th` and `td` cells within a row and repeat multi-row table headers
+  as a unit across page breaks.
+
 - Accept a single `div` around table rows while preserving row order,
   header detection and CSS ancestry.
 

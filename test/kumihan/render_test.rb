@@ -3,6 +3,16 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_multiple_header_rows_repeat_together
+    html = <<~HTML
+      <table><thead><tr><th>1</th></tr><tr><td>2</td></tr></thead>
+      <tbody><tr><td>3</td></tr><tr><td>書</td></tr></tbody></table>
+    HTML
+    pdf = Kumihan.render(html, font_path:, page_height: 120, page_margin_top: 25, page_margin_bottom: 25)
+    pages = pdf_page_contents(pdf).map { |page| page.scan(/<(\w+)> Tj/).flatten }
+    assert_equal [%w[0001 0002 0003], %w[0001 0002 0004]], pages
+  end
+
   def test_browser_cells_use_natural_line_spacing_and_center_shorter_cells
     html = "<table><tr><td>1<br>2</td><td>3</td></tr></table>"
     css = "body {margin:0} table {border-spacing:0} td {padding:0; width:50pt}"

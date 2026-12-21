@@ -415,7 +415,9 @@ For headings, paragraphs, and cells, use `background-color` or a color-only
 
 Without a `thead`, a first row containing only `th` cells becomes the
 repeating header. It can appear directly in `table` or inside `tbody`.
-At least one body row is required. Mixed `th` and `td` rows are not supported.
+At least one body row is required. Rows can mix `th` and `td` cells.
+Use an explicit `thead` for multiple heading rows. They repeat together
+and must fit on a page with the start of the body.
 For existing templates, a single `div` wrapping one or more `tr` elements
 is accepted directly inside `table`, `thead`, `tbody`, or `tfoot`. It preserves
 CSS ancestry and inherited styles without creating a layout box. Nested

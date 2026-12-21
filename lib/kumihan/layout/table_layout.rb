@@ -105,6 +105,15 @@ module Kumihan
           cell.text_layout.slices_after(count, space - cell.insets[:top] - cell.insets[:bottom])
         end
       end
+      RowGroup = Data.define(:rows) do
+        def height
+          rows.sum(&:height)
+        end
+
+        def cells
+          rows.flat_map(&:cells)
+        end
+      end
       Result = Data.define(:rows, :height, :header, :repeat_header, :top_gap)
 
       def initialize(metrics:, columns:, font_size:, spacing: [0, 0])
@@ -116,14 +125,15 @@ module Kumihan
         @heights = RowHeightResolver.new(gap: vertical)
       end
 
-      def layout(values, header: nil, repeat_header: true, auto_columns: false)
-        rows = header ? [header, *values] : values
+      def layout(values, header: nil, headers: nil, repeat_header: true, auto_columns: false)
+        headers ||= [header].compact
+        rows = headers + values
         grid = TableGrid.new(rows, column_count: @column_count) do |value|
           value.is_a?(CellText) ? value : CellText.new(value, :left)
         end
         columns = @widths.resolve(grid, flexible: auto_columns) { |cell| preferred_width(cell) }
         cells = measure_cells(grid, columns)
-        @heights.resolve(cells, header:, repeat_header:)
+        @heights.resolve(cells, header_count: headers.size, repeat_header:)
       end
 
       private

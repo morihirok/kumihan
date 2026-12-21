@@ -336,7 +336,8 @@ module Kumihan
     def table_pages(layout, y)
       paginator = Layout::TablePaginator.new(first_height: available_height(y) - layout.top_gap,
                                              continuation_height: available_height(content_top) - layout.top_gap)
-      paginator.paginate(layout.rows, header: layout.header, repeat_header: layout.repeat_header)
+      pages = paginator.paginate(layout.rows, header: layout.header, repeat_header: layout.repeat_header)
+      pages.map { |page| page.flat_map { |row| row.is_a?(Layout::TableLayout::RowGroup) ? row.rows : row } }
     end
 
     def paragraph_pages(layout, y)

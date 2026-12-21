@@ -250,9 +250,9 @@ module Kumihan
       def measure_table(table, size, columns, spacing)
         separate = table.style.key?(:border_spacing)
         rows = table.rows.map { |row| table_cells(row, size, separate) }
-        header = table_cells(table.header, size, separate) if table.header
+        headers = table.headers.map { |row| table_cells(row, size, separate) }
         auto_columns = flexible_columns(table.column_widths)
-        @writer.measure_table(rows, columns:, size:, header:, auto_columns:, spacing:,
+        @writer.measure_table(rows, columns:, size:, headers:, auto_columns:, spacing:,
                                     repeat_header: table.repeat_header)
       end
 

@@ -255,9 +255,20 @@ class KumihanHtmlParserTest < Minitest::Test
     assert_equal "A", table.rows.first.first.text
   end
 
-  def test_rejects_ambiguous_headers_and_invalid_table_structure
-    ["<tr><th>A</th><td>B</td></tr>", "<tr><th>A</th></tr>",
-     "<tr><td>A</td></tr><tr><th>B</th></tr>", "<span><tr><td>A</td></tr></span>"].each do |body|
+  def test_mixed_rows_are_body_rows_with_individual_cell_defaults
+    table = parser.parse("<table><tr><th>A</th><td>B</td></tr><tr><th>C</th><th>D</th></tr></table>").first
+    assert_nil table.header
+    first, second = table.rows
+    assert_equal 2, second.size
+    label, value = first
+    assert_equal "center", label.align
+    assert label.text_style[:bold]
+    refute value.text_style[:bold]
+  end
+
+  def test_rejects_empty_headers_and_invalid_table_structure
+    ["<thead></thead><tr><td>B</td></tr>", "<tr><th>A</th></tr>",
+     "<tr><p>A</p></tr>", "<span><tr><td>A</td></tr></span>"].each do |body|
       assert_raises(Kumihan::Error) { parser.parse("<table>#{body}</table>") }
     end
   end

@@ -36,7 +36,11 @@ module Kumihan
       INLINE_SPACE = /[ \t\r\f]/
       PAGE_BREAK_KEYS = %i[page_break_before page_break_after avoid_break].freeze
       Relative = Css::Declarations::Relative
-      Table = Data.define(:header, :rows, :column_widths, :style, :repeat_header)
+      Table = Data.define(:headers, :rows, :column_widths, :style, :repeat_header) do
+        def header
+          headers.first
+        end
+      end
       Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background, :padding, :border,
                          :border_color, :edges, :padding_edges, :valign, :text_style, :height)
 
@@ -342,10 +346,10 @@ module Kumihan
         sections = table_children(element)
         section = sections.shift if sections.first&.name == "thead"
         rows, footer = table_row_groups(sections)
-        header = section ? parse_header(section) : implicit_header(rows)
+        headers = section ? parse_header(section) : [implicit_header(rows)].compact
         rows = parse_body_rows(rows, footer)
         repeat_header = !section || @resolver.resolve(section)[:display] != "table-row-group"
-        build_table(header, rows, table_style(element), repeat_header:)
+        build_table(headers, rows, table_style(element), repeat_header:)
       end
 
       # Flatten only the row list so selectors still see the original ancestors.
@@ -366,7 +370,7 @@ module Kumihan
       def parse_body_rows(rows, footer)
         raise Error, "HTML table requires at least one body row" if rows.empty?
 
-        (rows + footer).map { |row| parse_row(row, "td") }
+        (rows + footer).map { |row| parse_row(row) }
       end
 
       def table_row_groups(sections)
@@ -385,17 +389,17 @@ module Kumihan
         @policy.filter(style, allowed, "table").except(*INHERITED_KEYS)
       end
 
-      def build_table(header, rows, style, repeat_header:)
-        widths = column_widths([header, *rows].compact)
+      def build_table(headers, rows, style, repeat_header:)
+        widths = column_widths(headers + rows)
         if style[:border_collapse] == "collapse"
-          rows = CollapsedBorders.new(style, @policy, @zoom).resolve([header, *rows].compact)
-          header = rows.shift if header
+          rows = CollapsedBorders.new(style, @policy, @zoom).resolve(headers + rows)
+          headers = rows.shift(headers.length)
           style = style.except(:border_spacing)
         elsif separate_table?(style)
           style = { border_spacing: [1.5 * @zoom] * 2 }.merge(style)
         end
         box = style.slice(:width, :margin_top, :margin_bottom, :border_spacing, *PAGE_BREAK_KEYS)
-        Table.new(header, rows, widths, box, repeat_header)
+        Table.new(headers, rows, widths, box, repeat_header)
       end
 
       def separate_table?(style)
@@ -422,9 +426,9 @@ module Kumihan
       def parse_header(section)
         validate_table_container(section, extra_styles: [:display])
         rows = table_children(section)
-        raise Error, "<thead> must contain one row" unless rows.one?
+        raise Error, "<thead> must contain at least one row" if rows.empty?
 
-        parse_row(rows.first, "th")
+        rows.map { |row| parse_row(row) }
       end
 
       def implicit_header(rows)
@@ -433,7 +437,7 @@ module Kumihan
         cells = children(rows.first)
         return if cells.empty? || cells.any? { |cell| cell.name != "th" }
 
-        parse_row(rows.shift, "th")
+        parse_row(rows.shift)
       end
 
       def row_elements(element)
@@ -444,12 +448,12 @@ module Kumihan
         table_children(element)
       end
 
-      def parse_row(element, cell_tag)
+      def parse_row(element)
         # The paginator already keeps every row intact when it fits on a fresh page.
         name = validate_table_container(element, extra_styles: CELL_EDGE_KEYS + [:avoid_break])
         raise Error, "Expected <tr> in table" unless name == "tr"
 
-        children(element).map { |cell| parse_cell(cell, cell_tag) }
+        children(element).map { |cell| parse_cell(cell) }
       end
 
       def validate_table_container(element, extra_styles: [])
@@ -468,9 +472,9 @@ module Kumihan
         raise Error, "Expected valign top, middle or bottom"
       end
 
-      def parse_cell(cell, cell_tag)
+      def parse_cell(cell)
         actual_tag = tag(cell, allowed_attributes: [*STYLE_ATTRIBUTES, "align", "valign", "colspan", "width"])
-        raise Error, "Expected <#{cell_tag}> in table row" unless actual_tag == cell_tag
+        raise Error, "Expected <td> or <th> in table row" unless %w[td th].include?(actual_tag)
 
         build_cell(cell, resolved_cell_style(cell))
       end

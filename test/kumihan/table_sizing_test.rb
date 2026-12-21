@@ -14,7 +14,7 @@ class KumihanTableSizingTest < Minitest::Test
   def test_row_offsets_include_header_and_trailing_gap
     rows = [[MeasuredCell.new(10)], [MeasuredCell.new(5), MeasuredCell.new(15)], [MeasuredCell.new(20)]]
     resolver = Kumihan::Layout::RowHeightResolver.new(gap: 2)
-    result = resolver.resolve(rows, header: true, repeat_header: false)
+    result = resolver.resolve(rows, header_count: 1, repeat_header: false)
     assert_equal 2, result.header.y_offset
     assert_equal [14, 31], result.rows.map(&:y_offset)
     assert_equal 53, result.height

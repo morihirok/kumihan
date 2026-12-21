@@ -126,6 +126,7 @@ CORPUS=tables bundle exec rake compatibility:run
 CORPUS=tables bundle exec rake compatibility:status
 CORPUS=tables bundle exec rake compatibility:report
 CORPUS=tables BASE=initial bundle exec rake compatibility:diff
+CORPUS=tables bundle exec rake compatibility:quality
 ```
 
 Twenty families vary text, dimensions or record counts across five inputs.
@@ -140,7 +141,19 @@ painted rectangles by page and color, including repeated headers. For each
 matched cell take the largest absolute difference of its four edges, then
 the nearest-rank p95 per case. This measures painted fills, not stroke
 centers or DOM dimensions. Missing, duplicate or mismatched rectangles
-leave the case unmeasured. The 3 pt threshold is diagnostic only.
+leave the case unmeasured and fail the quality check.
+
+Run `quality` on the full inventory after `run`. It checks text and image
+ownership, repeated headers and footers, page membership, overlapping glyph
+boxes, overflow and internal rules. The standard limits are 5 pt per-case
+text p95, 3 pt edge p95 and at most one character of wrap drift.
+The raw status retains two known Chromium collisions: `nowrap-4` and
+`nowrap-5`. For these alone, require a two-line wrap within the first cell,
+allow the displaced text and one line of extra height, and still check
+unaffected text, other edges and all safety conditions. They count in the
+100-case denominator but not as matching Chromium wraps. Do not extend
+this exception to new inputs without reviewing the original PDFs.
+
 Inspect the gallery for clipping, misplaced content, extra internal rules,
 overlaps, images and split rows. Neither a matching fill nor an unchanged
 error certifies correct rendering. Keep the existing text and pagination

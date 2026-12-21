@@ -16,6 +16,11 @@ def text(chars):
     return "".join(c[0] for c in chars)
 
 
+def footer_text(html):
+    footer = re.search(r"</tbody>\s*<tfoot>(.*?)</tfoot>", html, re.S)
+    return compact(footer[1]) if footer else ""
+
+
 def table_boundaries(html, document):
     """Count complete source rows before each break in a single repeated-header table."""
     match = re.fullmatch(r"(.*?)<thead>(.*?)</thead><tbody>(.*?)</tbody>(.*)", html, re.S)
@@ -23,6 +28,7 @@ def table_boundaries(html, document):
         return None
     prefix, head, body, suffix = match.groups()
     header = compact(head)
+    footer = footer_text(html)
     rows = [compact(row) for row in re.findall(r"<tr[^>]*>(.*?)</tr>", body, re.S)]
     if not rows or not header or not all(rows):
         return None
@@ -47,7 +53,7 @@ def table_boundaries(html, document):
             # Everything after the final row is body, even across page breaks.
             trailing = page + "".join(pages[number + 1:])
             return boundaries if trailing == compact(suffix) else None
-        if page:
+        if page != footer:
             return None
         boundaries.append(index)
     return None
@@ -86,11 +92,12 @@ def assess(html, reference, actual):
         if a is None or b is None or len(a) != len(b):
             return result
         result["row_deltas"] = [y - x for x, y in zip(a, b)]
-        # Strip only verified header copies; keep original page IDs for breaks.
+        # Keep the first header and final footer in source order. Measure every copy.
         header = compact(html.split("<thead>")[1].split("</thead>")[0])
-        ref, ref_headers = split_headers(ref, len(header), len(a))
-        out, out_headers = split_headers(out, len(header), len(b))
-        repeated = (ref_headers, out_headers)
+        footer = footer_text(html)
+        ref, ref_copies = split_copies(ref, len(header), len(footer), len(a))
+        out, out_copies = split_copies(out, len(header), len(footer), len(b))
+        repeated = (ref_copies, out_copies)
     if not ref or text(ref) != text(out):
         return result
     pairs = zip(ref + repeated[0], out + repeated[1])
@@ -104,14 +111,16 @@ def assess(html, reference, actual):
     return result
 
 
-def split_headers(chars, length, repeats):
-    body, headers = [], []
+def split_copies(chars, header, footer, repeats):
+    body, copies = [], []
     for page, group in groupby(chars, key=lambda c: c[1]):
         line = list(group)
-        split = length if 0 < page <= repeats else 0
-        headers.extend(line[:split])
-        body.extend(line[split:])
-    return body, headers
+        start = header if 0 < page <= repeats else 0
+        end = len(line) - footer if page < repeats else len(line)
+        copies.extend(line[:start])
+        copies.extend(line[end:])
+        body.extend(line[start:end])
+    return body, copies
 
 
 def summarize(results):

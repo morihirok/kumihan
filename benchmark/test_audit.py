@@ -10,6 +10,20 @@ def document(*pages):
 
 
 class AuditTest(unittest.TestCase):
+    def test_footer_copies_are_verified_and_measured(self):
+        html = ("<table><thead><tr><th>H</th></tr></thead><tbody><tr><td>A</td></tr>"
+                "<tr><td>B</td></tr></tbody><tfoot><tr><td>F</td></tr></tfoot></table>")
+        ref = document("HAF", "HBF")
+        out = document("HAF", "HBF")
+        out[1][2] = ("F", 0, 9, 0)
+        result = assess(html, ref, out)
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["compared_chars"], 6)
+        self.assertEqual(result["p95_pt"], 9)
+        self.assertEqual(result["wrap_delta"], 0)
+        for first in ("HA", "HAFF", "HAX", "HFA"):
+            self.assertFalse(assess(html, ref, document(first, "HBF"))["complete"])
+
     def test_cell_boundaries_are_not_wraps_but_intra_cell_breaks_are(self):
         html = "<table><tr><td>AB</td><td>CD</td></tr></table>"
         ref = document("ABCD")

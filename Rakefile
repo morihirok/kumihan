@@ -28,7 +28,7 @@ namespace :compatibility do
     sh "docker", "build", "-t", "kumihan-wkhtml:bookworm", "benchmark/wkhtml"
   end
 
-  %w[reference run status diff report].each do |action|
+  %w[reference run status diff report quality].each do |action|
     desc "Compatibility: #{action}"
     task action do
       sh "tmp/compat-env/bin/python", "-B", "benchmark/suite.py", action

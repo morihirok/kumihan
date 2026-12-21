@@ -198,6 +198,7 @@ def status(data):
         print(key, checks[key], "target", goals[key], result)
     print("Position coverage:", checks["compared_chars"], "/", raw["reference_chars"])
     if CORPUS == "tables":
+        print("Raw differences above include safety wraps. Use compatibility:quality for table acceptance.")
         edges = [r["edge_p95_pt"] for r in data["audit"].values()]
         print("Cell edges: unmeasured", edges.count(None), "over 3 pt (diagnostic)",
               sum(v is not None and v > 3 for v in edges),
@@ -238,6 +239,13 @@ def main(action):
         sys.exit("Stale results: rerun comparison")
     if data.get("audit_key") != digest(Path("benchmark/audit.py").read_bytes()):
         sys.exit("Structural checks changed: rerun comparison")
+    if action == "quality":
+        if CORPUS != "tables" or folder != ROOT or data["audit"].keys() != selected.keys():
+            sys.exit("Quality requires a full CORPUS=tables run")
+        if any("error" in row for row in data["engines"]["chromium"].values()):
+            sys.exit("Table generation failed; rerun after fixing all errors")
+        from table_quality import verify
+        return verify(selected, ROOT)
     if action == "report":
         from report import report
         return report(folder, ROOT, data)

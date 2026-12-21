@@ -423,6 +423,8 @@ wrappers around rows are not supported.
   With `@page`, tables without column widths or spanning cells distribute
   space proportionally to each column's widest line (including padding
   and borders) when all columns fit without wrapping.
+  In browser mode, columns without a specified width share the remaining
+  space in the same way. Only single-column cells contribute to this measurement.
   Use `colspan` to merge adjacent columns.
 - **Percentages:** CSS and HTML widths on `table` are relative to the
   available width. On cells it is relative to the table. CSS width takes precedence.

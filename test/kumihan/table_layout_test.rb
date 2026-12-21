@@ -3,6 +3,13 @@
 require "test_helper"
 
 class KumihanTableLayoutTest < Minitest::Test
+  def test_auto_columns_preserve_fixed_widths_and_skip_spanning_cells
+    table = table_layout(columns: [31, 20, 31])
+    span = Kumihan::Layout::TableLayout::CellText.new("AAA", :left, colspan: 2)
+    result = table.layout([%w[A A A], [span, "AA"]], auto_columns: [0, 2])
+    assert_equal [26, 20, 36], result.rows.first.cells.map(&:width)
+  end
+
   def test_auto_columns_share_space_by_widest_line_including_header_and_padding
     table = table_layout(columns: [36, 36])
     rows = [%W[A\nA AA]]

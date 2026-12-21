@@ -110,8 +110,15 @@ module Kumihan
       end
 
       def layout(values, header: nil, repeat_header: true, auto_columns: false)
-        return fit_columns([header, *values].compact).layout(values, header:, repeat_header:) if auto_columns
+        return measure_rows(values, header, repeat_header) unless auto_columns
 
+        fitted = fit_columns([header, *values].compact, auto_columns)
+        fitted.layout(values, header:, repeat_header:)
+      end
+
+      private
+
+      def measure_rows(values, header, repeat_header)
         header_row = measure_row(header, @vertical) if header
         height = @vertical + (header_row ? header_row.height : 0)
         rows = values.map do |values_for_row|
@@ -122,18 +129,25 @@ module Kumihan
         Result.new(rows.freeze, height, header_row, repeat_header, @vertical)
       end
 
-      private
+      def fit_columns(rows, flexible)
+        return self if flexible == true && !rectangular?(rows)
 
-      def fit_columns(rows)
-        return self unless rectangular?(rows)
+        flexible = @columns.each_index.to_a if flexible == true
+        scaled = distribute_columns(rows, flexible)
+        return self unless scaled
 
-        available = @columns.sum(&:width)
-        widths = preferred_widths(rows)
-        total = widths.sum
-        return self if total > available || widths.any?(&:zero?)
-
-        scaled = widths.map { |width| width * available.fdiv(total) }
         TableLayout.new(metrics: @metrics, columns: scaled, font_size: @font_size, spacing: [@horizontal, @vertical])
+      end
+
+      def distribute_columns(rows, flexible)
+        widths = @columns.map(&:width)
+        available = widths.values_at(*flexible).sum
+        preferred = preferred_widths(rows).values_at(*flexible)
+        total = preferred.sum
+        return if total > available || preferred.any?(&:zero?)
+
+        flexible.zip(preferred) { |index, width| widths[index] = width * available.fdiv(total) }
+        widths
       end
 
       def rectangular?(rows)
@@ -141,7 +155,16 @@ module Kumihan
       end
 
       def preferred_widths(rows)
-        rows.transpose.map { |column| column.map { |cell| preferred_width(cell) }.max }
+        widths = Array.new(@columns.size, 0)
+        rows.each do |row|
+          index = 0
+          row.each do |cell|
+            span = cell.is_a?(CellText) ? cell.colspan : 1
+            widths[index] = [widths[index], preferred_width(cell)].max if span == 1 && index < widths.size
+            index += span
+          end
+        end
+        widths
       end
 
       def preferred_width(value)

@@ -103,9 +103,9 @@ use `page_width: "80mm", page_height: "190mm"` or
 Use `html_defaults: :browser` when the template relies on browser defaults.
 It gives fragments an implicit `body`, applies an 8px body margin inside
 the layout area, and uses the regular font's vertical metrics for automatic
-paragraph and heading line spacing. Explicit CSS margins and line heights
-take precedence. This does not select fonts, relax CSS validation, or
-enable a browser engine.
+paragraph, heading and table cell line spacing. Explicit CSS margins and
+line heights take precedence. This does not select fonts or enable a browser
+engine. See the stylesheet migration notes for how unused rules are handled.
 
 With `:browser` and an explicit `@page`, empty fixed `div` elements may
 anchor to `top: 0` or `bottom: 0` with an absolute vertical margin.
@@ -453,7 +453,8 @@ wrappers around rows are not supported.
 Header cells default to centered text unless alignment is specified or inherited.
 Body cells default to left alignment.
 
-Set `valign="top"` (default), `middle`, or `bottom` on a row or cell.
+Set `valign="top"`, `middle`, or `bottom` on a row or cell.
+The default is `top` in report mode and `middle` in browser mode.
 Cell CSS `vertical-align: top | middle | bottom` takes precedence over these attributes.
 The cell setting takes precedence.
 

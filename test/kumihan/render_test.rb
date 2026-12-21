@@ -3,6 +3,13 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_browser_cells_use_natural_line_spacing_and_center_shorter_cells
+    html = "<table><tr><td>1<br>2</td><td>3</td></tr></table>"
+    css = "body {margin:0} table {border-spacing:0} td {padding:0; width:50pt}"
+    pdf = Kumihan.render(html, font_path:, css:, html_defaults: :browser)
+    assert_pdf_includes_all(pdf_page_contents(pdf).first, ["72 708 Td", "72 690 Td", "122 699 Td"])
+  end
+
   def test_browser_paints_floated_spans_above_backgrounds_before_normal_text
     html = <<~HTML
       <p>1</p>

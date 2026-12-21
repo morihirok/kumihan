@@ -211,6 +211,10 @@ module Kumihan
         natural = @browser_defaults || (!@nested && paragraph.tag == "anonymous")
         return line_pitch(height, size) if height || !natural
 
+        natural_line_height(size)
+      end
+
+      def natural_line_height(size)
         @writer.natural_line_height(size, pixel: Length::UNITS.fetch("px") * @zoom)
       end
 
@@ -283,7 +287,10 @@ module Kumihan
       end
 
       def cell_line_height(cell, size)
-        line_pitch(cell.line_height, cell.font_size || size)
+        font_size = cell.font_size || size
+        return line_pitch(cell.line_height, font_size) if cell.line_height || !@browser_defaults
+
+        natural_line_height(font_size)
       end
 
       def line_pitch(value, size)

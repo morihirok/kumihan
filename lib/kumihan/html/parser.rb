@@ -526,7 +526,7 @@ module Kumihan
       end
 
       def cell_valign(cell)
-        vertical_alignment(cell) || vertical_alignment(cell.parent) || "top"
+        vertical_alignment(cell) || vertical_alignment(cell.parent) || (@browser_defaults ? "middle" : "top")
       end
 
       def column_span(raw)

@@ -42,8 +42,22 @@ module Kumihan
         style = inherited.merge(defaults, presentation, specified(element))
         size = style[:size]
         style[:size] = size.points(inherited.fetch(:size, @base_size)) if size.is_a?(Css::Declarations::Relative)
+        resolve_edges(style, style.fetch(:size, @base_size))
         Css::Defaults.apply_margins(element.name, style, @base_size)
         style.freeze
+      end
+
+      def resolve_edges(style, size)
+        Css::Declarations::PADDING_KEYS.each_value do |key|
+          padding = style[key]
+          style[key] = padding.points(size) if padding.is_a?(Css::Declarations::Relative)
+        end
+        Css::Declarations::EDGE_KEYS.each_value do |key|
+          edge = style[key]
+          next unless edge && edge.first.is_a?(Css::Declarations::Relative)
+
+          style[key] = [Css::Declarations.snap_border(edge.first.points(size)), *edge.drop(1)].freeze
+        end
       end
 
       def selector(element)

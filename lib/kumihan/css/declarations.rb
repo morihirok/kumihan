@@ -24,6 +24,8 @@ module Kumihan
       PADDING_KEYS = %w[top right bottom left].to_h { |side| ["padding-#{side}", :"padding_#{side}"] }.freeze
       MARGIN_KEYS = %w[top right bottom left].to_h { |side| ["margin-#{side}", :"margin_#{side}"] }.freeze
       SPACING_KEYS = PADDING_KEYS.merge(MARGIN_KEYS).freeze
+      NAMED_COLORS = { "white" => "#fff", "black" => "#000" }.freeze
+      EM_PROPERTIES = (PADDING_KEYS.keys + ["border"]).freeze
       Relative = Data.define(:factor) do
         def points(base)
           base * factor
@@ -61,6 +63,14 @@ module Kumihan
         end.freeze
       end
 
+      def self.snap_border(points)
+        return 0 if points.zero?
+
+        # Snap before layout so the inset and painted stroke use the same CSS pixels.
+        pixel = Length::UNITS.fetch("px")
+        [(points / pixel).floor, 1].max * pixel
+      end
+
       private
 
       def layer_for(result, property, value)
@@ -89,7 +99,7 @@ module Kumihan
 
       def apply(style, property, value)
         return style[:nowrap] = true if property == "white-space" && value == "nowrap"
-        return style[:color] = hex_color(value) if property == "color"
+        return style[:color] = css_color(value) if property == "color"
         return style[:bold] = bold_weight(value) if property == "font-weight"
 
         return apply_text(style, property, value) if %w[word-break overflow-wrap letter-spacing
@@ -136,7 +146,7 @@ module Kumihan
       def apply_box(style, property, value)
         return apply_dimension(style, property, value) if %w[height border-radius].include?(property)
         return style[:background] = background(value) if %w[background background-color].include?(property)
-        return style[:border_color] = hex_color(value) if property == "border-color"
+        return style[:border_color] = css_color(value) if property == "border-color"
         return style[:display] = display_value(value) if property == "display"
         return style[EDGE_KEYS.fetch(property)] = edge_border(value) if EDGE_KEYS.key?(property)
 
@@ -163,27 +173,19 @@ module Kumihan
       def edge_border(value)
         return [0, "solid", nil].freeze if %w[none 0].include?(value)
 
-        width, pattern, color = border_parts(value.split)
-        points = border_width(width)
-        color = nil if points.zero? && color == "transparent"
-        [points, pattern, color && hex_color(color)].freeze
-      end
-
-      def border_width(width)
+        width, pattern, color = border_parts(value.scan(/rgb\([^)]*\)|\S+/))
         points = spacing("border", width)
-        return 0 if points.zero?
-
-        # Snap before layout so the inset and painted stroke use the same CSS pixels.
-        pixel = Length::UNITS.fetch("px")
-        [(points / pixel).floor, 1].max * pixel
+        points = Declarations.snap_border(points) unless points.is_a?(Relative)
+        color = nil if points.is_a?(Numeric) && points.zero? && color == "transparent"
+        [points, pattern, color && css_color(color)].freeze
       end
 
       def border_parts(parts)
         pattern = parts.find { |part| %w[solid double].include?(part) }
-        color = parts.find { |part| part.match?(/\A(?:#|transparent\z)/) }
+        color = parts.find { |part| part.match?(/\A(?:#|rgb\(|(?:black|white|transparent)\z)/) }
         width = parts - [pattern, color]
         unless pattern && width.one? && parts.size == (color ? 3 : 2)
-          raise Unsupported, "Expected border width, solid or double and optional hex color"
+          raise Unsupported, "Expected border width, solid or double and optional color"
         end
 
         [width.first, pattern, color]
@@ -192,14 +194,24 @@ module Kumihan
       def background(value)
         return nil if value == "transparent"
 
-        hex_color(value)
+        css_color(value)
       end
 
-      def hex_color(value)
+      def rgb_color(values)
+        channels = values.map(&:to_i)
+        raise Unsupported, "RGB channels must be 0 to 255" if channels.max > 255
+
+        channels.map { |channel| channel.fdiv(255) }.freeze
+      end
+
+      def css_color(value)
+        value = NAMED_COLORS.fetch(value, value)
         case value
-        when /\A#[0-9a-f]{3}\z/ then value.delete_prefix("#").chars.map { |digit| digit.to_i(16).fdiv(15) }.freeze
+        when /\Argb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)\z/
+          rgb_color(Regexp.last_match.captures)
+        when /\A#[0-9a-f]{3}\z/ then value.scan(/[0-9a-f]/).map { |digit| digit.to_i(16).fdiv(15) }.freeze
         when /\A#[0-9a-f]{6}\z/ then value.scan(/[0-9a-f]{2}/).map { |pair| pair.to_i(16).fdiv(255) }.freeze
-        else raise Unsupported, "Color must be #RGB or #RRGGBB"
+        else raise Unsupported, "Expected hex, rgb(), black or white"
         end
       end
 
@@ -257,7 +269,12 @@ module Kumihan
         raise Unsupported, "Negative margins are not supported" if number.finite? && number.negative?
       end
 
+      def em_spacing?(property, value)
+        EM_PROPERTIES.include?(property) && value.end_with?("em")
+      end
+
       def spacing(property, value)
+        return relative(value.delete_suffix("em"), 1, allow_zero: true) if em_spacing?(property, value)
         return :auto if value == "auto" && %w[margin-left margin-right].include?(property)
         if MARGIN_KEYS.key?(property) && value.end_with?("%")
           return relative(value.delete_suffix("%"), 100, allow_zero: true)

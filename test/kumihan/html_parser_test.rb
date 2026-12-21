@@ -3,6 +3,21 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_em_edges_use_final_zoomed_font_size
+    css = "td {padding:.5em; border-left:.1em solid black; font-size:20pt}"
+    table = Kumihan::Html::Parser.new(css:, zoom: 0.8).parse("<table><tr><td>A</td></tr></table>").first
+    cell = table.rows.first.first
+    assert_equal 8, cell.padding
+    assert_equal [1.5, "solid", [0, 0, 0]], cell.edges[:border_left]
+  end
+
+  def test_rgb_and_monochrome_colors
+    cell = browser_cell("A", "td {background:white; border-top:1px solid rgb(0, 128, 255)}")
+    assert_equal [1, 1, 1], cell.background
+    assert_equal [0, 128.fdiv(255), 1], cell.edges[:border_top].last
+    assert_raises(Kumihan::Error) { browser_cell("A", "td {color:rgb(0,0,256)}") }
+  end
+
   def browser_cell(content, css)
     html = %(<table><tr><td align="right">#{content}</td></tr></table>)
     Kumihan::Html::Parser.new(html_defaults: :browser, css:).parse(html).first.children.first.rows.first.first

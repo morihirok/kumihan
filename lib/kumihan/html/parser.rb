@@ -22,7 +22,7 @@ module Kumihan
       INLINE_FACES = { "strong" => :bold, "b" => :bold, "em" => :italic, "i" => :italic }.freeze
       MARKUP_TOKEN = /<!--.*?-->|<!\[CDATA\[.*?\]\]>|<(?:"[^"]*"|'[^']*'|[^<>"'])*>/m
       INHERITED_KEYS = StyleResolver::INHERITED_KEYS
-      CELL_STYLE_KEYS = [*INHERITED_KEYS, :vertical_align, :height, :width, :background, :padding, :border,
+      CELL_STYLE_KEYS = [*INHERITED_KEYS, :nowrap, :vertical_align, :height, :width, :background, :padding, :border,
                          :border_color].freeze
       CELL_EDGE_KEYS = Css::Declarations::EDGE_KEYS.values.freeze
       CELL_PADDING_KEYS = Css::Declarations::PADDING_KEYS.values.freeze
@@ -534,7 +534,7 @@ module Kumihan
       def build_cell(cell, style)
         span = span_length(cell, "colspan")
 
-        Cell.new(block_text(cell), *style.values_at(:width, :align, :size, :line_height), span,
+        Cell.new(block_text(cell, nowrap: style[:nowrap]), *style.values_at(:width, :align, :size, :line_height), span,
                  *style.values_at(:background, :padding, :border, :border_color),
                  style.slice(*CELL_EDGE_KEYS).freeze, style.slice(*CELL_PADDING_KEYS).freeze,
                  style[:vertical_align] || cell_valign(cell),
@@ -557,13 +557,21 @@ module Kumihan
       end
 
       def inline_text(element)
-        normalize_parts(element.children.flat_map { |node| inline_node(node) })
+        inline_content(element.children, false)
       end
 
-      def block_text(element)
+      def inline_content(nodes, nowrap)
+        parts = nodes.flat_map { |node| inline_node(node) }
+        return normalize_parts(parts) unless nowrap
+
+        runs = parts.chunk { |part| part.is_a?(Image) }
+        normalize_parts(runs.flat_map { |images, run| images ? run : unbreakable_parts(run) })
+      end
+
+      def block_text(element, nowrap: false)
         chunks = element.children.chunk_while { |left, right| !text_block?(left) && !text_block?(right) }
         parts = chunks.filter_map do |nodes|
-          text = block_chunk_text(nodes)
+          text = block_chunk_text(nodes, nowrap)
           text unless text.empty?
         end
         join_block_parts(parts)
@@ -577,14 +585,14 @@ module Kumihan
         PARAGRAPH_TAGS.include?(node.name)
       end
 
-      def block_chunk_text(nodes)
+      def block_chunk_text(nodes, nowrap)
         heading = nodes.first
-        return normalize_parts(nodes.flat_map { |node| inline_node(node) }) unless text_block?(heading)
+        return inline_content(nodes, nowrap) unless text_block?(heading)
 
         tag(heading, allowed_attributes: @browser_defaults ? STYLE_ATTRIBUTES : ["class"])
-        return block_text(heading) if heading.name == "p" && heading.elements["p"]
+        return block_text(heading, nowrap:) if heading.name == "p" && heading.elements["p"]
 
-        inline_text(heading)
+        inline_content(heading.children, nowrap)
       end
 
       def inline_lines(part)

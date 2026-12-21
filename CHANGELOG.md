@@ -19,6 +19,8 @@
 
 ### Added
 
+- Honor `white-space: nowrap` on cells with the same safety wrapping as inline spans.
+
 - Distribute spanning cell widths across unspecified columns.
 
 - Lay out inline PNG and JPEG images alongside text in table cells.

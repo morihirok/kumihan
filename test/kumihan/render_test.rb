@@ -216,6 +216,15 @@ class KumihanRenderTest < Minitest::Test
     assert_includes error.message, "Column widths exceed the available table width"
   end
 
+  def test_cell_nowrap_preserves_breaks_and_uses_the_span_overflow_rule
+    html = '<table><tr><td style="white-space:nowrap">123<br>2</td></tr></table>'
+    span = '<table><tr><td><span style="white-space:nowrap">123<br>2</span></td></tr></table>'
+    [20, 100].each do |width|
+      assert_equal pdf_page_contents(Kumihan.render(span, font_path:, width:)),
+                   pdf_page_contents(Kumihan.render(html, font_path:, width:))
+    end
+  end
+
   def test_wraps_a_nowrap_span_wider_than_its_cell
     html = '<table><tr><td><span style="white-space: nowrap">123</span></td></tr></table>'
     page = pdf_page_contents(Kumihan.render(html, font_path:, width: 20)).first

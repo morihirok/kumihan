@@ -396,7 +396,7 @@ a minimum of 1px (0.75pt). For example, at normal zoom a 1pt border occupies
 | `strong` or `b`, `em` or `i` | Bold uses a supplied font or a synthetic stroke. Italic falls back to regular. The innermost face wins when nested. |
 | `a` | Renders its contents without adding a clickable link or fetching the URL. |
 | `small` | Defaults to 80% of the surrounding font size, on the same baseline |
-| `span` | Inline `white-space: nowrap` keeps text together but respects explicit breaks. Runs wider than a full line wrap as a last resort. |
+| `span`, `th`, `td` | `white-space: nowrap` keeps text together but respects explicit breaks. Runs wider than a full line wrap as a last resort. |
 
 Text, backgrounds and borders accept three- or six-digit hex, `black`, `white`, or `rgb(0, 128, 255)`. Padding and border widths also accept `em` relative to the element font size. `font-weight` accepts
 `normal`, `bold`, or multiples of 100 from 100 to 900 (600 and above use bold).

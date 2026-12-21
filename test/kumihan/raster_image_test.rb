@@ -4,6 +4,30 @@ require "test_helper"
 require "tmpdir"
 
 class KumihanRasterImageTest < Minitest::Test
+  def test_cell_images_align_to_the_text_baseline_and_reserve_width
+    html = '<table><tr><td><img src="logo" width="80">1</td></tr></table>'
+    options = { font_path: font_path, images: { "logo" => png } }
+    page = pdf_page_contents(Kumihan.render(html, **options)).first
+
+    assert_includes page, "60 0 0 30 76 686 cm"
+    assert_includes page, "136 686 Td"
+    assert_raises(Kumihan::Error) { Kumihan.render(html, width: 50, **options) }
+  end
+
+  def test_image_max_width_uses_cell_content_width
+    html = '<table><tr><td><img src="logo" width="80" style="max-width:100%"></td><td>1</td></tr></table>'
+    page = pdf_page_contents(Kumihan.render(html, font_path:, images: { "logo" => png }, width: 100)).first
+
+    assert_includes page, "42 0 0 21 76 695 cm"
+  end
+
+  def test_adjacent_cell_images_wrap_without_merging_or_repeating
+    html = '<table><tr><td><img src="logo" width="80"><img src="logo" width="80"></td></tr></table>'
+    page = pdf_page_contents(Kumihan.render(html, font_path:, images: { "logo" => png }, width: 80)).first
+
+    assert_equal 2, page.scan("60 0 0 30 76 ").size
+  end
+
   def test_image_shares_a_line_with_text_and_br_starts_a_new_line
     html = '<p>請<img src="logo" width="80"><br>書</p>'
     page = pdf_page_contents(Kumihan.render(html, font_path:, images: { "logo" => png })).first

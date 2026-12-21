@@ -276,15 +276,35 @@ module Kumihan
       end
 
       def table_cell(cell, size)
-        Layout::TableLayout::CellText.new(cell.text, cell.align || :left,
-                                          font_size: cell.font_size,
-                                          line_height: cell_line_height(cell, size),
-                                          height: cell.height, colspan: cell.colspan, rowspan: cell.rowspan,
-                                          background: cell.background,
-                                          padding: cell_padding(cell), border: cell.border,
-                                          border_color: cell.border_color,
-                                          valign: cell.valign, text_style: cell.text_style,
-                                          edges: cell.edges, padding_edges: cell.padding_edges)
+        Layout::TableLayout::CellText.new(cell_content(cell.text), cell.align || :left, **cell_options(cell, size))
+      end
+
+      def cell_options(cell, size)
+        {
+          font_size: cell.font_size,
+          line_height: cell_line_height(cell, size),
+          height: cell.height, colspan: cell.colspan, rowspan: cell.rowspan,
+          background: cell.background,
+          padding: cell_padding(cell), border: cell.border,
+          border_color: cell.border_color,
+          valign: cell.valign, text_style: cell.text_style,
+          edges: cell.edges, padding_edges: cell.padding_edges
+        }
+      end
+
+      def cell_content(text)
+        return text unless text.is_a?(Layout::InlineText)
+
+        lines = text.lines.map do |line|
+          line.map { |unit| unit.is_a?(Parser::Image) ? cell_image(unit) : unit }.freeze
+        end
+        Layout::InlineText.new(lines.freeze)
+      end
+
+      def cell_image(image)
+        width, height = image_dimensions(image)
+        limit = image.style[:max_width]
+        Layout::InlineImage.new(image.source, width, height, limit.is_a?(Parser::Relative) ? limit.factor : nil)
       end
 
       def separate_cell(cell)

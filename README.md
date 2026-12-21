@@ -202,6 +202,9 @@ percentages of the containing block's content width.
 <img src="logo" style="max-width: 100%; max-height: 60px">
 ```
 
+An image directly inside a `td` or `th` shares the text baseline and wraps
+as one unit. Use `max-width: 100%` to fit it within the cell content area.
+
 Use 8-bit grayscale or RGB JPEG (baseline or progressive) or non-interlaced
 8-bit grayscale or RGB PNG with optional alpha, up to four million pixels.
 Palette PNGs and color-key transparency are not supported.

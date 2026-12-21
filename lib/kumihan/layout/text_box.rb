@@ -127,7 +127,11 @@ module Kumihan
       end
 
       def merge_segments(segments)
-        segments.chunk { |segment| [segment.face, segment.size] }.map do |(face, size), run|
+        groups = segments.chunk { |segment| segment.is_a?(InlineImage) ? :_alone : [segment.face, segment.size] }
+        groups.map do |key, run|
+          next run.first if key == :_alone
+
+          face, size = key
           Segment.new(run.map(&:text).join.freeze, face, run.sum(&:width), size, @color, @spacing)
         end
       end
@@ -194,6 +198,12 @@ module Kumihan
       end
 
       def measured_parts(unit)
+        return [[unit.fit(@width)]] if unit.is_a?(InlineImage)
+
+        measured_text_parts(unit)
+      end
+
+      def measured_text_parts(unit)
         segments = measure_unit(unit)
         return [segments] if unit.is_a?(String) && unit.size == 1
         return [segments] unless exceeds_width?(segments.sum(&:width))

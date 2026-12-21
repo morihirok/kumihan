@@ -19,6 +19,8 @@
 
 ### Added
 
+- Lay out inline PNG and JPEG images alongside text in table cells.
+
 - Share collapsed borders across unequal column and row spans.
 
 - Support column widths via `colgroup` and `col`, including `span`, and

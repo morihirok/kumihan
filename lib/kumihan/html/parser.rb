@@ -31,7 +31,11 @@ module Kumihan
                               %i[width box_sizing background border_color page_break_before page_break_after
                                  avoid_break]).freeze
       Container = Data.define(:children, :style)
-      Image = Data.define(:source, :width, :height, :style)
+      Image = Data.define(:source, :width, :height, :style) do
+        def text
+          "\uFFFC"
+        end
+      end
       Paragraph = Data.define(:tag, :text, :style)
       InlinePart = Data.define(:text, :group, :face, :scale)
       INLINE_SPACE = /[ \t\r\f]/
@@ -619,6 +623,7 @@ module Kumihan
       end
 
       def inline_tokens(part)
+        return [[part.text, part, nil, nil]] if part.is_a?(Image)
         return part.chars.map { |char| [char, nil, nil, nil] } if part.is_a?(String)
 
         part.text.chars.map { |char| [char, part.group, part.face, part.scale] }
@@ -636,8 +641,13 @@ module Kumihan
       end
 
       def inline_unit(tokens)
+        return tokens.first[1] if tokens.first[1].is_a?(Image)
         return tokens.map(&:first).join.freeze unless styled_tokens?(tokens)
 
+        styled_unit(tokens)
+      end
+
+      def styled_unit(tokens)
         spans = tokens.chunk { |token| inline_style(token) }.map do |(face, scale), run|
           Layout::InlineSpan.new(run.map(&:first).join.freeze, face, scale)
         end
@@ -672,8 +682,14 @@ module Kumihan
         case node
         when REXML::Text then transformed_text(node)
         when REXML::Comment then ""
-        else inline_element(node)
+        else inline_child(node)
         end
+      end
+
+      def inline_child(node)
+        return parse_image(node) if node.name == "img" && %w[td th].include?(node.parent.name)
+
+        inline_element(node)
       end
 
       def transformed_text(node)

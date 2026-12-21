@@ -486,6 +486,14 @@ module Kumihan
     end
 
     def draw_segment(segment, x:, y:)
+      if segment.is_a?(Layout::InlineImage)
+        return draw_image(segment.source, x:, y: y + segment.size, width: segment.width, height: segment.size)
+      end
+
+      draw_text_segment(segment, x:, y:)
+    end
+
+    def draw_text_segment(segment, x:, y:)
       stream = current_page.content_stream
       face = @fonts.key?(segment.face) ? segment.face : :regular
       hex = @fonts.fetch(face).encode(segment.text)

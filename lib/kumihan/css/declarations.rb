@@ -148,8 +148,8 @@ module Kumihan
       end
 
       def bold_weight(value)
-        return true if %w[bold 700].include?(value)
-        return false if %w[normal 400].include?(value)
+        return true if %w[bold 600 700 800 900].include?(value)
+        return false if %w[normal 100 200 300 400 500].include?(value)
 
         raise Unsupported, "Expected normal or bold font weight"
       end

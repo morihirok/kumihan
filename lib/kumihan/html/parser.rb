@@ -464,7 +464,25 @@ module Kumihan
         style = @policy.filter(style, CELL_STYLE_KEYS + CELL_EDGE_KEYS + CELL_PADDING_KEYS, "table cell")
 
         row_edges = @resolver.resolve(cell.parent).slice(*CELL_EDGE_KEYS)
-        box_style(row_edges.merge(style))
+        box = box_style(row_edges.merge(style))
+        @browser_defaults ? cell_heading_style(cell, box) : box
+      end
+
+      def cell_heading_style(cell, box)
+        return box unless cell.elements.size == 1 && cell.texts.all? { |text| text.value.strip.empty? }
+
+        heading = cell.elements[1]
+        return box unless Css::Defaults::HEADING_SIZES.key?(heading.name) && text_block?(heading)
+
+        style = @resolver.resolve(heading, presentation: box.slice(:align))
+        merge_heading(box, style)
+      end
+
+      def merge_heading(box, style)
+        padding = box.fetch(:padding, Length::UNITS.fetch("px") * @zoom)
+        box.merge(style.slice(*INHERITED_KEYS),
+                  padding_top: box.fetch(:padding_top, padding) + style.fetch(:margin_top),
+                  padding_bottom: box.fetch(:padding_bottom, padding) + style.fetch(:margin_bottom))
       end
 
       def cell_alignment(cell)
@@ -534,6 +552,7 @@ module Kumihan
 
       def text_block?(node)
         return false unless node.is_a?(REXML::Element)
+        return false if inline_heading?(node)
         return @resolver.resolve(node)[:display] != "inline" if node.name == "div"
 
         PARAGRAPH_TAGS.include?(node.name)
@@ -543,7 +562,7 @@ module Kumihan
         heading = nodes.first
         return normalize_parts(nodes.flat_map { |node| inline_node(node) }) unless text_block?(heading)
 
-        tag(heading, allowed_attributes: ["class"])
+        tag(heading, allowed_attributes: @browser_defaults ? STYLE_ATTRIBUTES : ["class"])
         return block_text(heading) if heading.name == "p" && heading.elements["p"]
 
         inline_text(heading)
@@ -659,7 +678,13 @@ module Kumihan
         raise Error, "Unsupported HTML character reference #{reference}"
       end
 
+      def inline_heading?(element)
+        @browser_defaults && Css::Defaults::HEADING_SIZES.key?(element.name) &&
+          %w[inline inline-block].include?(@resolver.resolve(element)[:display])
+      end
+
       def inline_element(element)
+        return styled_inline(element) if inline_heading?(element)
         return styled_inline(element) if element.name == "div" && @resolver.resolve(element)[:display] == "inline"
 
         case element.name
@@ -683,14 +708,20 @@ module Kumihan
         style = inline_properties(element)
         parent_size = @resolver.resolve(element.parent).fetch(:size, @base_size)
         scale = style.fetch(:size, parent_size).fdiv(parent_size)
-        face = INLINE_FACES[element.name]
+        face = inline_face(element, style)
         parts = element.children.flat_map { |node| inline_node(node) }
         parts = decorate_parts(parts, face, scale)
         style[:nowrap] ? unbreakable_parts(parts) : parts
       end
 
+      def inline_face(element, style)
+        inline_heading?(element) && style[:bold] ? :bold : INLINE_FACES[element.name]
+      end
+
       def inline_properties(element)
         style = @resolver.resolve(element)
+        return style if inline_heading?(element)
+
         style = style.except(:display) if style[:display] == "inline"
         return @policy.filter(style, INHERITED_KEYS + [:nowrap], element.name) if %w[span div].include?(element.name)
 

@@ -389,7 +389,8 @@ a minimum of 1px (0.75pt). For example, at normal zoom a 1pt border occupies
 | `span` | Inline `white-space: nowrap` keeps text together but respects explicit breaks. Runs wider than a full line wrap as a last resort. |
 
 Use `color: #333` or a six-digit hex value for text. `font-weight` accepts
-`normal`, `400`, `bold`, or `700`. ASCII letters and digits stay together
+`normal`, `bold`, or multiples of 100 from 100 to 900 (600 and above use bold).
+ASCII letters and digits stay together
 when the word fits on a line.
 
 Loose text in the main flow outside layout boxes uses the regular font's

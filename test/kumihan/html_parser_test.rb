@@ -3,6 +3,27 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def browser_cell(content, css)
+    html = %(<table><tr><td align="right">#{content}</td></tr></table>)
+    Kumihan::Html::Parser.new(html_defaults: :browser, css:).parse(html).first.children.first.rows.first.first
+  end
+
+  def test_browser_cell_heading_preserves_metrics
+    css = "td {padding:2pt} h3 {margin:3pt 0 5pt; font-size:16pt; font-weight:500}"
+    block = browser_cell(" <h3>Title</h3> ", css)
+    assert_equal "right", block.align
+    assert_equal 16, block.font_size
+    refute block.text_style[:bold]
+    assert_equal 5, block.padding_edges[:padding_top]
+    assert_equal 7, block.padding_edges[:padding_bottom]
+  end
+
+  def test_browser_cell_inline_heading_shares_line_with_text
+    inline = browser_cell("<h4>Key</h4> (unit)", "h4 {display:inline-block; font-weight:900; margin:0}")
+    assert_equal "Key (unit)", inline.text.to_s
+    assert_equal :bold, inline.text.lines.first.first.spans.first.face
+  end
+
   def test_inline_cell_divs_share_a_line_but_block_divs_keep_their_breaks
     table = parser.parse(<<~HTML).first
       <style>.inline {display:inline}</style>

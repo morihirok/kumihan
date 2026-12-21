@@ -112,7 +112,8 @@ module Kumihan
         styles, content = children(root).partition { |element| element.name == "style" }
         sources = (head_styles + styles).map { |element| stylesheet_text(element) }
         sources.unshift(external_stylesheet) unless @external_css.nil?
-        sheet = Css::Stylesheet.new(sources, policy: @policy, declarations: @declarations)
+        sheet = Css::Stylesheet.new(sources, policy: @policy, declarations: @declarations,
+                                             matched_only: @browser_defaults)
         @page_rule = sheet.page_rule
         @resolver = StyleResolver.new(sheet, base_size: @base_size)
         document_blocks(root, content)

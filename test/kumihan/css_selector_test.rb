@@ -3,6 +3,30 @@
 require "test_helper"
 
 class KumihanCssSelectorTest < Minitest::Test
+  def test_browser_screen_settings_and_body_height_do_not_change_print_flow
+    css = "body {-webkit-font-smoothing:antialiased; -webkit-text-size-adjust:none; height:100%}"
+    html = "<p>A</p>"
+    assert_equal parse(html, html_defaults: :browser), parse(html, css:, html_defaults: :browser)
+    assert_raises(Kumihan::Error) { parse(html, css: "p {height:100%}", html_defaults: :browser) }
+  end
+
+  def test_browser_only_reports_unsupported_declarations_on_matching_rules
+    css = ".unused {display:grid} p {font-size:14pt}"
+    html = "<p>A</p>"
+    assert_raises(Kumihan::Error) { parse(html, css:) }
+    assert parse(html, css:, html_defaults: :browser)
+    assert_raises(Kumihan::Error) { parse('<p class="unused">A</p>', css:, html_defaults: :browser) }
+    assert_raises(Kumihan::Error) { parse(html, css: ".unused {bad}", html_defaults: :browser) }
+  end
+
+  def test_browser_reports_shared_rule_once
+    warnings = []
+    css = "p, .item {display:grid}"
+    parse('<p class="item">A</p><p>B</p>', css:, html_defaults: :browser,
+                                           unsupported_css: :warn, on_warning: warnings.method(:<<))
+    assert_equal 1, warnings.size
+  end
+
   def test_first_child_matches_first_element_and_counts_as_a_class
     css = "tbody > tr:first-child td {padding-top:5pt} table tbody tr td {padding-top:1pt}"
     table = parse(<<~HTML, css:).first

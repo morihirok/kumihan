@@ -15,7 +15,8 @@ module Kumihan
 
       attr_reader :page_rule
 
-      def initialize(sources, policy: Policy.new, declarations: Declarations.new(policy:))
+      def initialize(sources, policy: Policy.new, declarations: Declarations.new(policy:), matched_only: false)
+        @pending = {}.compare_by_identity if matched_only
         @declarations = declarations
         @policy = policy
         rules = sources.flat_map { |source| parse(source) }
@@ -24,6 +25,10 @@ module Kumihan
 
       def resolve(element, inline:)
         style = cascade(element, inline)
+        if style[:height] == :full
+          @policy.unsupported("Only body supports height: 100%") unless element.tag == "body"
+          style.delete(:height)
+        end
         validate_margins(style) unless style[:position] == "fixed" && element.tag == "div"
         style.freeze
       end
@@ -36,11 +41,16 @@ module Kumihan
         @rules.each do |rule|
           next unless rule.selector.match?(element)
 
+          report_once(rule.style)
           normal.merge!(rule.style.normal)
           important.merge!(rule.style.important)
         end
         local = @declarations.layers(inline)
         normal.merge!(local.normal, important, local.important)
+      end
+
+      def report_once(style)
+        @pending&.delete(style)&.each { |message| @policy.unsupported(message) }
       end
 
       def validate_margins(style)
@@ -98,8 +108,17 @@ module Kumihan
         selectors = parse_selectors(header.delete_suffix("{"))
         return [] if selectors.empty?
 
-        style = @declarations.layers(body.delete_suffix("}"))
+        style = rule_style(body.delete_suffix("}"))
         selectors.map { |selector| Rule.new(selector, style) }
+      end
+
+      def rule_style(source)
+        return @declarations.layers(source) unless @pending
+
+        diagnostics = []
+        style = @declarations.layers(source, diagnostics:)
+        @pending[style] = diagnostics unless diagnostics.empty?
+        style
       end
 
       def skip_block(scanner)

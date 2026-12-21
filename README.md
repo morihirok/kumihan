@@ -243,6 +243,11 @@ and specificity, the template's rules win. Kumihan does not fetch linked stylesh
 ### Migrating existing stylesheets
 
 By default, unsupported CSS declarations raise `Kumihan::Error`.
+With `html_defaults: :browser`, unsupported declarations in stylesheet rules
+are reported when the rule first matches a styled element. Syntax errors
+still raise even for unused rules. Screen font smoothing and text adjustment
+do not affect print; `body { height: 100% }` leaves pagination content-driven.
+
 Use `:warn` to skip unsupported properties and values while reviewing
 the resulting PDF. Warnings go to standard error unless you provide a callback.
 

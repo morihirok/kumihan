@@ -7,6 +7,9 @@ module Kumihan
   module Css
     # Parses the supported subset of inline style declarations.
     class Declarations
+      SCREEN_SETTINGS = { "-webkit-font-smoothing" => %w[antialiased auto none subpixel-antialiased],
+                          "-webkit-text-size-adjust" => %w[auto none 100%] }.freeze
+
       KEYWORDS = { "float" => %w[left right], "position" => %w[relative absolute],
                    "text-transform" => %w[none uppercase lowercase],
                    "border-collapse" => %w[collapse separate],
@@ -50,7 +53,7 @@ module Kumihan
         result.normal.merge(result.important).freeze
       end
 
-      def layers(source, context: nil)
+      def layers(source, context: nil, diagnostics: nil)
         source.to_s.split(";").each_with_object(Layers.new({}, {})) do |declaration, result|
           next if declaration.strip.empty?
 
@@ -59,7 +62,8 @@ module Kumihan
 
           context ? apply_inline(style, property, value, context) : apply(style, property, value)
         rescue Unsupported => e
-          @policy.unsupported("#{e.message} (#{property}: #{value})")
+          message = "#{e.message} (#{property}: #{value})"
+          diagnostics ? diagnostics << message : @policy.unsupported(message)
         end.freeze
       end
 
@@ -154,6 +158,8 @@ module Kumihan
       end
 
       def apply_dimension(style, property, value)
+        return style[:height] = :full if @browser && property == "height" && value == "100%"
+
         style[property.tr("-", "_").to_sym] = points(property, value, allow_zero: true)
       end
 
@@ -223,8 +229,14 @@ module Kumihan
         when "margin", "padding" then expand_spacing(style, property, value)
         when "border", "border-spacing" then apply_border(style, property, value)
         when *BREAK_KEYS.keys then apply_page_break(style, property, value)
-        else raise Unsupported, "Unsupported CSS property: #{property}"
+        else unsupported_property(property, value)
         end
+      end
+
+      def unsupported_property(property, value)
+        return if @browser && SCREEN_SETTINGS[property]&.include?(value)
+
+        raise Unsupported, "Unsupported CSS property: #{property}"
       end
 
       def apply_border(style, property, value)

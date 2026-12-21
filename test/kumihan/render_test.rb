@@ -3,6 +3,17 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_browser_paints_floated_spans_above_backgrounds_before_normal_text
+    html = <<~HTML
+      <p>1</p>
+      <p style="background:#eee"><span style="float:right"><strong>2</strong></span>3</p>
+      <p><span style="float:right">書</span>請</p>
+    HTML
+    page = pdf_page_contents(Kumihan.render(html, font_path:, html_defaults: :browser)).first
+    assert_match(/re f.*2 Tr.*Tj ET\nQ/m, page)
+    assert_equal %w[0003 0005 0001 0002 0004], page.scan(/<(\w+)> Tj/).flatten
+  end
+
   def test_separate_spacing_reserves_outer_gaps_and_keeps_footer_in_flow
     html = <<~HTML
       <style>table {border-collapse:separate; border-spacing:4pt 6pt; margin-bottom:10pt}

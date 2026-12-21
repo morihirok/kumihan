@@ -46,7 +46,7 @@ module Kumihan
         style = @policy.filter(@resolver.resolve(element), PARAGRAPH_STYLE_KEYS, "p")
         left = Paragraph.new("p", text, style.slice(*INHERITED_KEYS))
         value = row_paragraph(right, @resolver.resolve(right).except(:float))
-        wrap_container([Pair.new(left, value, { stacked: false })], style)
+        wrap_container([Pair.new(left, value, { stacked: false, floating: true })], style)
       end
 
       def aligned_children(element)
@@ -80,7 +80,7 @@ module Kumihan
         floating = right_float?(right)
         stacked = !floating && !right_style.key?(:top)
         right_style = floating ? right_style.except(:float) : right_style.except(:position, :right, :top)
-        Pair.new(aligned_item(left, left_style), aligned_item(right, right_style), { stacked: })
+        Pair.new(aligned_item(left, left_style), aligned_item(right, right_style), { stacked:, floating: })
       end
 
       def aligned_item(node, style)

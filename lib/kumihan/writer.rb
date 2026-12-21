@@ -103,6 +103,24 @@ module Kumihan
       current_page.fill_color(red:, green:, blue:)
     end
 
+    def draw_browser_flow(&)
+      first = page_count - 1
+      start = current_page.content_stream.command_count
+      with_float_state(false, &).tap do
+        (first...page_count).each do |index|
+          @pages[index].content_stream.order_floats(index == first ? start : 0)
+        end
+      end
+    end
+
+    def with_float_state(floating)
+      previous = @floating
+      @floating = floating
+      yield
+    ensure
+      @floating = previous
+    end
+
     def draw_container(box, x:, y:)
       start = [page_count - 1, current_page.content_stream.command_count]
       bottom = with_box_margins(box) { yield(y - box.inset(:top)) } - box.inset(:bottom)
@@ -470,7 +488,7 @@ module Kumihan
       face = @fonts.key?(segment.face) ? segment.face : :regular
       hex = @fonts.fetch(face).encode(segment.text)
       stream.encoded_text(hex, x:, y:, size: segment.size, font: FONT_RESOURCES.fetch(face),
-                               spacing: segment.spacing, color: segment.color,
+                               spacing: segment.spacing, color: segment.color, floating: @floating,
                                synthetic: segment.face == :bold && face == :regular)
     end
 

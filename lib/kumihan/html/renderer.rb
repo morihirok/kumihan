@@ -52,7 +52,7 @@ module Kumihan
         parser = Parser.new(base_size: scaled, zoom: @zoom, **parser_options)
         elements = parser.parse(source)
         @page_rule = parser.page_rule
-        return draw(elements, x:, y:, size: scaled) unless @page_rule
+        return draw_flow(elements, x:, y:, size: scaled) unless @page_rule
 
         draw_print_blocks(elements, scaled, parser.fixed_overflow)
       end
@@ -60,10 +60,17 @@ module Kumihan
       def draw_print_blocks(elements, scaled, overflow)
         @writer.draw_print_document(@page_rule, size: scaled, overflow:) do |left, top, width|
           @width = width
-          draw(elements, x: left, y: top, size: scaled)
+          draw_flow(elements, x: left, y: top, size: scaled)
         end
       end
       private :draw_print_blocks
+
+      def draw_flow(elements, **position)
+        return draw(elements, **position) unless @browser_defaults
+
+        @writer.draw_browser_flow { draw(elements, **position) }
+      end
+      private :draw_flow
 
       def draw(elements, x:, y:, size: 12)
         previous = nil

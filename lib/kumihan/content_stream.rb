@@ -3,6 +3,21 @@
 module Kumihan
   # Stores PDF page drawing commands before they are wrapped as a stream object.
   class ContentStream
+    TextRun = Data.define(:command, :floating) do
+      def to_s
+        command
+      end
+    end
+
+    # Move only normal runs through the last float, keeping each run's graphics state intact.
+    def order_floats(start)
+      last = @commands.rindex { |item| item.is_a?(TextRun) && item.floating }
+      return unless last && last >= start
+
+      normal, earlier = @commands[start..last].partition { |item| item.is_a?(TextRun) && !item.floating }
+      @commands[start..last] = earlier + normal
+    end
+
     def command_count
       @commands.size
     end
@@ -25,6 +40,14 @@ module Kumihan
     end
 
     def encoded_text(hex, x:, y:, size:, **style)
+      start = command_count
+      paint_encoded_text(hex, x:, y:, size:, **style)
+      return if style[:floating].nil?
+
+      @commands << TextRun.new(@commands.slice!(start..).join("\n"), style[:floating])
+    end
+
+    def paint_encoded_text(hex, x:, y:, size:, **style)
       font = style.fetch(:font, "F1")
       color = style[:color]
       synthetic = style[:synthetic]
@@ -34,6 +57,7 @@ module Kumihan
       draw_text("<#{hex}>", x:, y:, size:, font:, mode: text_mode(spacing, synthetic))
       @commands << "Q" if styled
     end
+    private :paint_encoded_text
 
     def image(name, x:, y:, width:, height:)
       matrix = [width, 0, 0, height, x, y].map { |value| format_number(value) }.join(" ")

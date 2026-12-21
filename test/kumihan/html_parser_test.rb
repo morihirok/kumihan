@@ -3,6 +3,35 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_row_wrapper_preserves_order_implicit_header_and_styles
+    table = parser.parse(<<~HTML).first
+      <style>table > div > tr td {font-size:14pt}</style>
+      <table><div class="group">
+        <tr><th>Heading</th></tr><tr><td>A</td></tr>
+      </div><tr><td>B</td></tr></table>
+    HTML
+    assert_equal "Heading", table.header.first.text
+    assert_equal %w[A B], table.rows.flatten.map(&:text)
+    assert_equal 14, table.rows.first.first.font_size
+  end
+
+  def test_row_wrappers_in_table_sections
+    table = parser.parse(<<~HTML).first
+      <table><thead><div><tr><th>H</th></tr></div></thead>
+      <tbody><div><tr><td>A</td></tr></div></tbody>
+      <tfoot><div><tr><td>B</td></tr></div></tfoot></table>
+    HTML
+    assert_equal "H", table.header.first.text
+    assert_equal %w[A B], table.rows.flatten.map(&:text)
+  end
+
+  def test_row_wrappers_reject_non_row_content
+    row = "<tr><td>A</td></tr>"
+    ["", "text#{row}", "#{row}<p>B</p>", "<div>#{row}</div>"].each do |content|
+      assert_raises(Kumihan::Error) { parser.parse("<table><div>#{content}</div>#{row}</table>") }
+    end
+  end
+
   def test_em_edges_use_final_zoomed_font_size
     css = "td {padding:.5em; border-left:.1em solid black; font-size:20pt}"
     table = Kumihan::Html::Parser.new(css:, zoom: 0.8).parse("<table><tr><td>A</td></tr></table>").first
@@ -221,9 +250,14 @@ class KumihanHtmlParserTest < Minitest::Test
     assert table.repeat_header
   end
 
+  def test_accepts_a_single_wrapped_table_row
+    table = parser.parse("<table><div><tr><td>A</td></tr></div></table>").first
+    assert_equal "A", table.rows.first.first.text
+  end
+
   def test_rejects_ambiguous_headers_and_invalid_table_structure
     ["<tr><th>A</th><td>B</td></tr>", "<tr><th>A</th></tr>",
-     "<tr><td>A</td></tr><tr><th>B</th></tr>", "<div><tr><td>A</td></tr></div>"].each do |body|
+     "<tr><td>A</td></tr><tr><th>B</th></tr>", "<span><tr><td>A</td></tr></span>"].each do |body|
       assert_raises(Kumihan::Error) { parser.parse("<table>#{body}</table>") }
     end
   end

@@ -338,13 +338,28 @@ module Kumihan
       end
 
       def parse_table(element)
-        sections = children(element)
+        sections = table_children(element)
         section = sections.shift if sections.first&.name == "thead"
         rows, footer = table_row_groups(sections)
         header = section ? parse_header(section) : implicit_header(rows)
         rows = parse_body_rows(rows, footer)
         repeat_header = !section || @resolver.resolve(section)[:display] != "table-row-group"
         build_table(header, rows, table_style(element), repeat_header:)
+      end
+
+      # Flatten only the row list so selectors still see the original ancestors.
+      def table_children(element)
+        children(element).flat_map do |child|
+          next child unless child.name == "div"
+
+          validate_table_container(child)
+          rows = children(child)
+          if rows.empty? || rows.any? { |row| row.name != "tr" }
+            raise Error, "A table row wrapper must contain only <tr> elements"
+          end
+
+          rows
+        end
       end
 
       def parse_body_rows(rows, footer)
@@ -406,7 +421,7 @@ module Kumihan
 
       def parse_header(section)
         validate_table_container(section, extra_styles: [:display])
-        rows = children(section)
+        rows = table_children(section)
         raise Error, "<thead> must contain one row" unless rows.one?
 
         parse_row(rows.first, "th")
@@ -426,7 +441,7 @@ module Kumihan
 
         extra = @resolver.resolve(element)[:display] == "table-row-group" ? [:display] : []
         validate_table_container(element, extra_styles: extra)
-        children(element)
+        table_children(element)
       end
 
       def parse_row(element, cell_tag)

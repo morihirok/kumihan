@@ -19,6 +19,9 @@
 
 ### Added
 
+- Accept a single `div` around table rows while preserving row order,
+  header detection and CSS ancestry.
+
 - Opt into browser-style HTML defaults with `html_defaults: :browser` or
   `--html-defaults browser`. Use font metrics for automatic line spacing,
   center table cells vertically, and share flexible column widths by content.

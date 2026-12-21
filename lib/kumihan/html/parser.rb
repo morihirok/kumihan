@@ -6,6 +6,7 @@ require_relative "collapsed_borders"
 require_relative "print_body"
 require_relative "style_resolver"
 require_relative "../layout/inline_text"
+require_relative "../layout/table_grid"
 
 module Kumihan
   module Html
@@ -402,21 +403,20 @@ module Kumihan
       end
 
       def column_widths(rows)
-        grid = rows.map { |row| row.flat_map { |cell| [cell.width, *Array.new(cell.colspan - 1)] } }
-        validate_column_grid(grid)
-        grid.transpose.map do |cells|
-          widths = cells.compact.uniq
-          raise Error, "Conflicting CSS widths in the same table column" if widths.length > 1
-
-          widths.first
+        message = "HTML table rows must cover the same nonzero number of columns"
+        grid = Layout::TableGrid.new(rows, error_message: message)
+        widths = Array.new(grid.column_count)
+        grid.rows.each do |row|
+          row.each { |placement| record_width(widths, placement.column, placement.cell.width) }
         end
+        widths
       end
 
-      def validate_column_grid(rows)
-        count = rows.first.length
-        return if count.positive? && rows.all? { |row| row.length == count }
+      def record_width(widths, column, width)
+        return unless width
+        raise Error, "Conflicting CSS widths in the same table column" if widths[column] && !widths[column].eql?(width)
 
-        raise Error, "HTML table rows must cover the same nonzero number of columns"
+        widths[column] = width
       end
 
       def parse_header(section)

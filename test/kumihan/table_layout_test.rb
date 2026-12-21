@@ -3,6 +3,20 @@
 require "test_helper"
 
 class KumihanTableLayoutTest < Minitest::Test
+  def test_spanning_cell_includes_inner_gap
+    row = spaced_table.rows.first
+    assert_equal [2, 56], row.cells.map(&:x_offset)
+    assert_equal [52, 40], row.cells.map(&:width)
+  end
+
+  def test_rows_keep_outer_spacing_and_minimum_height
+    result = spaced_table
+    row = result.rows.first
+    assert_equal 26, row.y_offset
+    assert_equal 38, row.box_height
+    assert_equal 67, result.height
+  end
+
   def test_auto_columns_preserve_fixed_widths_and_skip_spanning_cells
     table = table_layout(columns: [31, 20, 31])
     span = Kumihan::Layout::TableLayout::CellText.new("AAA", :left, colspan: 2)
@@ -62,8 +76,14 @@ class KumihanTableLayoutTest < Minitest::Test
 
   private
 
-  def table_layout(columns: [19, 30])
+  def spaced_table
+    table = table_layout(columns: [20, 30, 40], spacing: [2, 3])
+    span = Kumihan::Layout::TableLayout::CellText.new("A", :left, colspan: 2, height: 30)
+    table.layout([[span, "B"]], header: %w[A B C])
+  end
+
+  def table_layout(columns: [19, 30], spacing: [0, 0])
     metrics = Kumihan::Font::Metrics.load(fixture_path("fonts", "minimal.ttf"))
-    Kumihan::Layout::TableLayout.new(metrics:, columns:, font_size: 10)
+    Kumihan::Layout::TableLayout.new(metrics:, columns:, font_size: 10, spacing:)
   end
 end

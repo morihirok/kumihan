@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 require_relative "text_box"
+require_relative "table_grid"
+require_relative "column_width_resolver"
+require_relative "row_height_resolver"
 
 module Kumihan
   module Layout
-    # Measures fixed-width columns before placing each row.
+    # Measure cell contents after column allocation and before row placement.
     class TableLayout
       PADDING = 4
       Column = Data.define(:x_offset, :width)
@@ -65,6 +68,10 @@ module Kumihan
         end
       end
       Row = Data.define(:cells, :y_offset, :box_height, :gap) do
+        def self.measured(cells, offset, gap)
+          new(cells.freeze, offset, cells.map(&:height).max, gap)
+        end
+
         def height
           box_height + gap
         end
@@ -82,7 +89,7 @@ module Kumihan
           parts = cells.zip(slices).map do |cell, lines|
             cell.with(min_height: 0, text_layout: cell.text_layout.with(lines: lines.fetch(index, []).freeze))
           end
-          with(cells: parts.freeze, box_height: parts.map(&:height).max)
+          Row.measured(parts, y_offset, gap)
         end
 
         def capacity(cell, available)
@@ -101,74 +108,33 @@ module Kumihan
       Result = Data.define(:rows, :height, :header, :repeat_header, :top_gap)
 
       def initialize(metrics:, columns:, font_size:, spacing: [0, 0])
-        raise Error, "Expected at least one table column" if columns.empty?
-
         @metrics = metrics
-        @horizontal, @vertical = spacing
+        @horizontal, vertical = spacing
         @font_size = font_size
-        @columns = build_columns(columns).freeze
+        @column_count = columns.size
+        @widths = ColumnWidthResolver.new(columns, gap: @horizontal)
+        @heights = RowHeightResolver.new(gap: vertical)
       end
 
       def layout(values, header: nil, repeat_header: true, auto_columns: false)
-        return measure_rows(values, header, repeat_header) unless auto_columns
-
-        fitted = fit_columns([header, *values].compact, auto_columns)
-        fitted.layout(values, header:, repeat_header:)
+        rows = header ? [header, *values] : values
+        grid = TableGrid.new(rows, column_count: @column_count) do |value|
+          value.is_a?(CellText) ? value : CellText.new(value, :left)
+        end
+        columns = @widths.resolve(grid, flexible: auto_columns) { |cell| preferred_width(cell) }
+        cells = measure_cells(grid, columns)
+        @heights.resolve(cells, header:, repeat_header:)
       end
 
       private
 
-      def measure_rows(values, header, repeat_header)
-        header_row = measure_row(header, @vertical) if header
-        height = @vertical + (header_row ? header_row.height : 0)
-        rows = values.map do |values_for_row|
-          row = measure_row(values_for_row, height)
-          height += row.height
-          row
+      def measure_cells(grid, columns)
+        grid.rows.map do |slots|
+          slots.map { |slot| measure_cell(columns.slice(slot.column, slot.span), slot.cell) }
         end
-        Result.new(rows.freeze, height, header_row, repeat_header, @vertical)
-      end
-
-      def fit_columns(rows, flexible)
-        return self if flexible == true && !rectangular?(rows)
-
-        flexible = @columns.each_index.to_a if flexible == true
-        scaled = distribute_columns(rows, flexible)
-        return self unless scaled
-
-        TableLayout.new(metrics: @metrics, columns: scaled, font_size: @font_size, spacing: [@horizontal, @vertical])
-      end
-
-      def distribute_columns(rows, flexible)
-        widths = @columns.map(&:width)
-        available = widths.values_at(*flexible).sum
-        preferred = preferred_widths(rows).values_at(*flexible)
-        total = preferred.sum
-        return if total > available || preferred.any?(&:zero?)
-
-        flexible.zip(preferred) { |index, width| widths[index] = width * available.fdiv(total) }
-        widths
-      end
-
-      def rectangular?(rows)
-        !rows.empty? && rows.all? { |row| row.size == @columns.size }
-      end
-
-      def preferred_widths(rows)
-        widths = Array.new(@columns.size, 0)
-        rows.each do |row|
-          index = 0
-          row.each do |cell|
-            span = cell.is_a?(CellText) ? cell.colspan : 1
-            widths[index] = [widths[index], preferred_width(cell)].max if span == 1 && index < widths.size
-            index += span
-          end
-        end
-        widths
       end
 
       def preferred_width(value)
-        value = CellText.new(value, :left) unless value.is_a?(CellText)
         insets = cell_insets(value)
         # Measure explicit lines without wrapping or alignment offsets.
         box = TextBox.new(metrics: @metrics, width: Float::MAX, font_size: value.font_size || @font_size,
@@ -177,42 +143,7 @@ module Kumihan
         width + insets[:left] + insets[:right]
       end
 
-      def build_columns(widths)
-        x_offset = @horizontal
-        widths.map do |value|
-          width = column_width(value)
-          column = Column.new(x_offset, width)
-          x_offset += width + @horizontal
-          column
-        end
-      end
-
-      def column_width(value)
-        width = Float(value, exception: false)
-        return width if width&.finite? && width.positive?
-
-        raise Error, "Table column widths must be positive finite lengths"
-      end
-
-      def measure_row(values, offset)
-        cells = measure_cells(values)
-        Row.new(cells.freeze, offset, cells.map(&:height).max, @vertical)
-      end
-
-      def measure_cells(values)
-        spans = values.map { |value| value.is_a?(CellText) ? value.colspan : 1 }
-        raise Error, "Table rows must cover #{@columns.length} columns" unless spans.sum == @columns.length
-
-        column_index = 0
-        values.zip(spans).map do |value, span|
-          columns = @columns.slice(column_index, span)
-          column_index += span
-          measure_cell(columns, value)
-        end
-      end
-
       def measure_cell(columns, value)
-        value = CellText.new(value, :left) unless value.is_a?(CellText)
         width = columns.sum(&:width) + ((columns.size - 1) * @horizontal)
         insets = cell_insets(value)
         text = layout_cell(width - insets[:left] - insets[:right], value)

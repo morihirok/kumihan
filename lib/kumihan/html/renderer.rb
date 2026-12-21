@@ -303,16 +303,7 @@ module Kumihan
       def resolve_columns(table, gaps)
         width = (resolve_length(table.style[:width], @width) || @width) - gaps
         widths = table.column_widths.map { |value| resolve_length(value, width) }
-        distribute_width(widths, width)
-      end
-
-      def distribute_width(widths, width)
-        remaining = width - widths.compact.sum
-        raise Error, "Column widths exceed the available table width" if remaining < -1e-9
-        return widths unless widths.include?(nil)
-
-        fallback = remaining.fdiv(widths.count(nil))
-        widths.map { |width| width || fallback }
+        Layout::ColumnWidthResolver.distribute(widths, width)
       end
 
       def resolve_length(value, base)

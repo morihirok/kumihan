@@ -229,6 +229,17 @@ class KumihanRenderTest < Minitest::Test
     assert_equal 1, pages.join.scan("<0003> Tj").size
   end
 
+  def test_cell_height_reserves_space_without_increasing_text_height
+    html = <<~HTML
+      <table><tr><td style="height:60pt">1</td>
+      <td valign="middle">2</td><td valign="bottom">3</td></tr></table>
+    HTML
+    expected = pdf_page_contents(Kumihan.render(html, font_path:))
+    actual = pdf_page_contents(Kumihan.render("<style>td {height:60pt}</style>#{html}", font_path:))
+
+    assert_equal expected, actual
+  end
+
   def test_css_vertical_align_overrides_cell_attribute
     html = '<table><tr><td>1<br>2</td><td valign="top" style="vertical-align: bottom">3</td></tr></table>'
     expected = html.sub('valign="top" style="vertical-align: bottom"', 'valign="bottom"')

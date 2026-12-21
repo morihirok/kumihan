@@ -109,6 +109,8 @@
 
 ### Fixed
 
+- Respect middle and bottom alignment when a cell sets its own minimum height.
+
 - Compress embedded TrueType programs with Flate.
 - Keep ASCII words together when possible, wrap oversized nowrap spans,
   and paginate table rows too tall for a fresh page.

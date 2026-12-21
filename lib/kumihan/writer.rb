@@ -368,7 +368,7 @@ module Kumihan
         left = x + cell.x_offset
         height = cell.span_height || row.box_height
         draw_cell_box(cell, x: left, y: top - height, height:)
-        offset = (height - cell.height) * { "top" => 0, "middle" => 0.5, "bottom" => 1 }.fetch(cell.valign)
+        offset = (height - cell.intrinsic_height) * { "top" => 0, "middle" => 0.5, "bottom" => 1 }.fetch(cell.valign)
         draw_cell_text(cell, x: left, top: top - offset)
       end
     end

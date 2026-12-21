@@ -68,8 +68,12 @@ module Kumihan
           min_height + insets[:top] + insets[:bottom]
         end
 
+        def intrinsic_height
+          [text_layout.height, text_layout.line_height].max + insets[:top] + insets[:bottom]
+        end
+
         def height
-          [text_layout.height, text_layout.line_height, min_height].max + insets[:top] + insets[:bottom]
+          [intrinsic_height, minimum_space].max
         end
       end
       Row = Data.define(:cells, :y_offset, :box_height, :gap) do

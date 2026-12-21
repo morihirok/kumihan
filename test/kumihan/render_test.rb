@@ -3,6 +3,37 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_partial_css_column_width_is_content_width_on_a_sized_table
+    html = <<~HTML
+      <table style="width:200pt"><tr>
+        <td style="width:25%;padding:4pt;border:1pt solid">1</td><td>2</td></tr></table>
+    HTML
+    outer = html.sub("width:25%", "width:59.5pt;box-sizing:border-box")
+    assert_equal pdf_page_contents(Kumihan.render(outer, font_path:)),
+                 pdf_page_contents(Kumihan.render(html, font_path:))
+  end
+
+  def test_cell_box_sizing_accounts_for_asymmetric_padding_and_borders
+    html = <<~HTML
+      <table><tr><td style="box-sizing:content-box;width:25%;height:24pt;
+        padding:2pt 3pt 4pt 5pt;border-left:1.5pt solid">1</td><td>2</td></tr></table>
+    HTML
+    outer = html.sub("content-box", "border-box").sub("25%", "59.5pt").sub("24pt", "30pt")
+    assert_equal pdf_page_contents(Kumihan.render(outer, width: 200, font_path:)),
+                 pdf_page_contents(Kumihan.render(html, width: 200, font_path:))
+  end
+
+  def test_content_width_uses_resolved_collapsed_edges
+    html = <<~HTML
+      <table style="border-collapse:collapse"><tr>
+        <td style="box-sizing:content-box;width:50pt;padding:0">1</td>
+        <td style="border-left:3pt solid">2</td></tr></table>
+    HTML
+    outer = html.sub("box-sizing:content-box;width:50pt", "width:51.5pt")
+    assert_equal pdf_page_contents(Kumihan.render(outer, font_path:)),
+                 pdf_page_contents(Kumihan.render(html, font_path:))
+  end
+
   def test_spanning_width_reserves_only_the_unassigned_part_of_a_group
     html = <<~HTML
       <table style="border-spacing:2pt">

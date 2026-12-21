@@ -10,6 +10,13 @@ module Kumihan
     # Measure cell contents after column allocation and before row placement.
     class TableLayout
       PADDING = 4
+      def self.insets(value, padding: value.padding)
+        %i[top right bottom left].to_h do |side|
+          width = value.edges.fetch(:"border_#{side}", [value.border || 0]).first
+          [side, value.padding_edges.fetch(:"padding_#{side}", padding) + width]
+        end.freeze
+      end
+
       Column = Data.define(:x_offset, :width)
       # Text and optional per-cell overrides for table measurement.
       class CellText
@@ -154,7 +161,7 @@ module Kumihan
       end
 
       def preferred_width(value)
-        insets = cell_insets(value)
+        insets = TableLayout.insets(value)
         # Measure explicit lines without wrapping or alignment offsets.
         box = TextBox.new(metrics: @metrics, width: Float::MAX, font_size: value.font_size || @font_size,
                           **value.text_style)
@@ -164,7 +171,7 @@ module Kumihan
 
       def measure_cell(columns, value)
         width = columns.sum(&:width) + ((columns.size - 1) * @horizontal)
-        insets = cell_insets(value)
+        insets = TableLayout.insets(value)
         text = layout_cell(width - insets[:left] - insets[:right], value)
         build_cell(columns.first.x_offset, width, text, value, insets)
       end
@@ -172,13 +179,6 @@ module Kumihan
       def build_cell(offset, width, text, value, insets)
         Cell.new(offset, width, text, value.background, insets, value.border, value.border_color,
                  value.edges, value.valign, value.min_height, value.rowspan, nil)
-      end
-
-      def cell_insets(value)
-        %i[top right bottom left].to_h do |side|
-          width = value.edges.fetch(:"border_#{side}", [value.border || 0]).first
-          [side, value.padding_edges.fetch(:"padding_#{side}", value.padding) + width]
-        end.freeze
       end
 
       def layout_cell(width, value)

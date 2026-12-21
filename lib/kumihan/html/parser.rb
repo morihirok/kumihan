@@ -23,7 +23,7 @@ module Kumihan
       MARKUP_TOKEN = /<!--.*?-->|<!\[CDATA\[.*?\]\]>|<(?:"[^"]*"|'[^']*'|[^<>"'])*>/m
       INHERITED_KEYS = StyleResolver::INHERITED_KEYS
       CELL_STYLE_KEYS = [*INHERITED_KEYS, :nowrap, :vertical_align, :height, :width, :background, :padding, :border,
-                         :border_color].freeze
+                         :border_color, :box_sizing].freeze
       CELL_EDGE_KEYS = Css::Declarations::EDGE_KEYS.values.freeze
       CELL_PADDING_KEYS = Css::Declarations::PADDING_KEYS.values.freeze
       PARAGRAPH_STYLE_KEYS = (INHERITED_KEYS + CELL_EDGE_KEYS + CELL_PADDING_KEYS +
@@ -47,7 +47,7 @@ module Kumihan
         end
       end
       Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background, :padding, :border,
-                         :border_color, :edges, :padding_edges, :valign, :text_style, :height, :rowspan)
+                         :border_color, :edges, :padding_edges, :valign, :text_style, :height, :rowspan, :box_sizing)
 
       attr_reader :page_rule, :fixed_overflow
 
@@ -410,16 +410,21 @@ module Kumihan
       end
 
       def build_table(headers, rows, style, columns:, repeat_header:)
-        widths, spans = column_widths(headers + rows, columns, style)
+        cells, style = table_boxes(headers + rows, style)
+        widths, spans = column_widths(cells, columns, style)
+        box = style.slice(:width, :table_layout, :margin_top, :margin_bottom, :border_spacing, *PAGE_BREAK_KEYS)
+        header_rows = cells.shift(headers.length)
+        Table.new(header_rows, cells, widths, box, repeat_header, spans)
+      end
+
+      def table_boxes(rows, style)
         if style[:border_collapse] == "collapse"
-          rows = CollapsedBorders.new(style, @zoom).resolve(headers + rows)
-          headers = rows.shift(headers.length)
+          rows = CollapsedBorders.new(style, @zoom).resolve(rows)
           style = style.except(:border_spacing)
         elsif separate_table?(style)
           style = { border_spacing: [1.5 * @zoom] * 2 }.merge(style)
         end
-        box = style.slice(:width, :table_layout, :margin_top, :margin_bottom, :border_spacing, *PAGE_BREAK_KEYS)
-        Table.new(headers, rows, widths, box, repeat_header, spans)
+        [size_cells(rows, style), style]
       end
 
       def separate_table?(style)
@@ -480,7 +485,9 @@ module Kumihan
                          allowed_attributes: [*STYLE_ATTRIBUTES, "align", "valign", "colspan", "rowspan", "width"])
         raise Error, "Expected <td> or <th> in table row" unless %w[td th].include?(actual_tag)
 
-        build_cell(cell, resolved_cell_style(cell))
+        style = resolved_cell_style(cell)
+        style = style.merge(box_sizing: :attribute) if cell.attributes["width"] && !style[:box_sizing]
+        build_cell(cell, style)
       end
 
       def resolved_cell_style(cell)
@@ -537,12 +544,14 @@ module Kumihan
         Cell.new(block_text(cell, nowrap: style[:nowrap]), *style.values_at(:width, :align, :size, :line_height), span,
                  *style.values_at(:background, :padding, :border, :border_color),
                  style.slice(*CELL_EDGE_KEYS).freeze, style.slice(*CELL_PADDING_KEYS).freeze,
-                 style[:vertical_align] || cell_valign(cell),
+                 cell_valign(cell, style),
                  style.slice(:color, :bold, :letter_spacing, :word_break, :overflow_wrap).freeze, style[:height],
-                 span_length(cell, "rowspan"))
+                 span_length(cell, "rowspan"), style[:box_sizing])
       end
 
-      def cell_valign(cell)
+      def cell_valign(cell, style)
+        return style[:vertical_align] if style[:vertical_align]
+
         vertical_alignment(cell) || vertical_alignment(cell.parent) || (@browser_defaults ? "middle" : "top")
       end
 

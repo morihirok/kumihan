@@ -1,10 +1,43 @@
 # frozen_string_literal: true
 
+require_relative "../layout/table_layout"
+
 module Kumihan
   module Html
     # Resolve column declarations before filling gaps from cell widths.
     class Parser
+      ContentWidth = Data.define(:length, :extra, :implicit)
+
       private
+
+      def size_cells(rows, style)
+        padding = style.key?(:border_spacing) ? Length::UNITS.fetch("px") : Layout::TableLayout::PADDING
+        padding *= @zoom
+        rows.map { |row| row.map { |cell| size_cell(cell, padding, style.key?(:width)) } }
+      end
+
+      def size_cell(cell, padding, sized)
+        return cell unless cell.box_sizing || (sized && cell.width)
+
+        insets = Layout::TableLayout.insets(cell, padding: cell.padding || padding)
+        apply_box_sizing(cell, insets)
+      end
+
+      def apply_box_sizing(cell, insets)
+        sizing = cell.box_sizing
+        if cell.width && [nil, "content-box"].include?(sizing)
+          content_width_cell(cell, insets)
+        elsif sizing == "border-box" && cell.height
+          cell.with(height: [cell.height - insets[:top] - insets[:bottom], 0].max)
+        else
+          cell
+        end
+      end
+
+      def content_width_cell(cell, insets)
+        width = ContentWidth.new(cell.width, insets[:left] + insets[:right], cell.box_sizing.nil?)
+        cell.with(width:)
+      end
 
       def extract_columns(sections)
         sections.shift(sections.take_while { |node| %w[col colgroup].include?(node.name) }.size)

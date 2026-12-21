@@ -151,18 +151,23 @@ class KumihanCssValuesTest < Minitest::Test
     end
   end
 
-  def test_row_border_and_relative_cell_widths
-    html = <<~HTML
+  def relative_width_table
+    <<~HTML
       <table style="width: 80%; line-height: 1.5"><tr style="border-top: 3px double #ccc">
         <td style="width: 62.5%; padding: 2pt 4pt; font-size: 150%">1<br>2</td>
         <td style="border: 0; padding: 0">3</td></tr></table>
     HTML
-    page = render(html, width: 200).first
+  end
+
+  def test_row_border_and_relative_cell_widths
+    page = render(relative_width_table, width: 200).first
 
     assert_equal 2, page.scan("0.8 0.8 0.8 rg").size
     assert_includes page, "18 Tf 76 697.75 Td"
     assert_includes page, "18 Tf 76 670.75 Td"
-    assert_includes page, "12 Tf 172 708 Td"
+    assert_includes page, "12 Tf 180 708 Td"
+    legacy = relative_width_table.sub("width: 62.5%", "width: 62.5%; box-sizing: border-box")
+    assert_includes render(legacy, width: 200).first, "12 Tf 172 708 Td"
   end
 
   def test_invalid_lengths_do_not_produce_invalid_geometry

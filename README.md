@@ -426,8 +426,8 @@ is accepted directly inside `table`, `thead`, `tbody`, or `tfoot`. It preserves
 CSS ancestry and inherited styles without creating a layout box. Nested
 wrappers and non-row content are rejected.
 
-- **Columns:** Set CSS `width` on a single-column `th` or `td`. Width includes
-  padding and explicit borders. Other columns share the remaining space.
+- **Columns:** Set CSS `width` on a single-column `th` or `td`. Other columns
+  share the remaining space.
   A width on a spanning cell is shared by its unspecified columns after
   subtracting specified widths and internal spacing. Narrower spans go first.
   A leading `col` or `colgroup` can specify CSS width or an HTML percentage
@@ -446,7 +446,13 @@ wrappers and non-row content are rejected.
   Overlaps and incomplete rows raise an error.
 - **Percentages:** CSS and HTML widths on `table` are relative to the
   available width. On cells it is relative to the table. CSS width takes precedence.
-- **Height:** CSS `height` sets a minimum content height on cells; padding and borders are additional.
+- **Cell sizing:** On a table with a specified width and unspecified columns,
+  a CSS cell width excludes padding and borders when space permits. Cells
+  with HTML width attributes, fully specified columns and unsized tables
+  retain outer widths. By default,
+  `height` sets a minimum content height. Set `box-sizing: content-box`
+  to exclude padding and borders from both dimensions, or `border-box`
+  to include them in both.
 - **Separate borders:** Use `border-collapse: separate` or `border-spacing`
   to space cells without an implicit grid. One length sets both gaps; two
   set horizontal then vertical gaps. This is the default in browser mode

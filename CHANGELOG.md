@@ -2,6 +2,9 @@
 
 ### Changed
 
+- Treat partial CSS cell widths on sized tables as content widths when space
+  permits. Set `box-sizing: border-box` for the previous outer width.
+
 - Place an absolute right child below its sibling when top is omitted.
   Add `top: 0` to retain the previous top-right alignment.
 
@@ -18,6 +21,8 @@
 - Center HTML header cells by default while respecting inherited and explicit alignment.
 
 ### Added
+
+- Support explicit `box-sizing` on table cells, including shared border widths.
 
 - Honor `white-space: nowrap` on cells with the same safety wrapping as inline spans.
 

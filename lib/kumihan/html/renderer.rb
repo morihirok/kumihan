@@ -331,14 +331,29 @@ module Kumihan
 
       def resolve_columns(table, gaps, gap)
         width = (resolve_length(table.style[:width], @width) || @width) - gaps
-        widths = table.column_widths.map { |value| resolve_length(value, width) }
+        widths = column_hints(table.column_widths, width)
         reserve_spans(table.span_widths, widths, width, gap)
         [widths, width]
       end
 
+      def column_hints(hints, width)
+        partial = hints.include?(nil)
+        widths = hints.map { |hint| resolve_cell_width(hint, width, partial) }
+        return widths unless partial && widths.compact.sum >= width
+
+        hints.map { |hint| resolve_cell_width(hint, width, false) }
+      end
+
+      def resolve_cell_width(value, width, partial)
+        return resolve_length(value, width) unless value.is_a?(Parser::ContentWidth)
+
+        extra = value.implicit && !partial ? 0 : value.extra
+        resolve_length(value.length, width) + extra
+      end
+
       def reserve_spans(spans, widths, width, gap)
         spans.sort_by(&:span).each do |slot|
-          target = resolve_length(slot.cell.width, width) - ((slot.span - 1) * gap)
+          target = resolve_cell_width(slot.cell.width, width, widths.include?(nil)) - ((slot.span - 1) * gap)
           Layout::ColumnWidthResolver.reserve_span(widths, slot.column, slot.span, target)
         end
       end

@@ -19,6 +19,9 @@
 
 ### Added
 
+- Support column widths via `colgroup` and `col`, including `span`, and
+  explicit `table-layout: fixed` and `auto`.
+
 - Support `rowspan` with optional `colspan` and keep connected rows together
   across page breaks.
 

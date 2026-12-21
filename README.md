@@ -425,6 +425,12 @@ wrappers and non-row content are rejected.
 
 - **Columns:** Set CSS `width` on a single-column `th` or `td`. Width includes
   padding and explicit borders. Other columns share the remaining space.
+  A leading `col` or `colgroup` can specify CSS width or an HTML percentage
+  width. Column widths take priority over cell widths. Use `span` to repeat
+  a column, or nest columns inside a group without `span`.
+  With `table-layout: fixed`, only the first row supplies cell widths.
+  With `table-layout: auto`, unspecified columns share space by content
+  width when their unwrapped lines fit, otherwise equally.
   With `@page`, tables without column widths or spanning cells distribute
   space proportionally to each column's widest line (including padding
   and borders) when all columns fit without wrapping.

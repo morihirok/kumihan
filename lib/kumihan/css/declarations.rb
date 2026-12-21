@@ -12,6 +12,7 @@ module Kumihan
 
       KEYWORDS = { "float" => %w[left right], "position" => %w[relative absolute],
                    "text-transform" => %w[none uppercase lowercase],
+                   "table-layout" => %w[fixed auto],
                    "border-collapse" => %w[collapse separate],
                    "vertical-align" => %w[top middle bottom],
                    "box-sizing" => %w[border-box content-box], "right" => %w[0 0px 0pt],

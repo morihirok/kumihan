@@ -3,6 +3,37 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_fixed_layout_prefers_columns_then_first_row
+    table = parser.parse(<<~HTML).first
+      <table style="table-layout:fixed">
+        <colgroup style="width:40pt"><col><col style="width:50pt"></colgroup>
+        <col span="2">
+        <tr><td style="width:60pt">A</td><td>B</td><td style="width:70pt">C</td><td>D</td></tr>
+        <tr><td colspan="3">E</td><td style="width:80pt">F</td></tr>
+      </table>
+    HTML
+
+    assert_equal [40, 50, 70, nil], table.column_widths
+    assert_equal "fixed", table.style[:table_layout]
+  end
+
+  def test_auto_layout_accepts_percentage_column_groups
+    table = parser.parse(<<~HTML).first
+      <table style="table-layout:auto"><colgroup span="2" width="25%"></colgroup>
+        <tr><td>A</td><td>B</td><td>C</td></tr></table>
+    HTML
+
+    assert_equal "auto", table.style[:table_layout]
+    assert_equal([50, 50, nil], table.column_widths.map { |width| width&.points(200) })
+  end
+
+  def test_rejects_invalid_column_declarations
+    ['<col span="0">', '<col span="2">', '<colgroup span="1"><col></colgroup>', "<colgroup><td/></colgroup>"]
+      .each do |columns|
+        assert_raises(Kumihan::Error) { parser.parse("<table>#{columns}<tr><td>A</td></tr></table>") }
+      end
+  end
+
   def test_rowspan_cannot_cross_sections_or_extend_past_the_last_row
     first = '<tr><td rowspan="2">A</td><td>B</td></tr>'
     last = "<tr><td>C</td></tr>"

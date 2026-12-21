@@ -2,6 +2,7 @@
 
 require "rexml/document"
 require_relative "row_parser"
+require_relative "table_columns"
 require_relative "collapsed_borders"
 require_relative "print_body"
 require_relative "style_resolver"
@@ -168,7 +169,7 @@ module Kumihan
       def normalize_void_elements(source)
         # Scan whole tokens so markup-like text in comments, CDATA, or attributes stays untouched.
         source.gsub(MARKUP_TOKEN) do |token|
-          if token.match?(/\A<(?:br|meta|img|hr)(?=[\s>])/) && !token.end_with?("/>")
+          if token.match?(/\A<(?:br|meta|img|hr|col)(?=[\s>])/) && !token.end_with?("/>")
             "#{token.delete_suffix(">")}/>"
           else
             token
@@ -344,12 +345,17 @@ module Kumihan
 
       def parse_table(element)
         sections = table_children(element)
+        columns = extract_columns(sections)
         section = sections.shift if sections.first&.name == "thead"
         rows, footer = table_row_groups(sections)
         headers = section ? parse_header(section) : [implicit_header(rows)].compact
         rows = parse_body_rows(rows, footer)
-        repeat_header = !section || @resolver.resolve(section)[:display] != "table-row-group"
-        build_table(headers, rows, table_style(element), repeat_header:)
+        repeat_header = repeat_header?(section)
+        build_table(headers, rows, table_style(element), columns:, repeat_header:)
+      end
+
+      def repeat_header?(section)
+        !section || @resolver.resolve(section)[:display] != "table-row-group"
       end
 
       # Flatten only the row list so selectors still see the original ancestors.
@@ -393,14 +399,14 @@ module Kumihan
 
       def table_style(element)
         style = @resolver.resolve(element, presentation: percentage_width(element))
-        allowed = [*PAGE_BREAK_KEYS, *INHERITED_KEYS, :width, :border_collapse, :border_spacing, :margin_top,
-                   :margin_bottom]
+        allowed = [*PAGE_BREAK_KEYS, *INHERITED_KEYS, :width, :table_layout, :border_collapse, :border_spacing,
+                   :margin_top, :margin_bottom]
         allowed.concat(CELL_EDGE_KEYS, [:border_radius]) if style[:border_collapse] == "collapse"
         @policy.filter(style, allowed, "table").except(*INHERITED_KEYS)
       end
 
-      def build_table(headers, rows, style, repeat_header:)
-        widths = column_widths(headers + rows)
+      def build_table(headers, rows, style, columns:, repeat_header:)
+        widths = column_widths(headers + rows, columns, style)
         if style[:border_collapse] == "collapse"
           rows = CollapsedBorders.new(style, @policy, @zoom).resolve(headers + rows)
           headers = rows.shift(headers.length)
@@ -408,29 +414,12 @@ module Kumihan
         elsif separate_table?(style)
           style = { border_spacing: [1.5 * @zoom] * 2 }.merge(style)
         end
-        box = style.slice(:width, :margin_top, :margin_bottom, :border_spacing, *PAGE_BREAK_KEYS)
+        box = style.slice(:width, :table_layout, :margin_top, :margin_bottom, :border_spacing, *PAGE_BREAK_KEYS)
         Table.new(headers, rows, widths, box, repeat_header)
       end
 
       def separate_table?(style)
         @browser_defaults || style[:border_collapse] == "separate" || style.key?(:border_spacing)
-      end
-
-      def column_widths(rows)
-        message = "HTML table rows must cover the same nonzero number of columns"
-        grid = Layout::TableGrid.new(rows, error_message: message)
-        widths = Array.new(grid.column_count)
-        grid.rows.each do |row|
-          row.each { |placement| record_width(widths, placement.column, placement.cell.width) }
-        end
-        widths
-      end
-
-      def record_width(widths, column, width)
-        return unless width
-        raise Error, "Conflicting CSS widths in the same table column" if widths[column] && !widths[column].eql?(width)
-
-        widths[column] = width
       end
 
       def parse_header(section)

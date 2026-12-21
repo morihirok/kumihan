@@ -251,14 +251,22 @@ module Kumihan
         separate = table.style.key?(:border_spacing)
         rows = table.rows.map { |row| table_cells(row, size, separate) }
         headers = table.headers.map { |row| table_cells(row, size, separate) }
-        auto_columns = flexible_columns(table.column_widths)
+        auto_columns = flexible_columns(table)
         @writer.measure_table(rows, columns:, size:, headers:, auto_columns:, spacing:,
                                     repeat_header: table.repeat_header)
       end
 
-      def flexible_columns(widths)
-        return @page_rule && widths.all?(&:nil?) unless @browser_defaults
+      def flexible_columns(table)
+        layout = table.style[:table_layout]
+        return false if layout == "fixed"
 
+        widths = table.column_widths
+        return @page_rule && widths.all?(&:nil?) unless @browser_defaults || layout
+
+        unspecified_columns(widths)
+      end
+
+      def unspecified_columns(widths)
         indices = widths.each_index.select { |index| widths[index].nil? }
         indices if indices.size > 1
       end

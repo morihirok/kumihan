@@ -241,26 +241,26 @@ module Kumihan
       def draw_table(table, x:, y:, size:)
         spacing = table.style.fetch(:border_spacing, [0, 0])
         gaps = spacing.first * (table.column_widths.size + 1)
-        columns = resolve_columns(table, gaps)
+        widths, available = resolve_columns(table, gaps, spacing.first)
+        columns = Layout::ColumnWidthResolver.distribute(widths, available)
         validate_page_width(x, columns.sum + gaps, "HTML table")
-        layout = measure_table(table, size, columns, spacing)
+        layout = measure_table(table, size, columns, spacing, widths)
         @writer.draw_table(layout, x:, y:)
       end
 
-      def measure_table(table, size, columns, spacing)
+      def measure_table(table, size, columns, spacing, widths)
+        auto_columns = flexible_columns(table, widths)
         separate = table.style.key?(:border_spacing)
         rows = table.rows.map { |row| table_cells(row, size, separate) }
         headers = table.headers.map { |row| table_cells(row, size, separate) }
-        auto_columns = flexible_columns(table)
         @writer.measure_table(rows, columns:, size:, headers:, auto_columns:, spacing:,
                                     repeat_header: table.repeat_header)
       end
 
-      def flexible_columns(table)
+      def flexible_columns(table, widths)
         layout = table.style[:table_layout]
         return false if layout == "fixed"
 
-        widths = table.column_widths
         return @page_rule && widths.all?(&:nil?) unless @browser_defaults || layout
 
         unspecified_columns(widths)
@@ -329,10 +329,18 @@ module Kumihan
         [size, (size * 1.2 / pixel).round * pixel].max
       end
 
-      def resolve_columns(table, gaps)
+      def resolve_columns(table, gaps, gap)
         width = (resolve_length(table.style[:width], @width) || @width) - gaps
         widths = table.column_widths.map { |value| resolve_length(value, width) }
-        Layout::ColumnWidthResolver.distribute(widths, width)
+        reserve_spans(table.span_widths, widths, width, gap)
+        [widths, width]
+      end
+
+      def reserve_spans(spans, widths, width, gap)
+        spans.sort_by(&:span).each do |slot|
+          target = resolve_length(slot.cell.width, width) - ((slot.span - 1) * gap)
+          Layout::ColumnWidthResolver.reserve_span(widths, slot.column, slot.span, target)
+        end
       end
 
       def resolve_length(value, base)

@@ -428,6 +428,8 @@ wrappers and non-row content are rejected.
 
 - **Columns:** Set CSS `width` on a single-column `th` or `td`. Width includes
   padding and explicit borders. Other columns share the remaining space.
+  A width on a spanning cell is shared by its unspecified columns after
+  subtracting specified widths and internal spacing. Narrower spans go first.
   A leading `col` or `colgroup` can specify CSS width or an HTML percentage
   width. Column widths take priority over cell widths. Use `span` to repeat
   a column, or nest columns inside a group without `span`.

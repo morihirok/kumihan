@@ -3,6 +3,28 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_spanning_width_reserves_only_the_unassigned_part_of_a_group
+    html = <<~HTML
+      <table style="border-spacing:2pt">
+        <tr><td colspan="2" style="width:90pt">1</td><td>2</td></tr>
+        <tr><td style="width:30pt">1</td><td>2</td><td>3</td></tr>
+      </table>
+    HTML
+    expected = html.sub(' style="width:90pt"', "").sub("<td>2</td><td>3", '<td style="width:58pt">2</td><td>3')
+    assert_equal pdf_page_contents(Kumihan.render(expected, font_path:)),
+                 pdf_page_contents(Kumihan.render(html, font_path:))
+  end
+
+  def test_later_span_does_not_shrink_a_column_with_the_same_width
+    html = <<~HTML
+      <table><tr><td style="width:30%">1</td><td>2</td><td>3</td></tr>
+        <tr><td colspan="2" style="width:30%">1</td><td>2</td></tr></table>
+    HTML
+    expected = html.sub('colspan="2" style="width:30%"', 'colspan="2"')
+    assert_equal pdf_page_contents(Kumihan.render(expected, font_path:)),
+                 pdf_page_contents(Kumihan.render(html, font_path:))
+  end
+
   def test_joined_rows_move_as_a_unit_without_repeating_content
     html = <<~HTML
       <table><tr><td colspan="3">1</td></tr>

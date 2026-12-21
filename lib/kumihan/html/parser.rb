@@ -41,7 +41,7 @@ module Kumihan
       INLINE_SPACE = /[ \t\r\f]/
       PAGE_BREAK_KEYS = %i[page_break_before page_break_after avoid_break].freeze
       Relative = Css::Declarations::Relative
-      Table = Data.define(:headers, :rows, :column_widths, :style, :repeat_header) do
+      Table = Data.define(:headers, :rows, :column_widths, :style, :repeat_header, :span_widths) do
         def header
           headers.first
         end
@@ -410,7 +410,7 @@ module Kumihan
       end
 
       def build_table(headers, rows, style, columns:, repeat_header:)
-        widths = column_widths(headers + rows, columns, style)
+        widths, spans = column_widths(headers + rows, columns, style)
         if style[:border_collapse] == "collapse"
           rows = CollapsedBorders.new(style, @zoom).resolve(headers + rows)
           headers = rows.shift(headers.length)
@@ -419,7 +419,7 @@ module Kumihan
           style = { border_spacing: [1.5 * @zoom] * 2 }.merge(style)
         end
         box = style.slice(:width, :table_layout, :margin_top, :margin_bottom, :border_spacing, *PAGE_BREAK_KEYS)
-        Table.new(headers, rows, widths, box, repeat_header)
+        Table.new(headers, rows, widths, box, repeat_header, spans)
       end
 
       def separate_table?(style)
@@ -532,7 +532,7 @@ module Kumihan
       end
 
       def build_cell(cell, style)
-        span = cell_span(cell, style)
+        span = span_length(cell, "colspan")
 
         Cell.new(block_text(cell), *style.values_at(:width, :align, :size, :line_height), span,
                  *style.values_at(:background, :padding, :border, :border_color),
@@ -540,13 +540,6 @@ module Kumihan
                  style[:vertical_align] || cell_valign(cell),
                  style.slice(:color, :bold, :letter_spacing, :word_break, :overflow_wrap).freeze, style[:height],
                  span_length(cell, "rowspan"))
-      end
-
-      def cell_span(cell, style)
-        span = span_length(cell, "colspan")
-        raise Error, "Set width on single-column cells" if span > 1 && style.key?(:width)
-
-        span
       end
 
       def cell_valign(cell)

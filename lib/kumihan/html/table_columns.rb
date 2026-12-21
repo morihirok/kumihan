@@ -16,15 +16,19 @@ module Kumihan
         declared = []
         columns.each { |node| append_columns(declared, node, grid.column_count) }
         source = style[:table_layout] == "fixed" ? grid.rows.take(1) : grid.rows
-        merge_widths(source, declared, grid.column_count)
+        collect_widths(source, declared, grid.column_count)
+      end
+
+      def collect_widths(source, declared, count)
+        slots = source.flatten(1).select { |slot| slot.cell.width }
+        singles, spans = slots.partition { |slot| slot.span == 1 }
+        [merge_widths(singles, declared, count), spans]
       end
 
       def merge_widths(source, declared, count)
         widths = Array.new(count)
-        source.each do |row|
-          row.each do |slot|
-            record_width(widths, slot.column, slot.cell.width) unless declared[slot.column]
-          end
+        source.each do |slot|
+          record_width(widths, slot.column, slot.cell.width) unless declared[slot.column]
         end
         widths.each_index.map { |index| declared[index] || widths[index] }
       end
@@ -60,7 +64,6 @@ module Kumihan
       end
 
       def record_width(widths, column, width)
-        return unless width
         raise Error, "Conflicting CSS widths in the same table column" if widths[column] && !widths[column].eql?(width)
 
         widths[column] = width

@@ -4,6 +4,15 @@ module Kumihan
   module Layout
     # Allocate unspecified widths first, then fit eligible columns to unwrapped content.
     class ColumnWidthResolver
+      def self.reserve_span(widths, start, span, target)
+        group = widths.slice(start, span)
+        remaining = target - group.compact.sum
+        return unless remaining.positive? && group.include?(nil)
+
+        share = remaining.fdiv(group.count(nil))
+        widths[start, span] = group.map { |width| width || share }
+      end
+
       def self.distribute(widths, width)
         remaining = width - widths.compact.sum
         raise Error, "Column widths exceed the available table width" if remaining < -1e-9

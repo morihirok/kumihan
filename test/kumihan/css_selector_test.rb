@@ -3,6 +3,19 @@
 require "test_helper"
 
 class KumihanCssSelectorTest < Minitest::Test
+  def test_first_child_matches_first_element_and_counts_as_a_class
+    css = "tbody > tr:first-child td {padding-top:5pt} table tbody tr td {padding-top:1pt}"
+    table = parse(<<~HTML, css:).first
+      <table><tbody>
+        <!-- note -->
+        <tr><td>A</td><td>B</td></tr>
+        <tr><td>C</td><td>D</td></tr>
+      </tbody></table>
+    HTML
+    padding = table.rows.flatten.map { |cell| cell.padding_edges[:padding_top] }
+    assert_equal [5, 5, 1, 1], padding
+  end
+
   def test_external_stylesheet_precedes_embedded_rules_and_respects_specificity
     css = ".notice { text-align: right } p { font-size: 12pt; color: #ccc !important }"
     html = %(<style>p { text-align: left; font-size: 15pt }</style><p class="notice" style="color: #000">A</p>)

@@ -63,8 +63,13 @@ module Kumihan
       def selector(element)
         return unless element.is_a?(REXML::Element) && !element.is_a?(REXML::Document) && element.name != "fragment"
 
-        @selectors[element] ||= Css::Selector::Element.new(
-          element.name, element.attributes["id"], element.attributes["class"].to_s.split, selector(element.parent)
+        @selectors[element] ||= build_selector(element)
+      end
+
+      def build_selector(element)
+        Css::Selector::Element.new(
+          element.name, element.attributes["id"], element.attributes["class"].to_s.split, selector(element.parent),
+          element.parent.elements[1].equal?(element)
         )
       end
     end

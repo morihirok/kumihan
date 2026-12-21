@@ -133,7 +133,7 @@ module Kumihan
 
       def parse_selectors(header)
         selector_list(header).filter_map do |source|
-          if source.include?(":")
+          if source.match?(/:(?!first-child(?:\s|>|\z))/)
             @policy.unsupported("Unsupported CSS pseudo-selector: #{source.strip}")
             next
           end

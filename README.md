@@ -276,7 +276,7 @@ blocks (`@media screen` or `@media only screen`, optionally with simple
 
 Use `:ignore` to skip the same declarations silently. The CLI accepts
 `--unsupported-css raise`, `--unsupported-css warn`, or `--unsupported-css ignore`
-with `--html`. In relaxed modes, pseudo-classes and pseudo-elements are skipped
+with `--html`. In relaxed modes, unsupported pseudo-classes and pseudo-elements are skipped
 without dropping other selectors in the same list. Malformed CSS, unsupported
 combinators, HTML errors and layout failures still raise errors.
 
@@ -311,11 +311,13 @@ to strict mode to catch unexpected stylesheet changes.
 
 Use tags, classes, IDs, or a combination of them. Separate selectors with
 commas to share a rule. A space matches descendants; `>` matches only
-direct children.
+direct children. A trailing `:first-child` on a selector component matches
+the first element among its siblings and counts as a class for specificity.
 
 ```css
 .report .amount, #total { text-align: right }
 table > tbody > tr > td.item.wide { font-size: 14pt }
+tfoot tr:first-child td { border-top: 1px solid black }
 ```
 
 For each property, `!important` beats a normal declaration. Within the same

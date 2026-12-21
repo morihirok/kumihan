@@ -13,8 +13,11 @@ CORPUS = os.getenv("CORPUS", "core")
 if CORPUS == "expanded":
     from expanded import expanded_cases as cases
     ROOT = ROOT / "phase9"
+elif CORPUS == "tables":
+    from tables import table_cases as cases, measure_edges
+    ROOT = ROOT / "phase11"
 elif CORPUS != "core":
-    sys.exit("CORPUS must be core or expanded")
+    sys.exit("CORPUS must be core, expanded or tables")
 FONT = Path(os.getenv("FONT", "tmp/ZenKakuGothicNew-Regular.ttf"))
 ENGINES = ("chromium", "wkhtmltopdf")
 
@@ -66,8 +69,9 @@ def current_reference():
     manifest = ROOT / "reference.json"
     if not manifest.exists() or load(manifest)["inputs"] != inputs() or load(manifest)["files"] != fingerprints():
         sys.exit("Missing or changed reference inputs: run compatibility:reference")
+    extra = Path("benchmark/tables.py").read_bytes() if CORPUS == "tables" else b""
     return digest(manifest.read_bytes() + Path("benchmark/compare.py").read_bytes() +
-                  Path("benchmark/render.rb").read_bytes())
+                  Path("benchmark/render.rb").read_bytes() + extra)
 
 
 def run(folder, selected):
@@ -91,6 +95,9 @@ def run(folder, selected):
             rows[name] = compare(ref, actual)
             if engine == "chromium":
                 checks[name] = assess(selected[name], ref, actual)
+                if CORPUS == "tables":
+                    checks[name]["edge_p95_pt"] = None if name in errors else measure_edges(
+                        selected[name], ROOT / engine / f"{name}.pdf", output / f"{name}.pdf")
             if name in errors:
                 rows[name]["error"] = errors[name]
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
@@ -178,7 +185,7 @@ def status(data):
     raw = data["summary"][primary]
     checks = data["audit_summary"]
     print("Primary:", primary, data["versions"][primary])
-    if CORPUS == "expanded":
+    if CORPUS in ("expanded", "tables"):
         print("Category total errors page_mismatch incomplete_position over_limit")
         for counts in category_counts(data["engines"][primary], data["audit"], goals["max_case_p95_pt"]):
             print(*counts)
@@ -190,6 +197,11 @@ def status(data):
                          unresolved=bool(checks[pending]))
         print(key, checks[key], "target", goals[key], result)
     print("Position coverage:", checks["compared_chars"], "/", raw["reference_chars"])
+    if CORPUS == "tables":
+        edges = [r["edge_p95_pt"] for r in data["audit"].values()]
+        print("Cell edges: unmeasured", edges.count(None), "over 3 pt (diagnostic)",
+              sum(v is not None and v > 3 for v in edges),
+              "max case p95", max((v for v in edges if v is not None), default=None))
     over = {name: row["p95_pt"] for name, row in data["audit"].items()
             if row["p95_pt"] is not None and row["p95_pt"] > goals["max_case_p95_pt"]}
     print("Over position limit (pt):", over)

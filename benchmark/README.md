@@ -113,3 +113,35 @@ In the category breakdown, errors are counted separately. Other columns
 cover rendered outputs only and may overlap: e.g. a partial match can already
 exceed the position limit. Overall rates still include failures. Review
 repeated headers and extraction order before diagnosing missing body text.
+
+## Table comparison (Phase 11)
+
+Use `CORPUS=tables` for a separate 100-case series in
+`tmp/compatibility/phase11/`. Run the following from the repository root:
+
+```sh
+# Only for the first reference generation in a prepared lab:
+CORPUS=tables bundle exec rake compatibility:reference
+CORPUS=tables bundle exec rake compatibility:run
+CORPUS=tables bundle exec rake compatibility:status
+CORPUS=tables bundle exec rake compatibility:report
+CORPUS=tables BASE=initial bundle exec rake compatibility:diff
+```
+
+Twenty families vary text, dimensions or record counts across five inputs.
+They include unsupported markup deliberately. The existing report-mode driver
+and fixed browser reset remain in use; explicit table-layout rules override
+the browser reset. This suite is not a browser-mode or application benchmark.
+The `partial` family applies width to both a single cell and a spanning cell.
+Keep failures in the denominator; never combine this series with core or expanded.
+
+For Chromium only, each source cell has a distinct background color. Match
+painted rectangles by page and color, including repeated headers. For each
+matched cell take the largest absolute difference of its four edges, then
+the nearest-rank p95 per case. This measures painted fills, not stroke
+centers or DOM dimensions. Missing, duplicate or mismatched rectangles
+leave the case unmeasured. The 3 pt threshold is diagnostic only.
+Inspect the gallery for clipping, misplaced content, extra internal rules,
+overlaps, images and split rows. Neither a matching fill nor an unchanged
+error certifies correct rendering. Keep the existing text and pagination
+gates and review requirements.

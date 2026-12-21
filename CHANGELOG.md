@@ -19,6 +19,8 @@
 
 ### Added
 
+- Share collapsed borders across unequal column and row spans.
+
 - Support column widths via `colgroup` and `col`, including `span`, and
   explicit `table-layout: fixed` and `auto`.
 

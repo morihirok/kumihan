@@ -157,6 +157,21 @@ class KumihanHtmlParserTest < Minitest::Test
     </table>
   HTML
 
+  MERGED_TABLE = <<~HTML
+    <table style="border-collapse:collapse">
+      <tr><td rowspan="2" colspan="2">A</td><td style="border-left:3pt solid">B</td></tr>
+      <tr><td>C</td></tr>
+      <tr><td>D</td><td style="border-top:1.5pt solid">E</td><td>F</td></tr>
+    </table>
+  HTML
+
+  def test_collapsed_spans_share_the_strongest_adjacent_edge_only_once
+    block, upper, lower, left, middle, right = merged_edges
+    assert_equal [1.5, 1.5, 1.5], [block[:border_right], upper[:border_left], lower[:border_left]].map(&:first)
+    assert_equal [0.75, 0.75, 0.75], [block[:border_bottom], left[:border_top], middle[:border_top]].map(&:first)
+    assert_equal 0, right[:border_top].first
+  end
+
   def test_collapsed_cells_share_the_winning_border
     left, right, below = parser.parse(COLLAPSED_TABLE).first.rows.flatten.map(&:edges)
     assert_equal [1.5, 1.5, 1.5], left.values_at(:border_left, :border_right, :border_bottom).map(&:first)
@@ -499,6 +514,10 @@ class KumihanHtmlParserTest < Minitest::Test
   end
 
   private
+
+  def merged_edges
+    parser.parse(MERGED_TABLE).first.rows.flatten.map(&:edges)
+  end
 
   def parser
     Kumihan::Html::Parser.new

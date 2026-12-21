@@ -408,7 +408,7 @@ module Kumihan
       def build_table(headers, rows, style, columns:, repeat_header:)
         widths = column_widths(headers + rows, columns, style)
         if style[:border_collapse] == "collapse"
-          rows = CollapsedBorders.new(style, @policy, @zoom).resolve(headers + rows)
+          rows = CollapsedBorders.new(style, @zoom).resolve(headers + rows)
           headers = rows.shift(headers.length)
           style = style.except(:border_spacing)
         elsif separate_table?(style)

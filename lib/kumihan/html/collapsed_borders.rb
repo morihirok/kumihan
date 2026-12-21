@@ -7,29 +7,52 @@ module Kumihan
     class CollapsedBorders
       SIDES = %i[border_top border_right border_bottom border_left].freeze
 
-      def initialize(style, policy, zoom)
+      def initialize(style, zoom)
         @padding = Length::UNITS.fetch("px") * zoom
         @style = style
-        @policy = policy
+      end
+
+      Segment = Data.define(:start, :finish, :edges, :side) do
+        def stroke
+          edges.fetch(side)
+        end
       end
 
       def resolve(rows)
-        unless matching_spans?(rows)
-          @policy.unsupported("Collapsed borders require matching column spans across rows")
-          return rows
-        end
-
-        grid = rows.map { |row| row.map { |cell| borders(cell) } }
-        grid.each { |row| join(row, :border_left, :border_right) }
-        grid.transpose.each { |column| join(column, :border_top, :border_bottom) }
-        rows.zip(grid).map { |row, edges| apply(row, edges) }
+        edges = resolve_edges(rows)
+        rows.zip(edges).map { |row, sides| apply(row, sides) }
       end
 
       private
 
-      def matching_spans?(rows)
-        spans = rows.first.map(&:colspan)
-        rows.all? { |row| row.map(&:colspan) == spans }
+      def resolve_edges(rows)
+        lines = Hash.new { |hash, key| hash[key] = [] }
+        grid = Layout::TableGrid.new(rows)
+        edges = grid.rows.each_with_index.map do |row, index|
+          row.map { |slot| register(lines, slot, index) }
+        end
+        lines.each_value { |line| join(line) }
+        edges
+      end
+
+      def register(lines, slot, top)
+        left = slot.column
+        right = left + slot.span
+        bottom = top + slot.cell.rowspan
+        edges = borders(slot.cell)
+        register_sides(lines, edges, left...right, top...bottom)
+        edges
+      end
+
+      def register_sides(lines, edges, columns, rows)
+        left = columns.begin
+        right = columns.end
+        top = rows.begin
+        bottom = rows.end
+        lines[[:x, left]] << Segment.new(top, bottom, edges, :border_left)
+        lines[[:x, right]] << Segment.new(top, bottom, edges, :border_right)
+        lines[[:y, top]] << Segment.new(left, right, edges, :border_top)
+        lines[[:y, bottom]] << Segment.new(left, right, edges, :border_bottom)
       end
 
       def borders(cell)
@@ -39,20 +62,30 @@ module Kumihan
         end
       end
 
-      def join(line, start, finish)
-        perimeter(line.first, start)
-        perimeter(line.last, finish)
-        line.each_cons(2) do |before, after|
-          before[finish] = after[start] = shared_edge(before[finish], after[start])
+      # One stroke per cell side: split the line only at common endpoints.
+      def join(line)
+        finish = 0
+        groups = line.sort_by(&:start).slice_before do |segment|
+          separate = segment.start >= finish
+          finish = [finish, segment.finish].max
+          separate
         end
+        groups.each { |group| resolve_group(group) }
       end
 
-      def perimeter(cell, side)
-        cell[side] = winner(cell[side], @style[side])
+      def resolve_group(group)
+        if group.one?
+          segment = group.first
+          segment.edges[segment.side] = winner(segment.stroke, @style[segment.side])
+          return
+        end
+
+        shared = shared_edge(group)
+        group.each { |segment| segment.edges[segment.side] = shared }
       end
 
-      def shared_edge(first, second)
-        width, pattern, color = winner(first, second)
+      def shared_edge(group)
+        width, pattern, color = group.map(&:stroke).reduce { |first, second| winner(first, second) }
         [width.fdiv(2), pattern, color].freeze
       end
 

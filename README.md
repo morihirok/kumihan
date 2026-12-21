@@ -457,8 +457,9 @@ wrappers and non-row content are rejected.
   Individual edges such as `border-bottom: 3pt double #ccc` override the
   uniform border when declared later. Borders on `tr` apply to its cells
   unless the cell specifies its own edge.
-- **Shared borders:** Set `border-collapse: collapse` on tables with matching
-  column spans across rows. Cells then default to 1px padding and no border.
+- **Shared borders:** Set `border-collapse: collapse` on tables, including
+  merged cells. Across a merged side, the strongest stroke applies to the
+  entire connected edge. Cells then default to 1px padding and no border.
   Adjacent cells share the wider stroke; double wins a tie over solid.
   Table borders apply to the perimeter. A single-length `border-radius`
   has no effect in this mode. Zero-width borders can use `transparent`.

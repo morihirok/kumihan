@@ -14,14 +14,13 @@ module Kumihan
       # Text and optional per-cell overrides for table measurement.
       class CellText
         attr_reader :text, :align, :font_size, :line_height, :colspan, :background, :padding, :border, :border_color,
-                    :edges, :padding_edges, :valign, :text_style, :min_height
+                    :edges, :padding_edges, :valign, :text_style, :min_height, :rowspan
 
-        def initialize(text, align, colspan: 1, **style)
-          raise Error, "colspan must be a positive integer" unless colspan.is_a?(Integer) && colspan.positive?
-
+        def initialize(text, align, colspan: 1, rowspan: 1, **style)
           @text = text
           @align = align
-          @colspan = colspan
+          @colspan = positive_span(colspan, "colspan")
+          @rowspan = positive_span(rowspan, "rowspan")
           @min_height = nonnegative_points(style.delete(:height) || 0)
           @valign = style.delete(:valign) || "top"
           @text_style = style.delete(:text_style) || {}
@@ -30,6 +29,12 @@ module Kumihan
         end
 
         private
+
+        def positive_span(value, name)
+          return value if value.is_a?(Integer) && value.positive?
+
+          raise Error, "#{name} must be a positive integer"
+        end
 
         def initialize_style(font_size: nil, line_height: nil, background: nil, **box_style)
           @font_size = font_size
@@ -58,7 +63,7 @@ module Kumihan
         end
       end
       Cell = Data.define(:x_offset, :width, :text_layout, :background, :insets, :border, :border_color, :edges,
-                         :valign, :min_height) do
+                         :valign, :min_height, :rowspan, :span_height) do
         def minimum_space
           min_height + insets[:top] + insets[:bottom]
         end
@@ -162,7 +167,7 @@ module Kumihan
 
       def build_cell(offset, width, text, value, insets)
         Cell.new(offset, width, text, value.background, insets, value.border, value.border_color,
-                 value.edges, value.valign, value.min_height)
+                 value.edges, value.valign, value.min_height, value.rowspan, nil)
       end
 
       def cell_insets(value)

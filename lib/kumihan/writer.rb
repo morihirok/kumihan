@@ -366,8 +366,9 @@ module Kumihan
     def draw_table_row(row, x:, top:)
       row.cells.each do |cell|
         left = x + cell.x_offset
-        draw_cell_box(cell, x: left, y: top - row.box_height, height: row.box_height)
-        offset = (row.box_height - cell.height) * { "top" => 0, "middle" => 0.5, "bottom" => 1 }.fetch(cell.valign)
+        height = cell.span_height || row.box_height
+        draw_cell_box(cell, x: left, y: top - height, height:)
+        offset = (height - cell.height) * { "top" => 0, "middle" => 0.5, "bottom" => 1 }.fetch(cell.valign)
         draw_cell_text(cell, x: left, top: top - offset)
       end
     end

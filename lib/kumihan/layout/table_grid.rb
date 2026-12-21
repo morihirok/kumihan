@@ -11,21 +11,44 @@ module Kumihan
       def initialize(rows, column_count: nil, error_message: nil, &normalize)
         @column_count = column_count
         @error_message = error_message
-        @rows = rows.map { |row| place(row, &normalize) }.freeze
+        @occupied = Hash.new(0)
+        @rows = rows.each_with_index.map { |row, index| place(row, index, &normalize) }.freeze
+        raise Error, "Rowspan extends beyond the table" if @occupied.values.any? { |limit| limit > rows.size }
       end
 
       private
 
-      def place(row)
+      def place(row, index)
         column = 0
         placements = row.map do |value|
           cell = block_given? ? yield(value) : value
-          position = Placement.new(cell, column, cell.colspan)
+          column = next_column(column, index)
+          position = reserve(cell, column, index)
           column += cell.colspan
           position
         end
-        validate_count(column)
+        validate_count(next_column(column, index))
         placements.freeze
+      end
+
+      def next_column(column, index)
+        column += 1 while @occupied[column] > index
+        column
+      end
+
+      def reserve(cell, column, index)
+        limit = column + cell.colspan
+        validate_count(limit) if @column_count && limit > @column_count
+        mark_columns(column...limit, index, cell.rowspan) unless @occupied.empty? && cell.rowspan == 1
+        Placement.new(cell, column, cell.colspan)
+      end
+
+      def mark_columns(range, index, rowspan)
+        range.each do |column|
+          raise Error, "Table spans overlap" if @occupied[column] > index
+
+          @occupied[column] = index + rowspan if rowspan > 1
+        end
       end
 
       def validate_count(count)

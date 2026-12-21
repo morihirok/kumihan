@@ -430,7 +430,9 @@ wrappers and non-row content are rejected.
   and borders) when all columns fit without wrapping.
   In browser mode, columns without a specified width share the remaining
   space in the same way. Only single-column cells contribute to this measurement.
-  Use `colspan` to merge adjacent columns.
+  Use `colspan` and `rowspan` together or separately (positive integers up to
+  1000). Omit cells covered by a span. A span must stay within its row group.
+  Overlaps and incomplete rows raise an error.
 - **Percentages:** CSS and HTML widths on `table` are relative to the
   available width. On cells it is relative to the table. CSS width takes precedence.
 - **Height:** CSS `height` sets a minimum content height on cells; padding and borders are additional.
@@ -514,6 +516,7 @@ even when the word would fit on a fresh line.
 | Headings and paragraphs | Move intact if they fit on a fresh page. Longer blocks split between lines. |
 | Split blocks | Vertical margins surround the whole block. Fragments repeat padding, borders and background. The fill covers padding but not margins. A paragraph avoids leaving one final line alone when both pages can hold at least two lines. |
 | Table rows | Rows move intact when possible. A row too tall for a fresh page splits between lines. |
+| Rows connected by `rowspan` | Move together. The group must fit on a fresh page including any repeating header. |
 | `thead` | Repeats on each page of the table. Use `display: table-row-group` to show it only once. |
 | `tfoot` | One footer follows the body rows regardless of source order. Its rows paginate like body rows and never repeat. |
 

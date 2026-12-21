@@ -19,6 +19,9 @@
 
 ### Added
 
+- Support `rowspan` with optional `colspan` and keep connected rows together
+  across page breaks.
+
 - Mix `th` and `td` cells within a row and repeat multi-row table headers
   as a unit across page breaks.
 

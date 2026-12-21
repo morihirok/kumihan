@@ -3,7 +3,9 @@
 require "test_helper"
 
 class KumihanTableSizingTest < Minitest::Test
-  MeasuredCell = Data.define(:height)
+  MeasuredCell = Data.define(:height) do
+    def rowspan = 1
+  end
 
   def test_remaining_width_is_shared_without_editing_inputs
     widths = [nil, 30, nil].freeze

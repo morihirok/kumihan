@@ -3,6 +3,19 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_joined_rows_move_as_a_unit_without_repeating_content
+    html = <<~HTML
+      <table><tr><td colspan="3">1</td></tr>
+      <tr><td rowspan="2" colspan="2" valign="bottom">2</td><td>3</td></tr>
+      <tr><td>書</td></tr></table>
+    HTML
+    options = { font_path: font_path, page_height: 100, page_margin_top: 25, page_margin_bottom: 25 }
+    pages = pdf_page_contents(Kumihan.render(html, **options))
+    assert_equal([%w[0001], %w[0002 0003 0004]], pages.map { |page| page.scan(/<(\w+)> Tj/).flatten })
+    assert_includes pages.last, "300 44.8 re"
+    assert_raises(Kumihan::Error) { Kumihan.render(html, **options, page_height: 90) }
+  end
+
   def test_multiple_header_rows_repeat_together
     html = <<~HTML
       <table><thead><tr><th>1</th></tr><tr><td>2</td></tr></thead>

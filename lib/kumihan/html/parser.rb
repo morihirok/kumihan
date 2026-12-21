@@ -42,7 +42,7 @@ module Kumihan
         end
       end
       Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background, :padding, :border,
-                         :border_color, :edges, :padding_edges, :valign, :text_style, :height)
+                         :border_color, :edges, :padding_edges, :valign, :text_style, :height, :rowspan)
 
       attr_reader :page_rule, :fixed_overflow
 
@@ -370,7 +370,17 @@ module Kumihan
       def parse_body_rows(rows, footer)
         raise Error, "HTML table requires at least one body row" if rows.empty?
 
-        (rows + footer).map { |row| parse_row(row) }
+        (rows + footer).chunk { |row| row.parent.name == "div" ? row.parent.parent : row.parent }
+                       .flat_map { |_, group| parse_row_group(group) }
+      end
+
+      def parse_row_group(rows)
+        rows.each_with_index.map do |row, index|
+          cells = parse_row(row)
+          raise Error, "Rowspan extends beyond the row group" if cells.any? { |cell| index + cell.rowspan > rows.size }
+
+          cells
+        end
       end
 
       def table_row_groups(sections)
@@ -428,7 +438,7 @@ module Kumihan
         rows = table_children(section)
         raise Error, "<thead> must contain at least one row" if rows.empty?
 
-        rows.map { |row| parse_row(row) }
+        parse_row_group(rows)
       end
 
       def implicit_header(rows)
@@ -437,7 +447,7 @@ module Kumihan
         cells = children(rows.first)
         return if cells.empty? || cells.any? { |cell| cell.name != "th" }
 
-        parse_row(rows.shift)
+        parse_row_group([rows.shift]).first
       end
 
       def row_elements(element)
@@ -473,7 +483,8 @@ module Kumihan
       end
 
       def parse_cell(cell)
-        actual_tag = tag(cell, allowed_attributes: [*STYLE_ATTRIBUTES, "align", "valign", "colspan", "width"])
+        actual_tag = tag(cell,
+                         allowed_attributes: [*STYLE_ATTRIBUTES, "align", "valign", "colspan", "rowspan", "width"])
         raise Error, "Expected <td> or <th> in table row" unless %w[td th].include?(actual_tag)
 
         build_cell(cell, resolved_cell_style(cell))
@@ -534,11 +545,12 @@ module Kumihan
                  *style.values_at(:background, :padding, :border, :border_color),
                  style.slice(*CELL_EDGE_KEYS).freeze, style.slice(*CELL_PADDING_KEYS).freeze,
                  style[:vertical_align] || cell_valign(cell),
-                 style.slice(:color, :bold, :letter_spacing, :word_break, :overflow_wrap).freeze, style[:height])
+                 style.slice(:color, :bold, :letter_spacing, :word_break, :overflow_wrap).freeze, style[:height],
+                 span_length(cell, "rowspan"))
       end
 
       def cell_span(cell, style)
-        span = column_span(cell.attributes["colspan"])
+        span = span_length(cell, "colspan")
         raise Error, "Set width on single-column cells" if span > 1 && style.key?(:width)
 
         span
@@ -548,13 +560,14 @@ module Kumihan
         vertical_alignment(cell) || vertical_alignment(cell.parent) || (@browser_defaults ? "middle" : "top")
       end
 
-      def column_span(raw)
+      def span_length(cell, name)
+        raw = cell.attributes[name]
         return 1 unless raw
 
         span = raw.to_i if raw.match?(/\A[0-9]{1,4}\z/)
         return span if span&.between?(1, 1000)
 
-        raise Error, "colspan must be an integer from 1 to 1000"
+        raise Error, "#{name} must be an integer from 1 to 1000"
       end
 
       def inline_text(element)

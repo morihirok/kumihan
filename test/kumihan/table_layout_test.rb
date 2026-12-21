@@ -3,6 +3,16 @@
 require "test_helper"
 
 class KumihanTableLayoutTest < Minitest::Test
+  def test_rowspan_height_includes_only_internal_spacing
+    table = table_layout(columns: [30, 30], spacing: [0, 2])
+    span = Kumihan::Layout::TableLayout::CellText.new("A", :left, rowspan: 2, height: 50)
+    result = table.layout([[span, "B"], ["C"]])
+    rows = result.rows.first.rows
+    assert_equal [28, 28], rows.map(&:box_height)
+    assert_equal 58, rows.first.cells.first.span_height
+    assert_equal 62, result.height
+  end
+
   def test_spanning_cell_includes_inner_gap
     row = spaced_table.rows.first
     assert_equal [2, 56], row.cells.map(&:x_offset)

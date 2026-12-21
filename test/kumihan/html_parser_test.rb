@@ -3,6 +3,14 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_rowspan_cannot_cross_sections_or_extend_past_the_last_row
+    first = '<tr><td rowspan="2">A</td><td>B</td></tr>'
+    last = "<tr><td>C</td></tr>"
+    assert_raises(Kumihan::Error) { parser.parse("<table>#{first}</table>") }
+    assert_raises(Kumihan::Error) { parser.parse("<table><tbody>#{first}</tbody><tfoot>#{last}</tfoot></table>") }
+    assert_raises(Kumihan::Error) { parser.parse('<table><tr><td rowspan="0">A</td></tr></table>') }
+  end
+
   def test_row_wrapper_preserves_order_implicit_header_and_styles
     table = parser.parse(<<~HTML).first
       <style>table > div > tr td {font-size:14pt}</style>

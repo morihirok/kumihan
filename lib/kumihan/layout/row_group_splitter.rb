@@ -100,6 +100,9 @@ module Kumihan
     class CellFragment
       def initialize(cell)
         @cell = cell
+        # The implicit PDF rectangle uses a one-point stroke. Once a side
+        # is omitted the writer draws individual edges instead.
+        @border = cell.edges.empty? && cell.border.nil? ? 1 : cell.border
       end
 
       def split(height)
@@ -114,7 +117,7 @@ module Kumihan
         text = @cell.text_layout.with(lines: lines.freeze)
         insets = @cell.insets.merge(side => 0).freeze
         edges = @cell.edges.merge("border_#{side}": [0, "solid"].freeze).freeze
-        @cell.with(text_layout: text, edges:, insets:, min_height: 0, valign: "top")
+        @cell.with(text_layout: text, border: @border, edges:, insets:, min_height: 0, valign: "top")
       end
     end
   end

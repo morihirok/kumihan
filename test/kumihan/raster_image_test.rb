@@ -4,6 +4,17 @@ require "test_helper"
 require "tmpdir"
 
 class KumihanRasterImageTest < Minitest::Test
+  def test_tall_cell_moves_an_indivisible_image_to_the_next_page
+    html = '<table><tr><td>1<br>2<br><img src="logo" width="80"></td></tr></table>'
+    options = { font_path: font_path, images: { "logo" => png }, page_height: 100,
+                page_margin_top: 25, page_margin_bottom: 25 }
+    pages = pdf_page_contents(Kumihan.render(html, **options))
+    assert_equal 2, pages.size
+    refute_includes pages.first, "/Im1 Do"
+    assert_equal 1, pages.last.scan("/Im1 Do").size
+    assert_includes pages.last, "60 0 0 30 76 45 cm"
+  end
+
   def test_cell_images_align_to_the_text_baseline_and_reserve_width
     html = '<table><tr><td><img src="logo" width="80">1</td></tr></table>'
     options = { font_path: font_path, images: { "logo" => png } }

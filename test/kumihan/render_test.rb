@@ -3,6 +3,15 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_default_cell_border_keeps_sides_but_not_internal_horizontal_rules
+    html = "<table><tr><td>1<br>2<br>3<br>1<br>2<br>3<br>1</td></tr></table>"
+    options = { font_path: font_path, page_height: 100, page_margin_top: 25, page_margin_bottom: 25 }
+    pages = pdf_page_contents(Kumihan.render(html, **options))
+    assert_equal([3, 2, 3], pages.map { |page| page.scan(" re f").size })
+    unruled = Kumihan.render(html, **options, css: "td {border:none}")
+    refute_includes pdf_page_contents(unruled).join, " re f"
+  end
+
   def test_row_breaks_share_one_boundary_and_repeat_table_sections
     html = <<~HTML
       <table><thead><tr><th>1</th></tr></thead>

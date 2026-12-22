@@ -167,3 +167,17 @@ tasks in an isolated `tmp/compatibility/phase12/` series. The 100 inputs cover
 explicit row breaks, images, long text and repeating sections. Each cell
 retains its own background marker across pages. Keep the full series
 separate from the 100 table probes, core and expanded.
+
+After a full run, use `CORPUS=pagination bundle exec rake compatibility:quality`.
+The check reads both sets of PDFs and matches each painted cell fragment by
+source ID and page. It reconstructs body text across pages, verifies repeated
+headers and footers separately, and checks image counts, ownership and size.
+Reference glyphs are attributed by center or baseline (conflicts fail).
+Output glyphs and images must fit entirely within their cell, without overlap.
+Prefix paragraphs precede the first cell on page one.
+
+The current inventory requires exact text, page membership and line breaks
+for an automatic pass, plus a maximum per-case p95 of 5 pt for character
+positions and 3 pt for painted edges. Any ambiguity requires review; do not
+infer success from the aggregate page count. Inspect rendered page boundaries
+for background, rules, image clipping and repeated sections.

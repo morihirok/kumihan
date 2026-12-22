@@ -1,6 +1,5 @@
 """Final Chromium checks for the trusted, color-marked table inventory."""
 from collections import Counter, defaultdict
-from itertools import combinations
 from math import dist
 import re
 
@@ -15,15 +14,21 @@ SAFETY_WRAPS = {"nowrap-4", "nowrap-5"}
 
 def overlaps(rectangles):
     # The PDF writer rounds to hundredths of a point.
-    for a, b in combinations(rectangles, 2):
-        intersection = a & b
-        if min(intersection.width, intersection.height) > 0.02:
-            return True
+    active = []
+    for box in sorted(rectangles, key=lambda r: r.y0):
+        active = [r for r in active if r.y1 - box.y0 > 0.02]
+        for other in active:
+            if (min(other.x1, box.x1) - max(other.x0, box.x0) > 0.02 and
+                    min(other.y1, box.y1) - box.y0 > 0.02):
+                return True
+        active.append(box)
     return False
 
 
 def owner(cells, rect):
-    matches = [key for key, box in cells.items() if (box + (-0.02, -0.02, 0.02, 0.02)).contains(rect)]
+    matches = [key for key, box in cells.items()
+               if box.x0 - 0.02 <= rect.x0 and box.y0 - 0.02 <= rect.y0
+               and box.x1 + 0.02 >= rect.x1 and box.y1 + 0.02 >= rect.y1]
     if len(matches) != 1:
         raise ValueError("content outside a unique cell")
     return matches[0]

@@ -35,6 +35,13 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def audit_key():
+    files = ["audit.py"]
+    if CORPUS == "pagination":
+        files.extend(["pagination_audit.py", "table_quality.py"])
+    return digest(b"".join((Path("benchmark") / name).read_bytes() for name in files))
+
+
 def inputs():
     return {"cases": digest(json.dumps(cases()).encode()), "font": digest(FONT.read_bytes()),
             "driver": digest(Path("benchmark/reference.py").read_bytes())}
@@ -99,7 +106,12 @@ def run(folder, selected):
                 sys.exit(f"Unextractable reference: {engine}/{name}")
             rows[name] = compare(ref, actual)
             if engine == "chromium":
-                checks[name] = assess(selected[name], ref, actual)
+                if CORPUS == "pagination" and name not in errors:
+                    from pagination_audit import assess_fragments
+                    checks[name] = assess_fragments(selected[name], ROOT / engine / f"{name}.pdf",
+                                                    output / f"{name}.pdf", rows[name])
+                else:
+                    checks[name] = assess(selected[name], ref, actual)
                 if CORPUS == "tables":
                     checks[name]["edge_p95_pt"] = None if name in errors else measure_edges(
                         selected[name], ROOT / engine / f"{name}.pdf", output / f"{name}.pdf")
@@ -108,7 +120,7 @@ def run(folder, selected):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     dirty = bool(subprocess.check_output(["git", "status", "--porcelain"]))
     data = dict(key=key, revision=revision, dirty=dirty,
-                audit_key=digest(Path("benchmark/audit.py").read_bytes()),
+                audit_key=audit_key(),
                 audit=checks, audit_summary=summarize(checks),
                 versions=load(ROOT / "reference.json")["versions"], engines=engines,
                 summary={engine: summary(rows) for engine, rows in engines.items()})
@@ -202,6 +214,11 @@ def status(data):
                          unresolved=bool(checks[pending]))
         print(key, checks[key], "target", goals[key], result)
     print("Position coverage:", checks["compared_chars"], "/", raw["reference_chars"])
+    if CORPUS == "pagination":
+        edges = [r.get("edge_p95_pt") for r in data["audit"].values()]
+        maximum = max((v for v in edges if v is not None), default=None)
+        print("Max cell edge p95", maximum, "target 3", verdict(maximum, 3, maximum=True, unresolved=None in edges))
+        print("Fragment errors:", {k: v["fragment_error"] for k, v in data["audit"].items() if "fragment_error" in v})
     if CORPUS == "tables":
         print("Raw differences above include safety wraps. Use compatibility:quality for table acceptance.")
         edges = [r["edge_p95_pt"] for r in data["audit"].values()]
@@ -242,14 +259,17 @@ def main(action):
     data = load(folder / "current.json")
     if data["key"] != current_reference():
         sys.exit("Stale results: rerun comparison")
-    if data.get("audit_key") != digest(Path("benchmark/audit.py").read_bytes()):
+    if data.get("audit_key") != audit_key():
         sys.exit("Structural checks changed: rerun comparison")
     if action == "quality":
-        if CORPUS != "tables" or folder != ROOT or data["audit"].keys() != selected.keys():
-            sys.exit("Quality requires a full CORPUS=tables run")
+        if CORPUS not in ("tables", "pagination") or folder != ROOT or data["audit"].keys() != selected.keys():
+            sys.exit("Quality requires a full CORPUS=tables or CORPUS=pagination run")
         if any("error" in row for row in data["engines"]["chromium"].values()):
             sys.exit("Table generation failed; rerun after fixing all errors")
-        from table_quality import verify
+        if CORPUS == "pagination":
+            from pagination_audit import verify
+        else:
+            from table_quality import verify
         return verify(selected, ROOT)
     if action == "report":
         from report import report

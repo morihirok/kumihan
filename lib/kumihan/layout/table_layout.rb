@@ -84,9 +84,9 @@ module Kumihan
           [intrinsic_height, minimum_space].max
         end
       end
-      Row = Data.define(:cells, :y_offset, :box_height, :gap) do
+      Row = Data.define(:cells, :y_offset, :box_height, :gap, :break_before) do
         def self.measured(cells, offset, gap)
-          new(cells.freeze, offset, cells.map(&:height).max, gap)
+          new(cells.freeze, offset, cells.map(&:height).max, gap, false)
         end
 
         def height
@@ -98,6 +98,10 @@ module Kumihan
         end
       end
       RowGroup = Data.define(:rows) do
+        def break_before
+          rows.first.break_before
+        end
+
         def fragments(first_space, space, first_limit: space)
           RowGroupSplitter.new(rows).split(first_space, space, first_limit:)
         end

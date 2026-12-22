@@ -8,13 +8,13 @@ module Kumihan
         @gap = gap
       end
 
-      def resolve(rows, header_count:, repeat_header: true, footer_count: 0)
+      def resolve(rows, header_count:, repeat_header: true, footer_count: 0, row_breaks: [])
         heights = resolve_heights(rows, header_count) if spanning?(rows)
         measured = stack(rows, heights)
         height = table_height(measured)
         heading = group(measured.shift(header_count))
         footer = group(measured.pop(footer_count))
-        body = heights ? body_groups(measured) : measured.freeze
+        body = paginate_rows(measured, heights, row_breaks)
         TableLayout::Result.new(body, height, heading, repeat_header, @gap, footer)
       end
 
@@ -23,6 +23,16 @@ module Kumihan
       end
 
       private
+
+      def paginate_rows(rows, heights, breaks)
+        return heights ? body_groups(rows) : rows.freeze if breaks.empty?
+
+        sections = RowGroupSplitter.new(rows).sections(breaks)
+        sections.each_with_index.flat_map do |section, index|
+          section[0] = section.first.with(break_before: true) if index.positive?
+          body_groups(section)
+        end.freeze
+      end
 
       def table_height(rows)
         rows.empty? ? @gap : rows.last.y_offset + rows.last.height
@@ -80,7 +90,7 @@ module Kumihan
 
           cell.with(span_height: span_height(heights, index, cell.rowspan))
         end
-        TableLayout::Row.new(placed.freeze, offset, heights[index], @gap)
+        TableLayout::Row.new(placed.freeze, offset, heights[index], @gap, false)
       end
 
       # Intersecting spans bind all connected rows into one pagination unit.

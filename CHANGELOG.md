@@ -25,6 +25,8 @@
 
 ### Added
 
+- Honor forced page breaks between table body rows, including inside row spans.
+
 - Split oversized row groups across pages without duplicating merged cell
   content. Reserve non-repeating headers on the first fragment only.
 

@@ -3,6 +3,26 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_row_breaks_share_one_boundary_and_repeat_table_sections
+    html = <<~HTML
+      <table><thead><tr><th>1</th></tr></thead>
+        <tr style="page-break-after:always"><td>2</td></tr>
+        <tr style="page-break-before:always"><td>3</td></tr>
+        <tfoot><tr><td>書</td></tr></tfoot></table>
+    HTML
+    pages = pdf_page_contents(Kumihan.render(html, font_path:))
+    assert_equal([%w[0001 0002 0003], %w[0001 0004 0003]], pages.map { |page| page.scan(/<(\w+)> Tj/).flatten })
+  end
+
+  def test_explicit_row_break_splits_a_connected_group_without_repeating_the_label
+    html = <<~HTML
+      <table><tr><td rowspan="2">1</td><td>2</td></tr>
+        <tr style="page-break-before:always"><td>3</td></tr></table>
+    HTML
+    pages = pdf_page_contents(Kumihan.render(html, font_path:))
+    assert_equal([%w[0001 0002], %w[0003]], pages.map { |page| page.scan(/<(\w+)> Tj/).flatten })
+  end
+
   def test_multirow_footer_repeats_as_one_group
     html = <<~HTML
       <table><tr><td>1</td></tr><tr><td>1</td></tr>

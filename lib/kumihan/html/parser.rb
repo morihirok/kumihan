@@ -353,8 +353,16 @@ module Kumihan
         section = sections.shift if sections.first&.name == "thead"
         rows, footer, footer_count = table_row_groups(sections)
         headers = section ? parse_header(section) : [implicit_header(rows)].compact
-        rows = parse_body_rows(rows, footer)
-        build_table(headers, rows, table_style(element), columns:, footer_count:, repeat_header: repeating?(section))
+        style = table_style(element, rows)
+        body = parse_body_rows(rows, footer)
+        build_table(headers, body, style, columns:, footer_count:, repeat_header: repeating?(section))
+      end
+
+      def row_breaks(rows)
+        styles = rows.map { |row| @resolver.resolve(row) }
+        styles.each_cons(2).with_index(1).filter_map do |(before, after), index|
+          index if before[:page_break_after] || after[:page_break_before]
+        end.freeze
       end
 
       def repeating?(section)
@@ -401,18 +409,19 @@ module Kumihan
         [rows, footer, repeating?(footers.first) ? footer.size : 0]
       end
 
-      def table_style(element)
+      def table_style(element, rows)
         style = @resolver.resolve(element, presentation: percentage_width(element))
         allowed = [*PAGE_BREAK_KEYS, *INHERITED_KEYS, :width, :table_layout, :border_collapse, :border_spacing,
                    :margin_top, :margin_bottom]
         allowed.concat(CELL_EDGE_KEYS, [:border_radius]) if style[:border_collapse] == "collapse"
-        @policy.filter(style, allowed, "table").except(*INHERITED_KEYS)
+        @policy.filter(style, allowed, "table").except(*INHERITED_KEYS).merge(row_breaks: row_breaks(rows))
       end
 
       def build_table(headers, rows, style, columns:, **pagination)
         cells, style = table_boxes(headers + rows, style)
         widths, spans = column_widths(cells, columns, style)
-        box = style.slice(:width, :table_layout, :margin_top, :margin_bottom, :border_spacing, *PAGE_BREAK_KEYS)
+        box = style.slice(:width, :row_breaks, :table_layout, :margin_top, :margin_bottom, :border_spacing,
+                          *PAGE_BREAK_KEYS)
         header_rows = cells.shift(headers.length)
         Table.new(header_rows, cells, widths, box, pagination.fetch(:repeat_header), spans,
                   pagination.fetch(:footer_count))
@@ -459,7 +468,7 @@ module Kumihan
 
       def parse_row(element)
         # The paginator already keeps every row intact when it fits on a fresh page.
-        name = validate_table_container(element, extra_styles: CELL_EDGE_KEYS + [:avoid_break])
+        name = validate_table_container(element, extra_styles: CELL_EDGE_KEYS + PAGE_BREAK_KEYS)
         raise Error, "Expected <tr> in table" unless name == "tr"
 
         children(element).map { |cell| parse_cell(cell) }

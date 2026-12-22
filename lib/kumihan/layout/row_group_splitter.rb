@@ -10,6 +10,12 @@ module Kumihan
         @resolver = RowHeightResolver.new(gap: @gap)
       end
 
+      def sections(breaks)
+        [0, *breaks, @rows.size].each_cons(2).map do |start, limit|
+          cut(limit - start, nil).rows.dup
+        end
+      end
+
       def split(first_space, space, first_limit: space)
         pages = []
         available = first_space
@@ -28,8 +34,7 @@ module Kumihan
         return [count, available] if count.positive?
 
         if available < space && (@rows.first.height <= space || !can_split_first?(available))
-          return page_cut(space,
-                          space)
+          return page_cut(space, space)
         end
         raise Error, "Not enough page space for a table line" unless can_split_first?(available)
 

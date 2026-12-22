@@ -38,6 +38,7 @@ module Kumihan
       def paginate_groups(groups, first_height, continuation_height)
         remaining = first_height
         groups.each_with_object([[]]) do |group, pages|
+          remaining = start_page(pages, 0, continuation_height) if forced_break?(group.last, pages.last)
           split_group(group, remaining, continuation_height).each_with_index do |part, index|
             height = part.sum(&:height)
             remaining = start_page(pages, height, continuation_height) if index.positive? || exceeds?(height, remaining)
@@ -45,6 +46,10 @@ module Kumihan
             remaining -= height
           end
         end
+      end
+
+      def forced_break?(row, page)
+        row.respond_to?(:break_before) && row.break_before && !page.empty?
       end
 
       def split_group(group, remaining, available)

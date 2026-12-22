@@ -541,6 +541,10 @@ even when the word would fit on a fresh line.
 Use `page-break-inside: avoid` on a div, paragraph or table to move it to a
 fresh page if necessary. Taller blocks still split. Explicit breaks take priority.
 
+On body rows, `page-break-before: always` and `page-break-after: always`
+force a page boundary between adjacent rows, even within a row span.
+The table keeps its column widths and repeats its header and footer as usual.
+
 To force a break between blocks, set `page-break-before: always` or
 `page-break-after: always` on a heading, paragraph, or table.
 

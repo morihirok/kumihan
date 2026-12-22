@@ -80,17 +80,71 @@ class KumihanRenderTest < Minitest::Test
                  pdf_page_contents(Kumihan.render(html, font_path:))
   end
 
-  def test_joined_rows_move_as_a_unit_without_repeating_content
-    html = <<~HTML
+  def joined_table
+    <<~HTML
       <table><tr><td colspan="3">1</td></tr>
       <tr><td rowspan="2" colspan="2" valign="bottom">2</td><td>3</td></tr>
       <tr><td>書</td></tr></table>
     HTML
+  end
+
+  def test_joined_rows_move_as_a_unit_without_repeating_content
+    html = joined_table
     options = { font_path: font_path, page_height: 100, page_margin_top: 25, page_margin_bottom: 25 }
     pages = pdf_page_contents(Kumihan.render(html, **options))
     assert_equal([%w[0001], %w[0002 0003 0004]], pages.map { |page| page.scan(/<(\w+)> Tj/).flatten })
     assert_includes pages.last, "300 44.8 re"
-    assert_raises(Kumihan::Error) { Kumihan.render(html, **options, page_height: 90) }
+  end
+
+  def test_joined_rows_split_when_too_tall_for_a_fresh_page
+    options = { font_path: font_path, page_margin_top: 25, page_margin_bottom: 25 }
+    split = pdf_page_contents(Kumihan.render(joined_table, **options, page_height: 90))
+    assert_equal([%w[0001], %w[0002 0003], %w[0004]], split.map { |page| page.scan(/<(\w+)> Tj/).flatten })
+  end
+
+  def test_merged_text_taller_than_several_pages
+    lines = Array.new(25, "1").join("<br>")
+    html = %(<table><tr><td rowspan="2">#{lines}</td><td>2</td></tr><tr><td>3</td></tr></table>)
+    pages = pdf_page_contents(Kumihan.render(html, font_path:, page_height: 130,
+                                                   page_margin_top: 25, page_margin_bottom: 25))
+    assert_operator pages.size, :>=, 5
+    assert_equal({ "0001" => 25, "0002" => 1, "0003" => 1 }, pages.join.scan(/<(\w+)> Tj/).flatten.tally)
+  end
+
+  def test_single_header_only_reserves_space_on_the_first_fragment
+    html = <<~HTML
+      <table><thead style="display:table-row-group"><tr><th>1</th><th>1</th></tr></thead>
+        <tr><td rowspan="5">2</td><td>3</td></tr>
+        <tr><td>3</td></tr><tr><td>3</td></tr><tr><td>3</td></tr><tr><td>3</td></tr></table>
+    HTML
+    options = { font_path: font_path, page_height: 120, page_margin_top: 25, page_margin_bottom: 25 }
+    pages = pdf_page_contents(Kumihan.render(html, **options))
+    assert_equal([2, 3], pages.map { |page| page.scan("<0003> Tj").size })
+    moved = pdf_page_contents(Kumihan.render(html, **options, y: 45))
+    assert_equal([0, 2, 3], moved.map { |page| page.scan("<0003> Tj").size })
+  end
+
+  def test_oversized_joined_rows_split_the_cell_text_only_at_line_boundaries
+    html = <<~HTML
+      <table><tr><td rowspan="4">1<br>2<br>3<br>1<br>2<br>3</td><td>書</td></tr>
+        <tr><td>書</td></tr><tr><td>書</td></tr><tr><td>書</td></tr></table>
+    HTML
+    pages = pdf_page_contents(Kumihan.render(html, font_path:, page_height: 102,
+                                                   page_margin_top: 25, page_margin_bottom: 25))
+    assert_equal 2, pages.size
+    assert_equal %w[0001 0002 0003 0004 0004], pages.first.scan(/<(\w+)> Tj/).flatten
+    assert_equal %w[0001 0002 0003 0004 0004], pages.last.scan(/<(\w+)> Tj/).flatten
+  end
+
+  def test_overlapping_row_groups_keep_neighboring_cells_once
+    html = <<~HTML
+      <table><tr><td rowspan="2">1</td><td>2</td></tr>
+        <tr><td rowspan="2">3</td></tr><tr><td>書</td></tr></table>
+    HTML
+    pages = pdf_page_contents(Kumihan.render(html, font_path:, page_height: 80,
+                                                   page_margin_top: 25, page_margin_bottom: 25))
+    assert_equal 2, pages.size
+    assert_equal %w[0001 0002 0003 0004], pages.join.scan(/<(\w+)> Tj/).flatten
   end
 
   def test_multiple_header_rows_repeat_together

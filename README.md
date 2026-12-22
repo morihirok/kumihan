@@ -534,7 +534,7 @@ even when the word would fit on a fresh line.
 | Headings and paragraphs | Move intact if they fit on a fresh page. Longer blocks split between lines. |
 | Split blocks | Vertical margins surround the whole block. Fragments repeat padding, borders and background. The fill covers padding but not margins. A paragraph avoids leaving one final line alone when both pages can hold at least two lines. |
 | Table rows | Rows move intact when possible. A row too tall for a fresh page splits between lines. |
-| Rows connected by `rowspan` | Move together. The group must fit on a fresh page including any repeating header. |
+| Rows connected by `rowspan` | Move together if they fit on a fresh page. Larger groups split at row boundaries, then between lines for oversized rows. Split cells start at the top on continuation pages and retain side borders and backgrounds. |
 | `thead` | Repeats on each page of the table. Use `display: table-row-group` to show it only once. |
 | `tfoot` | One footer follows the body regardless of source order. Its rows repeat together on every table page. Use `tfoot { display: table-row-group }` to paginate them once as body rows. |
 

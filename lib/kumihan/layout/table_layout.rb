@@ -4,6 +4,7 @@ require_relative "text_box"
 require_relative "table_grid"
 require_relative "column_width_resolver"
 require_relative "row_height_resolver"
+require_relative "row_group_splitter"
 
 module Kumihan
   module Layout
@@ -92,36 +93,15 @@ module Kumihan
           box_height + gap
         end
 
-        def fragments(first_space, space)
-          capacities = cells.map { |cell| capacity(cell, first_space) }
-          capacities.fill(0) if capacities.min < 1
-          slices = cells.zip(capacities).map { |cell, count| split_cell(cell, count, space) }
-          Array.new(slices.map(&:length).max) { |index| fragment(slices, index) }
-        end
-
-        private
-
-        def fragment(slices, index)
-          parts = cells.zip(slices).map do |cell, lines|
-            cell.with(min_height: 0, text_layout: cell.text_layout.with(lines: lines.fetch(index, []).freeze))
-          end
-          Row.measured(parts, y_offset, gap)
-        end
-
-        def capacity(cell, available)
-          text = cell.text_layout
-          space = available - gap - cell.insets[:top] - cell.insets[:bottom]
-          text.capacity(space)
-        end
-
-        def split_cell(cell, count, space)
-          space -= gap
-          raise Error, "Cell height exceeds page space" if cell.minimum_space > space
-
-          cell.text_layout.slices_after(count, space - cell.insets[:top] - cell.insets[:bottom])
+        def fragments(first_space, space, first_limit: space)
+          RowGroupSplitter.new([self]).split(first_space, space, first_limit:)
         end
       end
       RowGroup = Data.define(:rows) do
+        def fragments(first_space, space, first_limit: space)
+          RowGroupSplitter.new(rows).split(first_space, space, first_limit:)
+        end
+
         def height
           rows.sum(&:height)
         end

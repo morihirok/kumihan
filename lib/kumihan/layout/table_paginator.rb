@@ -38,9 +38,9 @@ module Kumihan
       def paginate_groups(groups, first_height, continuation_height)
         remaining = first_height
         groups.each_with_object([[]]) do |group, pages|
-          split_group(group, remaining, continuation_height).each do |part|
+          split_group(group, remaining, continuation_height).each_with_index do |part, index|
             height = part.sum(&:height)
-            remaining = start_page(pages, height, continuation_height) if exceeds?(height, remaining)
+            remaining = start_page(pages, height, continuation_height) if index.positive? || exceeds?(height, remaining)
             pages.last.concat(part)
             remaining -= height
           end
@@ -53,7 +53,7 @@ module Kumihan
         space = header.sum(&:height)
         return [group] unless row.respond_to?(:fragments) && exceeds?(row.height + space, [remaining, available].max)
 
-        first, *rest = row.fragments(remaining - space, available - space)
+        first, *rest = row.fragments(remaining - space, available, first_limit: available - space)
         [header + [first], *rest.map { |part| [part] }]
       end
 

@@ -18,6 +18,10 @@ module Kumihan
         TableLayout::Result.new(body, height, heading, repeat_header, @gap, footer)
       end
 
+      def remeasure(rows)
+        stack(rows, resolve_heights(rows, 0))
+      end
+
       private
 
       def table_height(rows)

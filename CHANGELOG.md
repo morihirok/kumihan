@@ -25,6 +25,9 @@
 
 ### Added
 
+- Split oversized row groups across pages without duplicating merged cell
+  content. Reserve non-repeating headers on the first fragment only.
+
 - Support explicit `box-sizing` on table cells, including shared border widths.
 
 - Honor `white-space: nowrap` on cells with the same safety wrapping as inline spans.

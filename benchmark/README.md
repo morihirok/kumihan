@@ -158,3 +158,12 @@ Inspect the gallery for clipping, misplaced content, extra internal rules,
 overlaps, images and split rows. Neither a matching fill nor an unchanged
 error certifies correct rendering. Keep the existing text and pagination
 gates and review requirements.
+
+## Pagination (Phase 12)
+
+Use `CORPUS=pagination` with the same reference, run, status, diff and report
+tasks in an isolated `tmp/compatibility/phase12/` series. The 100 inputs cover
+20 families of five sizes, including row groups spanning multiple pages,
+explicit row breaks, images, long text and repeating sections. Each cell
+retains its own background marker across pages. Keep the full series
+separate from the 100 table probes, core and expanded.

@@ -16,8 +16,11 @@ if CORPUS == "expanded":
 elif CORPUS == "tables":
     from tables import table_cases as cases, measure_edges
     ROOT = ROOT / "phase11"
+elif CORPUS == "pagination":
+    from pagination import pagination_cases as cases
+    ROOT = ROOT / "phase12"
 elif CORPUS != "core":
-    sys.exit("CORPUS must be core, expanded or tables")
+    sys.exit("CORPUS must be core, expanded, tables or pagination")
 FONT = Path(os.getenv("FONT", "tmp/ZenKakuGothicNew-Regular.ttf"))
 ENGINES = ("chromium", "wkhtmltopdf")
 
@@ -70,6 +73,8 @@ def current_reference():
     if not manifest.exists() or load(manifest)["inputs"] != inputs() or load(manifest)["files"] != fingerprints():
         sys.exit("Missing or changed reference inputs: run compatibility:reference")
     extra = Path("benchmark/tables.py").read_bytes() if CORPUS == "tables" else b""
+    if CORPUS == "pagination":
+        extra = Path("benchmark/pagination.py").read_bytes() + Path("benchmark/tables.py").read_bytes()
     return digest(manifest.read_bytes() + Path("benchmark/compare.py").read_bytes() +
                   Path("benchmark/render.rb").read_bytes() + extra)
 
@@ -185,7 +190,7 @@ def status(data):
     raw = data["summary"][primary]
     checks = data["audit_summary"]
     print("Primary:", primary, data["versions"][primary])
-    if CORPUS in ("expanded", "tables"):
+    if CORPUS in ("expanded", "tables", "pagination"):
         print("Category total errors page_mismatch incomplete_position over_limit")
         for counts in category_counts(data["engines"][primary], data["audit"], goals["max_case_p95_pt"]):
             print(*counts)

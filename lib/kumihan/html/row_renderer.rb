@@ -96,13 +96,26 @@ module Kumihan
       def sized_column(item, size, available)
         box = container_box(item, 0)
         limit = content_limit(box, available)
-        widths = item.children.map do |child|
-          next limit unless child.is_a?(Parser::Paragraph) && !child.style[:width]
-
-          measure_item(child, size, available: limit).width
-        end
+        widths = item.children.map { |child| column_child_width(child, size, limit) }
         style = item.style.except(:box_sizing, :max_width)
         item.with(style: style.merge(width: widths.max || limit))
+      end
+
+      def column_child_width(child, size, limit)
+        return image_dimensions(child).first if child.is_a?(Parser::Image)
+        return wrapped_image_width(child, limit) if child.is_a?(Parser::Container)
+        return limit unless child.is_a?(Parser::Paragraph) && !child.style[:width]
+
+        measure_item(child, size, available: limit).width
+      end
+
+      # An image-only paragraph keeps its margins, padding and borders as a container.
+      def wrapped_image_width(item, limit)
+        return limit unless item.children in [Parser::Image => image]
+
+        box = container_box(resolve_margins(item), 0)
+        width = item.style[:width] ? box.width : image_dimensions(image).first
+        width + box.inset(:left) + box.inset(:right)
       end
 
       def content_limit(box, available)

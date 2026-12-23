@@ -4,6 +4,44 @@ require "test_helper"
 require "tmpdir"
 
 class KumihanRasterImageTest < Minitest::Test
+  def test_auto_side_column_uses_intrinsic_png_width
+    header = [200, 80, 8, 2, 0, 0, 0].pack("NNCCCCC")
+    pixels = Zlib.deflate([0, *([0, 0, 255] * 200)].pack("C*") * 80)
+    image = Kumihan::RasterImage::PNG + chunk("IHDR", header) + chunk("IDAT", pixels) + chunk("IEND", "")
+    page = image_column('<p><img src="logo"></p>', image_resolver: ->(_) { image })
+    assert_includes page, "150 0 0 60 122 690 cm"
+    assert_includes page, "122 678 Td"
+  end
+
+  def test_auto_side_column_measures_wrapped_image_with_paragraph_padding
+    page = image_column('<p style="padding:0 3pt"><img src="logo" width="80"></p>')
+    assert_includes page, "60 0 0 30 209 720 cm"
+    assert_includes page, "206 708 Td"
+    assert_includes page, "72 738 Td"
+  end
+
+  def test_auto_side_column_uses_text_width_when_image_is_smaller
+    page = image_column('<img src="logo" style="width:20px">')
+    assert_includes page, "15 0 0 7.5 248 742.5 cm"
+    assert_includes page, "248 730.5 Td"
+  end
+
+  def test_auto_side_column_respects_image_limits_and_width_fitting
+    page = image_column('<img src="logo" style="width:200px;max-width:150px;max-height:40px">', fit_to_width: true)
+    assert_includes page, "60 0 0 30 212 720 cm"
+    assert_equal 1, page.scan(" Do Q").size
+  end
+
+  def image_column(image, image_resolver: ->(_) { png }, **)
+    html = <<~HTML
+      <div><div style="float:left"><p>1</p></div><div style="float:right">#{image}<p>請求</p></div></div>
+    HTML
+    css = "body,p {margin:0;line-height:18pt}"
+    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser, width: 200, y: 750,
+                               image_resolver:, **)
+    pdf_page_contents(pdf).first
+  end
+
   def test_width_trials_do_not_duplicate_images_pages_or_css_warnings
     calls = []
     warnings = []

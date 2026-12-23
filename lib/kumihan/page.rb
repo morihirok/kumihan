@@ -17,8 +17,8 @@ module Kumihan
       @font = font
     end
 
-    def text(value, x:, y:, size: 12)
-      return @content_stream.encoded_text(@font.encode(value), x:, y:, size:) if @font
+    def text(value, x:, y:, size: 12, **style)
+      return @content_stream.encoded_text(@font.encode(value), x:, y:, size:, **style) if @font
 
       @content_stream.text(value, x:, y:, size:)
     end

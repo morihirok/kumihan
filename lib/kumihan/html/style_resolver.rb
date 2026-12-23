@@ -48,11 +48,15 @@ module Kumihan
         style.freeze
       end
 
-      def resolve_edges(style, size)
-        Css::Declarations::PADDING_KEYS.each_value do |key|
-          padding = style[key]
-          style[key] = padding.points(size) if padding.is_a?(Css::Declarations::Relative)
+      def resolve_spacing(style, size)
+        [*Css::Declarations::PADDING_KEYS.values, :letter_spacing].each do |key|
+          value = style[key]
+          style[key] = value.points(size) if value.is_a?(Css::Declarations::Relative)
         end
+      end
+
+      def resolve_edges(style, size)
+        resolve_spacing(style, size)
         Css::Declarations::EDGE_KEYS.each_value do |key|
           edge = style[key]
           next unless edge && edge.first.is_a?(Css::Declarations::Relative)

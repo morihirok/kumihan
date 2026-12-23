@@ -3,6 +3,19 @@
 require "test_helper"
 
 class KumihanPageRuleTest < Minitest::Test
+  def test_footer_resolves_box_font_spacing_color_and_margins
+    css = <<~CSS
+      @page { margin:30pt;
+        @bottom-left { font-size:10pt; content: counter(page) "2"; letter-spacing:.1em;
+          margin: 2pt 0 4pt 5pt; color:rgba(0,0,0,0.5) }
+        @bottom-right { content: counter(pages) } }
+    CSS
+    page = render("<p>1</p>", css).first
+    assert_includes page, "0.5 0.5 0.5 rg"
+    assert_includes page, "1 Tc /F1 10 Tf 35 12.5 Td <00010002>"
+    assert_match(/12 Tf 56[\d.]+ [\d.]+ Td <0001>/, page)
+  end
+
   def test_rejects_excessive_fixed_overflow_after_the_cascade
     css = "#{FOOTER_CSS} div { bottom:0; margin-bottom:-100000pt } .edge { position:fixed }"
     html = '<div class="edge"></div><p>1</p>'

@@ -8,6 +8,7 @@ module Kumihan
     # A single unqualified print rule with explicit physical margins.
     class PageRule
       SIDES = Declarations::MARGIN_KEYS.values.freeze
+      Footer = Data.define(:tokens, :style)
       TEXT = /"[^"\\]*"|'[^'\\]*'/
       attr_reader :margins, :footers, :paper
 
@@ -47,18 +48,32 @@ module Kumihan
         return if body.empty?
 
         match = /\Abottom-(left|center|right)\z/i.match(name)
-        tokens = content(body)
+        scanner = StringScanner.new(body)
+        style = +""
+        tokens = read_descriptors(scanner, style)
         return @policy.unsupported("Unsupported @page margin box @#{name}") unless match && tokens
 
-        @footers[match[1].downcase.to_sym] = tokens
+        parsed = Declarations.new(policy: @policy, footer: true).parse(style)
+        filtered = @policy.filter(parsed, SIDES + %i[size color letter_spacing], "@#{name}")
+        @footers[match[1].downcase.to_sym] = Footer.new(tokens, filtered)
       end
 
-      def content(body)
-        scanner = StringScanner.new(body)
-        return unless scanner.skip(/content\s*:\s*/i)
+      def read_descriptors(scanner, style)
+        tokens = nil
+        until scanner.eos?
+          if scanner.skip(/\s*content\s*:\s*/i)
+            tokens = content(scanner)
+            return unless tokens
+          else
+            style << scanner.scan(/[^;]*;?/)
+          end
+        end
+        tokens
+      end
 
+      def content(scanner)
         parts = []
-        until scanner.eos? || scanner.skip(/;\s*\z/)
+        until scanner.eos? || scanner.skip(/;/)
           part = token(scanner)
           return unless part
 

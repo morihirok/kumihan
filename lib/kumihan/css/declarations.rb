@@ -45,7 +45,8 @@ module Kumihan
       end
       private_constant :Unsupported
 
-      def initialize(policy: Policy.new, zoom: 1, browser: false)
+      def initialize(policy: Policy.new, zoom: 1, browser: false, footer: false)
+        @footer = footer
         @browser = browser
         @keywords = browser ? BROWSER_KEYWORDS : KEYWORDS
         @zoom = zoom
@@ -142,7 +143,7 @@ module Kumihan
         return resolve_family(value) if property == "font-family"
 
         if property == "letter-spacing"
-          style[:letter_spacing] = value == "normal" ? 0 : spacing(property, value)
+          style[:letter_spacing] = letter_spacing(value)
           return
         end
 
@@ -150,6 +151,16 @@ module Kumihan
         raise Unsupported, "Expected #{valid.join(" or ")}" unless valid.include?(value)
 
         style[property.tr("-", "_").to_sym] = value
+      end
+
+      def letter_spacing(value)
+        return 0 if value == "normal"
+        return spacing("letter-spacing", value) unless value.end_with?("em")
+
+        factor = Float(value.delete_suffix("em"), exception: false)
+        raise Unsupported, "Invalid letter spacing" unless factor&.finite?
+
+        Relative.new(factor)
       end
 
       # The caller supplies the only available family. No system font lookup.
@@ -232,7 +243,12 @@ module Kumihan
       end
 
       def css_color(value)
-        value = NAMED_COLORS.fetch(value, value)
+        return footer_color(value) if @footer && value.start_with?("rgba(")
+
+        opaque_color(NAMED_COLORS.fetch(value, value))
+      end
+
+      def opaque_color(value)
         case value
         when /\Argb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)\z/
           rgb_color(Regexp.last_match.captures)
@@ -240,6 +256,15 @@ module Kumihan
         when /\A#[0-9a-f]{6}\z/ then value.scan(/[0-9a-f]{2}/).map { |pair| pair.to_i(16).fdiv(255) }.freeze
         else raise Unsupported, "Expected hex, rgb(), black or white"
         end
+      end
+
+      # Margin boxes are painted on white paper, outside the body background.
+      def footer_color(value)
+        match = /\Argba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)\z/.match(value)
+        alpha = Float(match[4], exception: false) if match
+        raise Unsupported, "Invalid footer color" unless alpha&.between?(0, 1)
+
+        rgb_color(match.captures.take(3)).map { |v| 1 - ((1 - v) * alpha) }.freeze
       end
 
       def apply_layout(style, property, value)
@@ -296,7 +321,7 @@ module Kumihan
 
       # Fixed positioning may come from a different rule in the cascade.
       def deferred_margin?(property, number)
-        @browser && %w[margin-top margin-bottom].include?(property) && number.finite?
+        (@browser || @footer) && %w[margin-top margin-bottom].include?(property) && number.finite?
       end
 
       def check_margin(number)

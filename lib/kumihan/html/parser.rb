@@ -243,7 +243,7 @@ module Kumihan
         return parse_rows(element) if row_content?(element)
 
         style = style.except(:position, :top, :right) if style[:position] == "relative"
-        style = @policy.filter(style, PARAGRAPH_STYLE_KEYS, "div")
+        style = @policy.filter(style, PARAGRAPH_STYLE_KEYS + [:max_width], "div")
         children = flow_blocks(element, FLOW_BLOCKS, style.slice(*INHERITED_KEYS))
         wrap_container(children, style)
       end

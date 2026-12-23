@@ -23,7 +23,7 @@ module Kumihan
         @background = style[:background]
         @padding = sides(style, :padding)
         @margin = sides(style, :margin)
-        @width = content_width(width, style)
+        @width = constrained_width(width, style)
         distribute_margins(style[:available_width]) if @margin.value?(:auto)
       end
 
@@ -49,6 +49,13 @@ module Kumihan
       end
 
       private
+
+      def constrained_width(width, style)
+        preferred = content_width(width, style)
+        return preferred unless style[:max_width]
+
+        [preferred, content_width(style[:max_width], style)].min
+      end
 
       def content_width(width, style)
         return remaining_width(style.fetch(:available_width)) unless width

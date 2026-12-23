@@ -155,13 +155,18 @@ module Kumihan
 
       def container_box(element, x)
         style = element.style.except(:width, *Parser::PAGE_BREAK_KEYS)
+        style[:max_width] = resolve_length(style[:max_width], @width)
         width = resolve_length(element.style[:width], @width)
         box = Layout::Box.new(width:, available_width: @width, **style)
+        validate_container(box, x)
+        box
+      end
+
+      def validate_container(box, x)
         outer = box.width + box.inset(:left) + box.inset(:right)
         raise Error, "Invalid div width" unless box.width.positive? && outer <= @width + 1e-9
 
         validate_page_width(x, outer, "HTML div")
-        box
       end
 
       def image_dimensions(element)

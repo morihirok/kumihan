@@ -286,9 +286,16 @@ module Kumihan
         EM_PROPERTIES.include?(property) && value.end_with?("em")
       end
 
+      def auto_margin(property)
+        return :auto if %w[margin-left margin-right].include?(property)
+        return 0 if @browser
+
+        raise Unsupported, "Vertical auto margins require browser defaults"
+      end
+
       def spacing(property, value)
+        return auto_margin(property) if value == "auto" && MARGIN_KEYS.key?(property)
         return relative(value.delete_suffix("em"), 1, allow_zero: true) if em_spacing?(property, value)
-        return :auto if value == "auto" && %w[margin-left margin-right].include?(property)
         if MARGIN_KEYS.key?(property) && value.end_with?("%")
           return relative(value.delete_suffix("%"), 100, allow_zero: true)
         end

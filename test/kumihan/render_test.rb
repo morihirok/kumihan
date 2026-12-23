@@ -3,6 +3,16 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_browser_caps_div_width_before_distributing_auto_margins
+    options = { font_path:, width: 200, html_defaults: :browser }
+    html = "<div><p>1</p></div>"
+    css = "body {margin:0} div {padding:10pt; margin:auto; max-width:50%}"
+    page = pdf_page_contents(Kumihan.render(html, **options, css:)).first
+    assert_match(/ 122 [\d.]+ Td/, page)
+    boxed = "#{css} div {width:100%; box-sizing:border-box}"
+    assert_match(/ 132 [\d.]+ Td/, pdf_page_contents(Kumihan.render(html, **options, css: boxed)).first)
+  end
+
   def test_default_cell_border_keeps_sides_but_not_internal_horizontal_rules
     html = "<table><tr><td>1<br>2<br>3<br>1<br>2<br>3<br>1</td></tr></table>"
     options = { font_path: font_path, page_height: 100, page_margin_top: 25, page_margin_bottom: 25 }

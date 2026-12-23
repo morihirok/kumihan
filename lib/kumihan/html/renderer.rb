@@ -66,6 +66,7 @@ module Kumihan
       private :draw_print_blocks
 
       def draw_flow(elements, **position)
+        @viewport_width = @width
         return draw(elements, **position) unless @browser_defaults
 
         @writer.draw_browser_flow { draw(elements, **position) }
@@ -438,6 +439,8 @@ module Kumihan
       end
 
       def resolve_length(value, base)
+        return value.factor * @viewport_width if value.is_a?(Css::Declarations::ViewportWidth)
+
         value.is_a?(Parser::Relative) ? value.points(base) : value
       end
     end

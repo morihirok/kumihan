@@ -3,6 +3,19 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_browser_viewport_width_uses_print_area_not_parent_width
+    html = '<div style="width:150pt"><div style="max-width:50vw;margin:auto">1</div></div>'
+    pdf = Kumihan.render(html, css: "body {margin:0}", font_path:, html_defaults: :browser, width: 200)
+    assert_match(/97 [\d.]+ Td/, pdf_page_contents(pdf).first)
+  end
+
+  def test_browser_percentage_column_takes_precedence_over_absolute_maximum
+    html = "<table><tr><td>1</td><td>2</td></tr></table>"
+    css = "body {margin:0} table {width:100%;border-spacing:0} td {width:50%;max-width:20vw;padding:0}"
+    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser, width: 200)
+    assert_match(/172 [\d.]+ Td/, pdf_page_contents(pdf).first)
+  end
+
   def test_browser_distributes_percentage_columns_over_the_specified_table_width
     html = '<table style="width:100%"><tr><td>1</td><td>2</td></tr></table>'
     css = "body {margin:0} table {border-spacing:0} td {padding:0; width:25%} td:first-child {width:50%}"

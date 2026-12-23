@@ -569,11 +569,18 @@ module Kumihan
 
       def resolved_cell_style(cell)
         style = @resolver.resolve(cell, presentation: cell_presentation(cell))
+        # A definite maximum does not cap a cell's percentage contribution.
+        style = style.except(:max_width) if percentage_cell?(style)
         style = @policy.filter(style, CELL_STYLE_KEYS + CELL_EDGE_KEYS + CELL_PADDING_KEYS, "table cell")
 
         row_edges = @resolver.resolve(cell.parent).slice(*CELL_EDGE_KEYS)
         box = box_style(row_edges.merge(style))
         @browser_defaults ? cell_heading_style(cell, box) : box
+      end
+
+      def percentage_cell?(style)
+        @browser_defaults && style[:width].is_a?(Relative) &&
+          (style[:max_width].is_a?(Numeric) || style[:max_width].is_a?(Css::Declarations::ViewportWidth))
       end
 
       def cell_heading_style(cell, box)

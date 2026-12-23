@@ -34,6 +34,7 @@ module Kumihan
       SPACING_KEYS = PADDING_KEYS.merge(MARGIN_KEYS).freeze
       NAMED_COLORS = { "white" => "#fff", "black" => "#000" }.freeze
       EM_PROPERTIES = (PADDING_KEYS.keys + ["border"]).freeze
+      ViewportWidth = Data.define(:factor)
       Relative = Data.define(:factor) do
         def points(base)
           base * factor
@@ -322,6 +323,9 @@ module Kumihan
 
       def length(property, value)
         return line_height(value) if property == "line-height"
+        if @browser && %w[width max-width].include?(property) && value.end_with?("vw")
+          return ViewportWidth.new(relative(value.delete_suffix("vw"), 100).factor)
+        end
         return points(property, value) if property == "max-height" || !value.end_with?("%")
 
         relative(value.delete_suffix("%"), 100)

@@ -396,8 +396,23 @@ module Kumihan
       def resolve_columns(table, gaps, gap, container_width)
         width = (resolve_length(table.style[:width], container_width) || container_width) - gaps
         widths = column_hints(table.column_widths, width)
+        widths = distribute_percentages(table, widths, width) if @browser_defaults && table.style[:width]
         reserve_spans(table.span_widths, widths, width, gap)
         [widths, width]
+      end
+
+      def distribute_percentages(table, widths, width)
+        return widths unless table.column_widths.all? { |hint| percentage_column?(hint) }
+
+        total = widths.sum
+        return widths if (total - width).abs < 1e-9
+
+        widths.map { |value| value * width.fdiv(total) }
+      end
+
+      def percentage_column?(hint)
+        hint = hint.length if hint.is_a?(Parser::ContentWidth) && hint.implicit
+        hint.is_a?(Parser::Relative)
       end
 
       def column_hints(hints, width)

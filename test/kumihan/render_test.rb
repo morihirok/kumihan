@@ -3,6 +3,16 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_browser_distributes_percentage_columns_over_the_specified_table_width
+    html = '<table style="width:100%"><tr><td>1</td><td>2</td></tr></table>'
+    css = "body {margin:0} table {border-spacing:0} td {padding:0; width:25%} td:first-child {width:50%}"
+    options = { font_path:, html_defaults: :browser, width: 150 }
+    pdf = Kumihan.render(html, css:, **options)
+    assert_match(/172 [\d.]+ Td/, pdf_page_contents(pdf).first)
+    pdf = Kumihan.render(html, css: css.sub("25%", "75%"), **options)
+    assert_match(/132 [\d.]+ Td/, pdf_page_contents(pdf).first)
+  end
+
   def test_browser_pairs_two_left_columns_and_clears_the_taller_side
     html = '<div style="overflow:auto"><div>1<br>2</div><div>3</div></div><p>1</p>'
     css = "body,p {margin:0} div > div {float:left; width:40%}"

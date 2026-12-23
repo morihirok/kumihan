@@ -564,7 +564,30 @@ module Kumihan
 
         style = resolved_cell_style(cell)
         style = style.merge(box_sizing: :attribute) if cell.attributes["width"] && !style[:box_sizing]
-        build_cell(cell, style)
+        wrapper = single_cell_span(cell)
+        style = span_cell_style(wrapper, style) if wrapper
+        build_cell(cell, style, wrapper || cell)
+      end
+
+      def single_cell_span(cell)
+        return unless @browser_defaults && cell.elements.size == 1 && cell.elements[1].name == "span"
+        return unless cell.texts.all? { |text| text.value.strip.empty? }
+
+        cell.elements[1]
+      end
+
+      def span_cell_style(span, box)
+        tag(span, allowed_attributes: STYLE_ATTRIBUTES)
+        style = @resolver.resolve(span)
+        style = style.except(:display) if %w[inline block].include?(style[:display])
+        keys = INHERITED_KEYS + CELL_PADDING_KEYS + [:nowrap]
+        properties = @policy.filter(style, keys, "span")
+        box.merge(properties, span_padding(properties, box))
+      end
+
+      def span_padding(properties, box)
+        padding = box.fetch(:padding, Length::UNITS.fetch("px") * @zoom)
+        properties.slice(*CELL_PADDING_KEYS).to_h { |key, value| [key, box.fetch(key, padding) + value] }
       end
 
       def cell_presentation(cell)
@@ -663,10 +686,10 @@ module Kumihan
         text_block?(node) && Css::Defaults::HEADING_SIZES.key?(node.name)
       end
 
-      def build_cell(cell, style)
+      def build_cell(cell, style, content)
         span = span_length(cell, "colspan")
 
-        Cell.new(cell_content(cell, style), *style.values_at(:width, :align, :size, :line_height), span,
+        Cell.new(cell_content(content, style), *style.values_at(:width, :align, :size, :line_height), span,
                  *style.values_at(:background, :padding, :border, :border_color),
                  style.slice(*CELL_EDGE_KEYS).freeze, style.slice(*CELL_PADDING_KEYS).freeze,
                  cell_valign(cell, style),

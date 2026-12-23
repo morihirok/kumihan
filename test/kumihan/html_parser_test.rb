@@ -3,6 +3,19 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_sole_cell_span_adds_padding_without_replacing_the_cell_insets
+    css = "td {padding:4pt} span {padding-right:3pt;font-size:9pt;color:#008000}"
+    cell = browser_cell("<span>A</span>", css)
+    assert_equal 7, cell.padding_edges[:padding_right]
+    assert_equal 9, cell.font_size
+    assert_equal "A", cell.text.to_s
+  end
+
+  def test_empty_block_in_a_cell_span_separates_lines
+    cell = browser_cell("<span>A<div></div><span>B</span></span>", "")
+    assert_equal "A\nB", cell.text.to_s
+  end
+
   def test_browser_block_span_keeps_the_parent_background_for_translucent_text
     css = "div {background:#000} span {display:block; font-style:normal; color:rgba(255,0,0,0.5);padding-bottom:3pt}"
     html = "<div><span>A</span>B</div>"

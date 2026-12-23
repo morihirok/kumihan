@@ -40,10 +40,10 @@ def fragments(japanese):
     }, end
 
 
-def cases():
+def cases(content=fragments):
     for paper, mm, margin in [('a4', 210, 12.7), ('roll', 80, 2)]:
         for language in ['ja', 'en']:
-            blocks, end = fragments(language == 'ja')
+            blocks, end = content(language == 'ja')
             for kind, body in blocks.items():
                 html = f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body>{body}<p>{end}</p></body></html>'
                 yield f'{paper}-{language}-{kind}', dict(html=html, mm=mm, margin=margin)
@@ -53,9 +53,9 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def reference():
+def reference(root=ROOT, content=fragments):
     from playwright.sync_api import sync_playwright
-    directory = ROOT/'ref'
+    directory = root/'ref'
     directory.mkdir(parents=True, exist_ok=True)
     if (directory/'locked.json').exists():
         raise ValueError('Archive the old reference first')
@@ -64,7 +64,7 @@ def reference():
         browser = api.chromium.launch(channel='chrome', args=['--allow-file-access-from-files'])
         page = browser.new_page()
         page.emulate_media(media='print')
-        for name, case in cases():
+        for name, case in cases(content):
             source = directory/f'{name}.html'
             source.write_text(case['html'])
             page.goto(source.resolve().as_uri())
@@ -77,8 +77,8 @@ def reference():
         browser.close()
 
 
-def checked_cases(directory):
-    corpus = dict(cases())
+def checked_cases(directory, content=fragments):
+    corpus = dict(cases(content))
     manifest = json.loads((directory / "locked.json").read_text())
     files = {"font.ttf"} | {f"{name}.{ext}" for name in corpus for ext in ("html", "pdf")}
     if files != set(manifest["hashes"]) or len(corpus) < 24:
@@ -94,10 +94,10 @@ def checked_cases(directory):
     return corpus
 
 
-def run():
-    directory = ROOT / "ref"
-    corpus = checked_cases(directory)
-    out = ROOT / "out"
+def run(root=ROOT, content=fragments, check=audit, report=review):
+    directory = root / "ref"
+    corpus = checked_cases(directory, content)
+    out = root / "out"
     out.mkdir(exist_ok=True)
     command = ["bundle", "exec", "ruby", "benchmark/migration.rb", str(FONT), str(out)]
     errors = json.loads(subprocess.check_output(command, text=True, input=json.dumps(corpus)))
@@ -110,15 +110,15 @@ def run():
         # Retain paint-order diagnostics separately from the per-region comparison.
         row = results[name] = dict(raw=compare(extract(ref), extract(candidate)), sha256=digest(candidate))
         try:
-            row.update(audit(name, ref, candidate))
+            row.update(check(name, ref, candidate))
         except ValueError as exc:
             row.update(error=str(exc))
-    (ROOT / "status.json").write_text(json.dumps(results, indent=2))
+    (root / "status.json").write_text(json.dumps(results, indent=2))
     for key, result in results.items():
         print(key, result.get("error") or (result["position"], result["edge"], result["passed"]))
     if not all(row.get("passed") for row in results.values()):
         raise SystemExit("Migration quality checks failed")
-    review(ROOT, results)
+    report(root, results)
     print(f"{len(results)} numerical passes. Review the rendered pages before signing off.")
 
 

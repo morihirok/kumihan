@@ -16,6 +16,9 @@ module Kumihan
         left = measure_item(pair.left, size)
         right = measure_item(pair.right, size)
         return draw_stacked_pair(left, right, x:, y:) if pair.style[:stacked]
+        if pair.style[:adjacent]
+          return @writer.with_float_state(true) { draw_sides(left, right, x:, y:, style: pair.style) }
+        end
 
         draw_sides(left, right, x:, y:, style: pair.style)
       end

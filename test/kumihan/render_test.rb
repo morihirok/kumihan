@@ -3,6 +3,13 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_both_left_columns_paint_in_the_browser_float_layer
+    html = "<p>1</p><div><div>2</div><div>3</div></div><p>1</p>"
+    css = "div > div {float:left; width:50%}"
+    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser)
+    assert_equal %w[0002 0003 0001 0001], pdf_page_contents(pdf).first.scan(/<(\w+)> Tj/).flatten
+  end
+
   def test_browser_viewport_width_uses_print_area_not_parent_width
     html = '<div style="width:150pt"><div style="max-width:50vw;margin:auto">1</div></div>'
     pdf = Kumihan.render(html, css: "body {margin:0}", font_path:, html_defaults: :browser, width: 200)

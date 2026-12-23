@@ -3,6 +3,16 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_browser_sibling_columns_reserve_height_and_background
+    html = '<div class="a"><p>1</p></div><div class="b"><p>2</p></div><p>3</p>'
+    css = "body,p {margin:0} div {width:50%;height:60pt;background:#ccc} .a {float:left} .b {float:right}"
+    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser, width: 200)
+    page = pdf_page_contents(pdf).first
+    assert_includes page, "72 660 100 60 re f"
+    assert_includes page, "172 660 100 60 re f"
+    assert_match(/72 648 Td <0003>/, page)
+  end
+
   def test_both_left_columns_paint_in_the_browser_float_layer
     html = "<p>1</p><div><div>2</div><div>3</div></div><p>1</p>"
     css = "div > div {float:left; width:50%}"

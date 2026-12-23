@@ -21,9 +21,21 @@ module Kumihan
       end
 
       def sibling_blocks(node, nodes)
+        if sibling_columns?(node, nodes.first)
+          pair = aligned_pair(node, nodes.shift)
+          return [pair.with(style: pair.style.merge(both_floating: true))]
+        end
         return parse_block(node) unless nodes.first && right_float?(node) && row_tag?(nodes.first)
 
         [aligned_pair(nodes.shift, node)]
+      end
+
+      def sibling_columns?(left, right)
+        return false unless @browser_defaults && [left.name, right&.name] == %w[div div]
+
+        a = @resolver.resolve(left)
+        b = @resolver.resolve(right)
+        a[:float] == "left" && b[:float] == "right" && a[:width] && b[:width]
       end
 
       def right_float?(node)
@@ -100,13 +112,16 @@ module Kumihan
         Pair.new(aligned_item(left, left_style), aligned_item(right, right_style), { stacked:, floating: })
       end
 
+      def grouped_column?(node, style)
+        node.name == "div" && (style[:height] || node.elements.any? { |e| FLOW_BLOCKS.include?(e.name) })
+      end
+
       def aligned_item(node, style)
-        return row_paragraph(node, style) unless node.name == "div" && node.elements.any? do |e|
-          FLOW_BLOCKS.include?(e.name)
-        end
+        return row_paragraph(node, style) unless grouped_column?(node, style)
 
         tag(node, allowed_attributes: STYLE_ATTRIBUTES)
-        style = @policy.filter(style, PARAGRAPH_STYLE_KEYS, "aligned div")
+        allowed = @browser_defaults ? PARAGRAPH_STYLE_KEYS + [:height] : PARAGRAPH_STYLE_KEYS
+        style = @policy.filter(style, allowed, "aligned div")
         raise Error, "A grouped side column requires a width" unless style[:width]
 
         children = flow_blocks(node, FLOW_BLOCKS, style.slice(*INHERITED_KEYS))

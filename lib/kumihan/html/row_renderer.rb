@@ -16,7 +16,7 @@ module Kumihan
         left = measure_item(pair.left, size)
         right = measure_item(pair.right, size)
         return draw_stacked_pair(left, right, x:, y:) if pair.style[:stacked]
-        if pair.style[:adjacent]
+        if pair.style[:adjacent] || pair.style[:both_floating]
           return @writer.with_float_state(true) { draw_sides(left, right, x:, y:, style: pair.style) }
         end
 
@@ -59,11 +59,17 @@ module Kumihan
         raise Error, "Aligned items exceed layout width" if width > @width + 1e-9
       end
 
+      def column_height(item, box)
+        item.style.fetch(:height, 0) + box.inset(:top) + box.inset(:bottom)
+      end
+
       def measure_column(item, size)
         box = container_box(item, 0)
         width = box.width + box.inset(:left) + box.inset(:right)
         height = @writer.trial_height { |top| draw_container(item, x: 0, y: top, size:) }
         raise Error, "Side column exceeds page height" unless height
+
+        height = [height, column_height(item, box)].max
 
         RowItem.new(width, height, ->(x, y) { draw_container(item, x:, y:, size:) })
       end

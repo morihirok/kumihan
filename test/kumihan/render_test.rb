@@ -3,6 +3,29 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_browser_left_float_uses_the_smaller_of_maximum_and_remaining_width
+    html = '<div><span style="float:left;max-width:36pt;background:#ccc">請求請求</span>' \
+           '<span style="float:right">書</span></div><p>1</p>'
+    options = { css: "body,p {margin:0;line-height:18pt}", font_path:, html_defaults: :browser, y: 720 }
+    [[80, 36], [36, 24]].each do |width, limit|
+      page = pdf_page_contents(Kumihan.render(html, width:, **options)).first
+      assert_includes page, "72 684 #{limit} 36 re f"
+      assert_includes page, "#{72 + width - 12} 708 Td"
+      assert_includes page, "72 672 Td"
+    end
+    assert_raises(Kumihan::Error) { Kumihan.render(html, width: 10, **options) }
+  end
+
+  def test_browser_inline_column_shrinks_to_its_widest_child
+    html = '<div><div style="display:inline-block;background:#ccc"><p>請求</p><p>書</p></div>' \
+           '<div style="float:right;width:30pt"><p>1</p></div></div>'
+    css = "body,p {margin:0;line-height:18pt}"
+    pdf = Kumihan.render(html, css:, width: 80, font_path:, html_defaults: :browser, y: 720)
+    page = pdf_page_contents(pdf).first
+    assert_includes page, "72 684 24 36 re f"
+    assert_includes page, "122 708 Td"
+  end
+
   def test_underline_splits_at_wraps_and_stops_before_plain_text
     pdf = Kumihan.render("<p><u>1212</u>3</p>", font_path:, width: 14)
     page = pdf_page_contents(pdf).first

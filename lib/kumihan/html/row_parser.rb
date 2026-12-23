@@ -120,9 +120,10 @@ module Kumihan
         return row_paragraph(node, style) unless grouped_column?(node, style)
 
         tag(node, allowed_attributes: STYLE_ATTRIBUTES)
-        allowed = @browser_defaults ? PARAGRAPH_STYLE_KEYS + [:height] : PARAGRAPH_STYLE_KEYS
+        style = style.except(:display) if @browser_defaults && style[:display] == "inline-block"
+        allowed = @browser_defaults ? PARAGRAPH_STYLE_KEYS + %i[height max_width] : PARAGRAPH_STYLE_KEYS
         style = @policy.filter(style, allowed, "aligned div")
-        raise Error, "A grouped side column requires a width" unless style[:width]
+        raise Error, "A grouped side column requires a width" unless @browser_defaults || style[:width]
 
         children = flow_blocks(node, FLOW_BLOCKS, style.slice(*INHERITED_KEYS))
         Container.new(children, box_style(style.except(*INHERITED_KEYS)))
@@ -179,7 +180,8 @@ module Kumihan
       def row_paragraph(node, style = @resolver.resolve(node))
         tag(node, allowed_attributes: STYLE_ATTRIBUTES)
         style = style.except(:display) if style[:display] == "inline-block"
-        style = @policy.filter(style, PARAGRAPH_STYLE_KEYS, node.name)
+        keys = @browser_defaults ? PARAGRAPH_STYLE_KEYS + [:max_width] : PARAGRAPH_STYLE_KEYS
+        style = @policy.filter(style, keys, node.name)
         Paragraph.new(node.name, inline_text(node), box_style(style))
       end
     end

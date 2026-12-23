@@ -13,14 +13,24 @@ module Kumihan
       private
 
       def draw_pair(pair, x:, y:, size:)
-        left = measure_item(pair.left, size)
         right = measure_item(pair.right, size)
+        left = measure_left(pair, right.width, size)
         return draw_stacked_pair(left, right, x:, y:) if pair.style[:stacked]
         if pair.style[:adjacent] || pair.style[:both_floating]
           return @writer.with_float_state(true) { draw_sides(left, right, x:, y:, style: pair.style) }
         end
 
         draw_sides(left, right, x:, y:, style: pair.style)
+      end
+
+      def measure_left(pair, right_width, size)
+        item = pair.left
+        return measure_item(item, size) unless @browser_defaults && !pair.style[:stacked] && !item.style[:width]
+
+        available = @width - right_width
+        raise Error, "Aligned items exceed layout width" unless available.positive?
+
+        measure_item(item, size, available:)
       end
 
       def draw_stacked_pair(left, right, x:, y:)
@@ -63,7 +73,12 @@ module Kumihan
         item.style.fetch(:height, 0) + box.inset(:top) + box.inset(:bottom)
       end
 
-      def measure_column(item, size)
+      def measure_column(item, size, available)
+        item = sized_column(item, size, available) unless item.style[:width]
+        measure_sized_column(item, size)
+      end
+
+      def measure_sized_column(item, size)
         box = container_box(item, 0)
         width = box.width + box.inset(:left) + box.inset(:right)
         height = @writer.trial_height { |top| draw_container(item, x: 0, y: top, size:) }
@@ -72,6 +87,25 @@ module Kumihan
         height = [height, column_height(item, box)].max
 
         RowItem.new(width, height, ->(x, y) { draw_container(item, x:, y:, size:) })
+      end
+
+      def sized_column(item, size, available)
+        box = container_box(item, 0)
+        limit = content_limit(box, available)
+        widths = item.children.map do |child|
+          next limit unless child.is_a?(Parser::Paragraph) && !child.style[:width]
+
+          measure_item(child, size, available: limit).width
+        end
+        style = item.style.except(:box_sizing, :max_width)
+        item.with(style: style.merge(width: widths.max || limit))
+      end
+
+      def content_limit(box, available)
+        width = [box.width, available - box.inset(:left) - box.inset(:right)].min
+        raise Error, "No available width for aligned text" unless width.positive?
+
+        width
       end
 
       def draw_row(element, x:, y:, size:)
@@ -113,9 +147,9 @@ module Kumihan
         x + ((@width - width) * offset)
       end
 
-      def measure_item(item, size)
+      def measure_item(item, size, available: @width)
         item = resolve_margins(item)
-        return measure_column(item, size) if item.is_a?(Parser::Container)
+        return measure_column(item, size, available) if item.is_a?(Parser::Container)
 
         if item.is_a?(Parser::Image)
           width, height = image_dimensions(item)
@@ -123,21 +157,31 @@ module Kumihan
           return RowItem.new(width, height, paint)
         end
 
-        measure_text_item(item, size)
+        measure_text_item(item, size, available)
       end
 
-      def measure_text_item(item, size)
+      def measure_text_item(item, size, available)
         font_size = item.style.fetch(:size, size)
+        item = resolve_item_maximum(item)
         style = paragraph_style(item, font_size)
-        style[:width] = intrinsic_width(item, font_size, style) unless item.style[:width]
+        style[:width] = intrinsic_width(item, font_size, style, available) unless item.style[:width]
         measure_row_text(item.text, font_size, style)
       end
 
-      def intrinsic_width(item, size, style)
+      def resolve_item_maximum(item)
+        return item unless item.style[:max_width]
+
+        item.with(style: item.style.merge(max_width: resolve_length(item.style[:max_width], @width)))
+      end
+
+      def intrinsic_width(item, size, style, available)
         box = Layout::Box.new(**style, width: nil, available_width: @width)
-        layout = @writer.measure_text_blocks([item.text], size:, **style, width: box.width)
+        limit = content_limit(box, available)
+        width = @browser_defaults ? Float::MAX : box.width
+        layout = @writer.measure_text_blocks([item.text], size:, **style, width:)
         lines = layout.blocks.first.text_layout.lines
-        lines.map(&:width).max || box.width
+        natural = lines.map(&:width).max || limit
+        @browser_defaults ? [natural, limit].min : natural
       end
 
       def validate_item_width(block, width)

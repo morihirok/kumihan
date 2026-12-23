@@ -22,7 +22,7 @@ module Kumihan
                    "box-sizing" => %w[border-box content-box], "right" => %w[0 0px 0pt],
                    "top" => %w[0 0px 0pt] }.freeze
       BROWSER_KEYWORDS = KEYWORDS.merge("position" => %w[relative absolute fixed],
-                                        "overflow" => %w[auto],
+                                        "overflow" => %w[auto hidden],
                                         "bottom" => %w[0 0px 0pt], "left" => %w[0 0px 0pt]).freeze
 
       LENGTH_KEYS = { "font-size" => :size, "line-height" => :line_height, "width" => :width,

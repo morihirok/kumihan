@@ -3,6 +3,15 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_browser_final_cell_reserves_closing_padding_without_double_counting_short_lines
+    html = "<div><table><tr><td><span>1<br/>2</span></td></tr></table></div>"
+    css = "body {margin:0} table {border-spacing:0} td {padding:0} div {padding-bottom:6pt}" \
+          "span {display:block; font-size:12pt; line-height:10pt; padding-bottom:5pt}"
+    options = { font_path:, css:, html_defaults: :browser }
+    assert_equal 1, pdf_page_contents(Kumihan.render(html, y: 103, **options)).size
+    assert_equal 2, pdf_page_contents(Kumihan.render(html, y: 102, **options)).size
+  end
+
   def test_overcommitted_percentages_reserve_the_final_word_width
     html = "<table><tr><td>1</td><td>22 33</td></tr></table>"
     css = "body {margin:0} table {width:100%;border-spacing:0} td {width:40%;padding:0} td:first-child {width:96%}"

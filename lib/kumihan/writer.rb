@@ -234,9 +234,9 @@ module Kumihan
     end
 
     # Returns the table's bottom edge on the current (last) page.
-    def draw_table(layout, x:, y:, size: nil)
+    def draw_table(layout, x:, y:, size: nil, end_inset: 0)
       validate_layout_size(table_text_layouts(layout), size)
-      pages = table_pages(layout, y)
+      pages = table_pages(layout, y, end_inset)
       draw_page_fragments(pages, top: y) do |page_rows, top|
         draw_table_page(page_rows, x:, top: top - layout.top_gap)
       end
@@ -354,8 +354,8 @@ module Kumihan
       raise Error, "Page margins must be nonnegative finite lengths"
     end
 
-    def table_pages(layout, y)
-      paginator = Layout::TablePaginator.new(first_height: available_height(y) - layout.top_gap,
+    def table_pages(layout, y, end_inset)
+      paginator = Layout::TablePaginator.new(end_inset:, first_height: available_height(y) - layout.top_gap,
                                              continuation_height: available_height(content_top) - layout.top_gap)
       pages = paginator.paginate(layout.rows, header: layout.header, repeat_header: layout.repeat_header,
                                               footer: layout.footer)

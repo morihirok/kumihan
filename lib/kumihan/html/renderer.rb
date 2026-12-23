@@ -108,8 +108,10 @@ module Kumihan
 
       protected
 
-      def draw_children(children, width:, **position)
-        @width = width
+      def draw_children(children, box:, **position)
+        @width = box.width
+        @final_table_rows = children.last.rows if children.last.is_a?(Parser::Table)
+        @end_inset = box.inset(:bottom)
         @nested = true
         draw(children, **position)
       end
@@ -170,7 +172,7 @@ module Kumihan
       def draw_container(element, x:, y:, size:)
         box = container_box(element, x)
         @writer.draw_container(box, x:, y:, slice: @browser_defaults) do |top|
-          bottom = dup.draw_children(element.children, x: x + box.inset(:left), y: top, width: box.width, size:)
+          bottom = dup.draw_children(element.children, x: x + box.inset(:left), y: top, box:, size:)
           height = element.style[:height]
           height ? fixed_column_bottom(element, top - height, bottom) : bottom
         end
@@ -285,7 +287,9 @@ module Kumihan
       def draw_table(table, x:, y:, size:)
         layout = table_layout(table, size, @width) { |width| validate_page_width(x, width, "HTML table") }
         top = y - table.style.fetch(:padding_top, 0)
-        @writer.draw_table(layout, x:, y: top) - table.style.fetch(:padding_bottom, 0)
+        padding = table.style.fetch(:padding_bottom, 0)
+        closing = @browser_defaults && @final_table_rows.equal?(table.rows) ? @end_inset : 0
+        @writer.draw_table(layout, x:, y: top, end_inset: padding + closing) - padding
       end
 
       def table_layout(table, size, container_width)

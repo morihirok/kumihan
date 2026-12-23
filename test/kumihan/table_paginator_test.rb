@@ -5,6 +5,12 @@ require "test_helper"
 class KumihanTablePaginatorTest < Minitest::Test
   Row = Data.define(:height)
 
+  def test_closing_padding_is_reserved_only_with_the_last_row
+    row = Row.new(20)
+    paginator = Kumihan::Layout::TablePaginator.new(first_height: 40, continuation_height: 40, end_inset: 5)
+    assert_equal [[row, row], [row], [row]], paginator.paginate([row] * 4)
+  end
+
   def test_footer_is_reserved_only_on_pages_with_body_content
     header, row, footer = [10, 30, 15].map { |height| Row.new(height) }
     paginator = Kumihan::Layout::TablePaginator.new(first_height: 50, continuation_height: 55)

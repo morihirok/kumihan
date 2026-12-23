@@ -4,7 +4,8 @@ module Kumihan
   module Layout
     # Groups table rows into pages, preserving their order.
     class TablePaginator
-      def initialize(first_height:, continuation_height:)
+      def initialize(first_height:, continuation_height:, end_inset: 0)
+        @end_inset = end_inset
         @first_height = first_height
         @continuation_height = continuation_height
       end
@@ -12,7 +13,7 @@ module Kumihan
       def paginate(rows, header: nil, repeat_header: true, footer: nil)
         return paginate_body(rows, header, repeat_header) unless footer
 
-        body = TablePaginator.new(first_height: @first_height - footer.height,
+        body = TablePaginator.new(end_inset: @end_inset, first_height: @first_height - footer.height,
                                   continuation_height: @continuation_height - footer.height)
         pages = body.paginate(rows, header:, repeat_header:)
         pages.each { |page| page << footer unless page.empty? }
@@ -39,13 +40,21 @@ module Kumihan
         remaining = first_height
         groups.each_with_object([[]]) do |group, pages|
           remaining = start_page(pages, 0, continuation_height) if forced_break?(group.last, pages.last)
-          split_group(group, remaining, continuation_height).each_with_index do |part, index|
-            height = part.sum(&:height)
-            remaining = start_page(pages, height, continuation_height) if index.positive? || exceeds?(height, remaining)
-            pages.last.concat(part)
-            remaining -= height
-          end
+          parts = split_group(group, remaining, continuation_height)
+          inset = group.equal?(groups.last) ? @end_inset : 0
+          remaining = place_parts(parts, pages, remaining, continuation_height, inset)
         end
+      end
+
+      def place_parts(parts, pages, remaining, available, inset)
+        parts.each_with_index do |part, index|
+          height = part.sum(&:height)
+          height += inset if part.equal?(parts.last)
+          remaining = start_page(pages, height, available) if index.positive? || exceeds?(height, remaining)
+          pages.last.concat(part)
+          remaining -= height
+        end
+        remaining
       end
 
       def forced_break?(row, page)

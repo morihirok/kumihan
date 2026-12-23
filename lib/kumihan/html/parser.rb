@@ -310,7 +310,16 @@ module Kumihan
       end
 
       def span_paragraph(node)
-        row_paragraph(node, @resolver.resolve(node).except(:display))
+        row_paragraph(node, block_span_padding(@resolver.resolve(node).except(:display)))
+      end
+
+      def block_span_padding(style)
+        height = style[:line_height]
+        return style unless style[:padding_bottom] && height.is_a?(Numeric)
+
+        # TextBox already reserves ink below a short final line.
+        extra = [style.fetch(:size, @base_size) - height, 0].max
+        style.merge(padding_bottom: [style[:padding_bottom] - extra, 0].max)
       end
 
       def anonymous_paragraph(nodes, style)
@@ -623,6 +632,7 @@ module Kumihan
         tag(span, allowed_attributes: STYLE_ATTRIBUTES)
         style = @resolver.resolve(span)
         properties = cell_span_properties(style)
+        properties = block_span_padding(properties) if style[:display] == "block"
         result = box.merge(properties, span_padding(properties, box))
         return result if style[:display] == "block"
 

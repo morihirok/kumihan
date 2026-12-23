@@ -392,9 +392,10 @@ Paragraphs have top and bottom margins equal to their font size. Heading
 margins are 0.67, 0.83, 1, 1.33, 1.67 and 2.33 times their own font size.
 
 In normal block flow, adjacent vertical margins use the larger value, not
-the sum. There is no additional gap between blocks. This is a sibling rule,
-not full browser margin collapsing. The first block's top margin counts
-towards its position. To take full control of spacing and weight:
+the sum. In browser mode, this also applies to adjoining absolute vertical
+margins between a container and its first or last child, and through empty
+paragraphs and divs. Padding or a border separates margins on that edge.
+This is not full CSS margin collapsing. To take full control of spacing and weight:
 
 ```css
 p, h1, h2, h3, h4, h5, h6 { margin: 0 }
@@ -445,7 +446,7 @@ a minimum of 1px (0.75pt). For example, at normal zoom a 1pt border occupies
 | `span` in browser mode | A block span starts a new block in a container. A span wrapping a cell's content can set text metrics and padding. |
 | `div` in a heading or table cell | Starts a separate line unless styled with `display: inline`. |
 | `strong` or `b`, `em` or `i` | Bold uses a supplied font or a synthetic stroke. Italic falls back to regular. The innermost face wins when nested. |
-| `a` | Renders its contents without adding a clickable link or fetching the URL. |
+| `a` | Browser mode draws links with `href` in blue with an underline. Override with `color` or `text-decoration: none`. No URL fetching or PDF link annotation. |
 | `small` | Defaults to 80% of the surrounding font size, on the same baseline |
 | `span`, `th`, `td` | `white-space: nowrap` keeps text together but respects explicit breaks. Runs wider than a full line wrap as a last resort. |
 
@@ -517,6 +518,7 @@ headings in a cell retain their own size and vertical margins.
   to space cells without an implicit grid. One length sets both gaps; two
   set horizontal then vertical gaps. This is the default in browser mode
   (2px spacing, 1px cell padding). Collapsed tables disregard spacing.
+  A row background fills its cells unless a cell specifies its own color.
   Tables accept vertical margins. Rows stay together when they fit a fresh
   page, including with `page-break-inside: avoid`. A `tfoot` styled as
   `table-row-group` remains in normal flow.
@@ -570,6 +572,9 @@ In browser mode, if the first child is an inline block, both children
 share the row. Set `top: 0` for explicit top alignment in either mode.
 
 In browser mode, a single right float inside a div occupies its own row.
+Within a floated column, a direct `p` with `display: inline-block` and no
+explicit width fits its text up to the available width. A bottom border
+then follows that width rather than spanning the column.
 In a pair, an auto-sized left item uses at most the space left by the
 right item. Use `max-width` to wrap long labels while keeping the price
 on the first line. An inline-block column containing text paragraphs can

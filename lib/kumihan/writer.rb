@@ -219,6 +219,13 @@ module Kumihan
       @font_metrics[:regular]&.font_file&.family_names || []
     end
 
+    def minimum_cell_width(cell, size:)
+      insets = Layout::TableLayout.insets(cell)
+      box = Layout::TextBox.new(metrics: @font_metrics, width: Float::MAX,
+                                font_size: cell.font_size || size, **cell.text_style)
+      box.minimum_width(cell.text) + insets[:left] + insets[:right]
+    end
+
     def measure_table(rows, columns:, size: 12, spacing: [0, 0], **)
       raise Error, "Tables require an embedded TrueType font" unless @font
 

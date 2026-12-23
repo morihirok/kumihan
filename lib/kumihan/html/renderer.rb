@@ -48,6 +48,7 @@ module Kumihan
         raise Error, "Invalid HTML font size" unless base&.finite? && base.positive?
 
         scaled = base * @zoom
+        @base_size = scaled
         @browser_defaults = parser_options[:html_defaults] == :browser
         parser = Parser.new(base_size: scaled, zoom: @zoom, **parser_options) { @writer.font_families }
         elements = parser.parse(source)
@@ -349,7 +350,7 @@ module Kumihan
           background: cell.background,
           padding: cell_padding(cell), border: cell.border,
           border_color: cell.border_color,
-          valign: cell.valign, text_style: cell.text_style,
+          valign: cell.valign, text_style: cell.text_style.merge(collapse_spaces: @browser_defaults),
           edges: cell.edges, padding_edges: cell_box_padding(cell)
         }
       end
@@ -462,7 +463,37 @@ module Kumihan
         total = widths.sum
         return widths if (total - width).abs < 1e-9
 
-        widths.map { |value| value * width.fdiv(total) }
+        scaled = widths.map { |value| value * width.fdiv(total) }
+        return scaled if total < width
+
+        fit_trailing_column(table, widths, width) || scaled
+      end
+
+      def fit_trailing_column(table, widths, width)
+        return if table.style[:table_layout] == "fixed"
+
+        preceding = widths[0...-1]
+        residual = width - preceding.sum
+        return unless residual.positive?
+
+        minimum = trailing_minimum(table, widths.size)
+        return unless minimum > residual && minimum < width
+
+        factor = (width - minimum).fdiv(preceding.sum)
+        preceding.map { |value| value * factor } << minimum
+      end
+
+      def trailing_minimum(table, count)
+        rows = table.headers + table.rows
+        return 0 unless rows.all? { |row| row.size == count && row.last.text.is_a?(String) }
+
+        separate = table.style.key?(:border_spacing)
+        rows.map { |row| minimum_width(row.last, separate) }.max || 0
+      end
+
+      def minimum_width(cell, separate)
+        cell = separate_cell(cell) if separate
+        @writer.minimum_cell_width(table_cell(cell, @base_size), size: @base_size)
       end
 
       def percentage_column?(hint)

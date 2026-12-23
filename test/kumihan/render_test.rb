@@ -3,6 +3,13 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_overcommitted_percentages_reserve_the_final_word_width
+    html = "<table><tr><td>1</td><td>22 33</td></tr></table>"
+    css = "body {margin:0} table {width:100%;border-spacing:0} td {width:40%;padding:0} td:first-child {width:96%}"
+    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser, width: 160)
+    assert_match(/([\d.]+) 708 Td <00020002>.*\1 690 Td <00030003>/m, pdf_page_contents(pdf).first)
+  end
+
   def test_browser_inline_cell_preserves_parent_line_height
     html = "<table><tr><td><span>1<div></div><span>2</span></span></td></tr></table><p>3</p>"
     css = "body,p {margin:0} table {border-spacing:0} td {line-height:24pt;padding:0} span {line-height:14pt}"

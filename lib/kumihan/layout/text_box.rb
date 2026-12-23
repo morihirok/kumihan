@@ -82,11 +82,17 @@ module Kumihan
         raise Error, "Cannot encode text: #{e.message}"
       end
 
+      def minimum_width(value)
+        lines = value.is_a?(InlineText) ? value.lines : plain_lines(value)
+        lines.map { |line| measure_runs(line).map(&:last).max || 0 }.max || 0
+      end
+
       private
 
       def initialize_text_style(style)
         @color = style[:color]
         @inline_end = style[:inline_end]
+        @collapse_spaces = style[:collapse_spaces] || @inline_end
         @bold = style[:bold]
         @spacing = style.fetch(:letter_spacing, 0)
         @break_all = style[:word_break] == "break-all"
@@ -116,12 +122,20 @@ module Kumihan
         return [build_line([], 0.0)] if runs.empty?
 
         runs.last[1] += @inline_end if final && @inline_end
-        split_lines(runs).map { |group| line_from_runs(group) }
+        split_lines(runs).filter_map { |group| line_from_runs(group) }
       end
 
       def line_from_runs(group)
-        group.pop if @inline_end && group.last.first.last.text == " "
+        if @collapse_spaces
+          group.shift while space_run?(group.first)
+          group.pop while space_run?(group.last)
+          return if group.empty?
+        end
         build_line(group.flat_map(&:first), group.sum(&:last))
+      end
+
+      def space_run?(run)
+        run&.first&.one? && run.first.first.text == " "
       end
 
       def build_line(segments, width)

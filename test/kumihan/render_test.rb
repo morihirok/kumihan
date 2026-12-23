@@ -3,6 +3,22 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_single_right_float_reserves_its_line
+    html = '<div><span style="float:right">書</span></div><p>請</p>'
+    pdf = Kumihan.render(html, font_path:, css: "body,p {margin:0;line-height:18pt}",
+                               y: 720, width: 100, html_defaults: :browser)
+    assert_match(/160 708 Td .*72 690 Td/m, pdf_page_contents(pdf).first)
+  end
+
+  def test_absolute_date_after_inline_block_shares_its_line
+    html = '<div style="position:relative"><h1 style="display:inline-block">請</h1>' \
+           '<p style="position:absolute;right:0;display:inline-block">書</p></div><p>1</p>'
+    css = "body,h1,p {margin:0;font-size:12pt;line-height:18pt}"
+    pdf = Kumihan.render(html, font_path:, css:, y: 720, width: 100, html_defaults: :browser)
+    page = pdf_page_contents(pdf).first
+    assert_pdf_includes_all(page, ["72 708 Td", "160 708 Td", "72 690 Td"])
+  end
+
   def test_browser_left_float_uses_the_smaller_of_maximum_and_remaining_width
     html = '<div><span style="float:left;max-width:36pt;background:#ccc">請求請求</span>' \
            '<span style="float:right">書</span></div><p>1</p>'

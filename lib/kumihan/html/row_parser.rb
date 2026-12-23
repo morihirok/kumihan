@@ -62,12 +62,24 @@ module Kumihan
       end
 
       def aligned_children(element, style)
+        return single_right_row(element.elements[1], style) if single_right?(element)
         return unless pair_candidate?(element)
 
         first, second = element.elements.to_a
         return left_columns(first, second, style) if adjacent_columns?(first, second)
 
         anchored_children(first, second, style)
+      end
+
+      def single_right?(element)
+        @browser_defaults && element.elements.size == 1 && right_float?(element.elements[1]) &&
+          element.texts.all? { |text| text.value.strip.empty? }
+      end
+
+      def single_right_row(node, style)
+        item = aligned_item(node, @resolver.resolve(node).except(:float))
+        outer = @policy.filter(style, PARAGRAPH_STYLE_KEYS, "div")
+        wrap_container([Row.new([[item]], { align: "right" })], outer)
       end
 
       def anchored_children(first, second, style)
@@ -107,9 +119,15 @@ module Kumihan
         left_style = left_style.except(:float) if left_style[:float] == "left"
         right_style = @resolver.resolve(right)
         floating = right_float?(right)
-        stacked = !floating && !right_style.key?(:top)
+        stacked = !floating && stacked_position?(left_style, right_style)
         right_style = floating ? right_style.except(:float) : right_style.except(:position, :right, :top)
         Pair.new(aligned_item(left, left_style), aligned_item(right, right_style), { stacked:, floating: })
+      end
+
+      def stacked_position?(left, right)
+        return false if right.key?(:top)
+
+        !@browser_defaults || left[:display] != "inline-block"
       end
 
       def grouped_column?(node, style)

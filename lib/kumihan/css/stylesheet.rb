@@ -25,6 +25,7 @@ module Kumihan
 
       def resolve(element, inline:)
         style = cascade(element, inline)
+        style.delete(:line_height) if style[:line_height] == :inherit
         if style[:height] == :full
           @policy.unsupported("Only body supports height: 100%") unless element.tag == "body"
           style.delete(:height)

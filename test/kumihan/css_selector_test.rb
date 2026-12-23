@@ -3,6 +3,12 @@
 require "test_helper"
 
 class KumihanCssSelectorTest < Minitest::Test
+  def test_explicit_line_height_inheritance_overrides_an_earlier_rule
+    css = "div {line-height:19pt} p {line-height:12pt} .copy {line-height:inherit}"
+    blocks = parse('<div><p>A</p><p class="copy">B</p></div>', css:)
+    assert_equal([12, 19], blocks.map { |block| block.style[:line_height] })
+  end
+
   def test_child_positions_count_only_elements_and_preserve_specificity
     css = "td:nth-child(2) {padding:4pt} tr > td:last-child {padding:6pt} td {padding:1pt}"
     html = "<table><tr><td>A</td> <!-- note --> <td>B</td><td>C</td></tr></table>"

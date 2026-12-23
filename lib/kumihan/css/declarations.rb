@@ -311,6 +311,8 @@ module Kumihan
       end
 
       def line_height(value)
+        return :inherit if value == "inherit"
+
         unitless = value.match?(/\A[+]?(?:\d+|\d*\.\d+)\z/)
         height = unitless ? relative(value, 1, allow_zero: true) : points("line-height", value, allow_zero: true)
         raise Unsupported, "Zero line height is not supported" if height.is_a?(Numeric) && height.zero?

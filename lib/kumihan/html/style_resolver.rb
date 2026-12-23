@@ -49,6 +49,9 @@ module Kumihan
       end
 
       def resolve_spacing(style, size)
+        height = style[:line_height]
+        style.delete(:line_height) if height == :normal
+        style[:line_height] = height.factor * size if height.is_a?(Css::Declarations::PercentageHeight)
         [*Css::Declarations::PADDING_KEYS.values, :letter_spacing].each do |key|
           value = style[key]
           style[key] = value.points(size) if value.is_a?(Css::Declarations::Relative)

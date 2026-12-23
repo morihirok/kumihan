@@ -3,6 +3,20 @@
 require "test_helper"
 
 class KumihanCssSelectorTest < Minitest::Test
+  def test_percent_line_height_is_computed_before_inheritance
+    html = "<div><p>A</p><p>B</p></div>"
+    css = "div {font-size:10pt; line-height:150%} p {font-size:8pt} p:last-child {line-height:normal}"
+    first, second = parse(html, css:, html_defaults: :browser).first.children
+    assert_equal 15, first.style[:line_height]
+    refute second.style[:line_height]
+  end
+
+  def test_relative_letter_spacing_uses_the_element_font_size
+    html = "<div><p>A</p></div>"
+    css = "div {font-size:20pt; letter-spacing:-.02em} p {font-size:10pt}"
+    assert_in_delta(-0.4, parse(html, css:).first.style[:letter_spacing])
+  end
+
   def test_browser_text_and_page_break_aliases
     html = "<p>A</p>"
     css = "p {text-wrap:normal; word-wrap:break-word; break-inside:avoid}"

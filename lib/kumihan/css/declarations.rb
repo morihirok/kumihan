@@ -35,6 +35,7 @@ module Kumihan
       NAMED_COLORS = { "white" => "#fff", "black" => "#000" }.freeze
       EM_PROPERTIES = (PADDING_KEYS.keys + ["border"]).freeze
       ViewportWidth = Data.define(:factor)
+      PercentageHeight = Data.define(:factor)
       Relative = Data.define(:factor) do
         def points(base)
           base * factor
@@ -361,7 +362,13 @@ module Kumihan
 
       def line_height(value)
         return :inherit if value == "inherit"
+        return :normal if value == "normal"
+        return PercentageHeight.new(relative(value.delete_suffix("%"), 100).factor) if value.end_with?("%")
 
+        explicit_pitch(value)
+      end
+
+      def explicit_pitch(value)
         unitless = value.match?(/\A[+]?(?:\d+|\d*\.\d+)\z/)
         height = unitless ? relative(value, 1, allow_zero: true) : points("line-height", value, allow_zero: true)
         raise Unsupported, "Zero line height is not supported" if height.is_a?(Numeric) && height.zero?

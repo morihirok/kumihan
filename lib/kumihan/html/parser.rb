@@ -285,14 +285,25 @@ module Kumihan
       end
 
       def flow_blocks(element, tags, style)
-        groups = element.children.chunk do |node|
-          node.is_a?(REXML::Element) && tags.include?(node.name) ? :_alone : :inline
-        end
+        groups = element.children.chunk { |node| flow_block?(node, tags) ? :_alone : :inline }
         groups.flat_map do |kind, nodes|
-          next parse_block(nodes.first) if kind == :_alone
+          next anonymous_paragraph(nodes, style) if kind == :inline
 
-          anonymous_paragraph(nodes, style)
+          first = nodes.first
+          first.name == "span" ? [span_paragraph(first)] : parse_block(first)
         end
+      end
+
+      def flow_block?(node, tags)
+        node.is_a?(REXML::Element) && (tags.include?(node.name) || block_span?(node))
+      end
+
+      def block_span?(node)
+        @browser_defaults && node.name == "span" && @resolver.resolve(node)[:display] == "block"
+      end
+
+      def span_paragraph(node)
+        row_paragraph(node, @resolver.resolve(node).except(:display))
       end
 
       def anonymous_paragraph(nodes, style)

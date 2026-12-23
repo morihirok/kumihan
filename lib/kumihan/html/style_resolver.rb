@@ -41,11 +41,25 @@ module Kumihan
       def compute(element, inherited, presentation)
         defaults = Css::Defaults.for(element.name, inherited, @base_size)
         style = inherited.merge(defaults, presentation, specified(element))
+        resolve_color(element, style)
         size = style[:size]
         style[:size] = size.points(inherited.fetch(:size, @base_size)) if size.is_a?(Css::Declarations::Relative)
         resolve_edges(style, style.fetch(:size, @base_size))
         Css::Defaults.apply_margins(element.name, style, @base_size)
         style.freeze
+      end
+
+      def resolve_color(element, style)
+        color = style[:color]
+        return unless color.is_a?(Css::Declarations::Translucent)
+
+        background = style[:background]
+        parent = element.parent
+        while !background && selector(parent)
+          background = resolve(parent)[:background]
+          parent = parent.parent
+        end
+        style[:color] = color.over(background || [1, 1, 1])
       end
 
       def resolve_spacing(style, size)

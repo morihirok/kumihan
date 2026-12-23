@@ -3,6 +3,16 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_browser_block_span_keeps_the_parent_background_for_translucent_text
+    css = "div {background:#000} span {display:block; font-style:normal; color:rgba(255,0,0,0.5);padding-bottom:3pt}"
+    html = "<div><span>A</span>B</div>"
+    container = Kumihan::Html::Parser.new(css:, html_defaults: :browser).parse(html).first.children.first
+    assert_equal %w[A B], container.children.map(&:text)
+    style = container.children.first.style
+    assert_equal [0.5, 0, 0], style[:color]
+    assert_equal 3, style[:padding_bottom]
+  end
+
   def test_address_is_a_separate_italic_block_in_browser_cells
     text = browser_cell("A<br><address>B<br>C<br></address>D", "").text
     assert_equal "A\nB\nC\nD", text.to_s

@@ -9,6 +9,7 @@ module Kumihan
     # Parses the supported subset of inline style declarations.
     class Declarations
       PRINT_DEFAULTS = { "box-shadow" => %w[none], "text-wrap" => %w[normal],
+                         "font-style" => %w[normal],
                          "-webkit-font-smoothing" => %w[antialiased auto none subpixel-antialiased],
                          "-webkit-text-size-adjust" => %w[auto none 100%] }.freeze
 
@@ -34,6 +35,12 @@ module Kumihan
       SPACING_KEYS = PADDING_KEYS.merge(MARGIN_KEYS).freeze
       NAMED_COLORS = { "white" => "#fff", "black" => "#000" }.freeze
       EM_PROPERTIES = (PADDING_KEYS.keys + ["border"]).freeze
+      Translucent = Data.define(:channels, :alpha) do
+        def over(background)
+          channels.zip(background).map { |color, base| (color * alpha) + (base * (1 - alpha)) }.freeze
+        end
+      end
+
       ViewportWidth = Data.define(:factor)
       PercentageHeight = Data.define(:factor)
       Relative = Data.define(:factor) do
@@ -124,7 +131,7 @@ module Kumihan
 
       def apply(style, property, value)
         return style[:nowrap] = true if property == "white-space" && value == "nowrap"
-        return style[:color] = css_color(value) if property == "color"
+        return style[:color] = text_color(value) if property == "color"
         return style[:bold] = bold_weight(value) if property == "font-weight"
 
         return apply_text(style, property, value) if %w[word-break overflow-wrap letter-spacing
@@ -251,9 +258,14 @@ module Kumihan
         channels.map { |channel| channel.fdiv(255) }.freeze
       end
 
-      def css_color(value)
-        return footer_color(value) if @footer && value.start_with?("rgba(")
+      def text_color(value)
+        return css_color(value) unless (@browser || @footer) && value.start_with?("rgba(")
 
+        color = translucent_color(value)
+        @footer ? color.over([1, 1, 1]) : color
+      end
+
+      def css_color(value)
         opaque_color(NAMED_COLORS.fetch(value, value))
       end
 
@@ -267,13 +279,12 @@ module Kumihan
         end
       end
 
-      # Margin boxes are painted on white paper, outside the body background.
-      def footer_color(value)
+      def translucent_color(value)
         match = /\Argba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)\z/.match(value)
         alpha = Float(match[4], exception: false) if match
-        raise Unsupported, "Invalid footer color" unless alpha&.between?(0, 1)
+        raise Unsupported, "Invalid RGBA color" unless alpha&.between?(0, 1)
 
-        rgb_color(match.captures.take(3)).map { |v| 1 - ((1 - v) * alpha) }.freeze
+        Translucent.new(rgb_color(match.captures.take(3)), alpha)
       end
 
       def apply_layout(style, property, value)

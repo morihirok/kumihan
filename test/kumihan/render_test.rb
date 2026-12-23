@@ -3,6 +3,14 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_empty_browser_breaks_separate_content_without_blank_pages
+    marker = '<div style="page-break-before:always"></div>'
+    html = [marker, "<p>1</p>", marker, marker, "<p>2</p>", marker].join
+    pages = pdf_page_contents(Kumihan.render(html, font_path:, html_defaults: :browser))
+    assert_equal 2, pages.size
+    assert_includes pages.last, "<0002>"
+  end
+
   def test_browser_separate_table_padding_surrounds_its_rows
     html = "<table><tr><td>1</td></tr></table><p>2</p>"
     css = "body, p {margin:0} table {padding:6pt 0 8pt; border-spacing:0} td {padding:0; line-height:20pt}"

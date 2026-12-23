@@ -269,7 +269,10 @@ module Kumihan
 
       def wrap_container(children, style)
         box = style.except(*INHERITED_KEYS)
-        return children if box.empty? || children.empty?
+        return children if box.empty?
+
+        forced = @browser_defaults && (box[:page_break_before] || box[:page_break_after])
+        return children if children.empty? && !forced
 
         [Container.new(children.freeze, box_style(box))]
       end

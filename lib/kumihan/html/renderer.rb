@@ -73,9 +73,23 @@ module Kumihan
       end
       private :draw_flow
 
+      def merge_empty_breaks(elements)
+        pending = false
+        elements.filter_map do |element|
+          if element.is_a?(Parser::Container) && element.children.empty?
+            pending = true
+            next
+          end
+          next element unless pending
+
+          pending = false
+          element.with(style: element.style.merge(page_break_before: true))
+        end
+      end
+
       def draw(elements, x:, y:, size: 12)
         previous = nil
-        elements.each do |element|
+        merge_empty_breaks(elements).each do |element|
           element = resolve_margins(element)
           top = flow_top(previous, element, y)
           block = without_vertical_margins(element)

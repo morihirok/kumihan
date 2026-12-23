@@ -262,15 +262,23 @@ module Kumihan
 
       def draw_paragraph(paragraph, x:, y:, size:)
         font_size = paragraph.style.fetch(:size, size)
-        style = paragraph_style(paragraph, font_size, x:)
-        style[:list_marker] = true if @browser_defaults && paragraph.tag == "li"
+        style = paragraph_draw_style(paragraph, font_size, x)
         layout = @writer.measure_text_blocks([paragraph.text], size: font_size, **style)
         validate_paragraph_width(layout.blocks.first, Float(style.fetch(:width)), x)
         @writer.draw_paragraph(layout, x:, y:)
       end
 
+      def paragraph_draw_style(paragraph, font_size, x)
+        style = paragraph_style(paragraph, font_size, x:)
+        if paragraph.style[:display] == "inline-block" && !paragraph.style[:width]
+          style[:width] = intrinsic_width(paragraph, font_size, style, @width)
+        end
+        style[:list_marker] = true if @browser_defaults && paragraph.tag == "li"
+        style
+      end
+
       def paragraph_style(paragraph, font_size, x: nil)
-        style = paragraph.style.except(:size, *Parser::PAGE_BREAK_KEYS)
+        style = paragraph.style.except(:size, :display, *Parser::PAGE_BREAK_KEYS)
         width = resolve_length(style[:width], @width)
         box = Layout::Box.new(**style, width:, available_width: @width)
         style[:width] = box.width

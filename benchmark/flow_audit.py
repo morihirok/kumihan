@@ -25,6 +25,10 @@ def decoration(path, kind):
 def audit(name, reference, output):
     kind = name.split("-")[-1]
     a, b = extract(reference), extract(output)
+    if kind == "inline":
+        # The two floats can paint in opposite orders on the same baseline.
+        for _, chars in (a, b):
+            chars.sort(key=lambda c: (c[1], c[3], c[2]))
     result = compare(a, b)
     if not result["text_match"] or not result["breaks_match"]:
         raise ValueError("text or line breaks differ")

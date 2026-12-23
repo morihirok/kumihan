@@ -416,7 +416,14 @@ module Kumihan
       def paragraph_properties(element)
         style = @resolver.resolve(element)
         style = style.except(:display, :margin_top, :margin_bottom) if inline_heading?(element)
-        @policy.filter(style, PARAGRAPH_STYLE_KEYS, element.name)
+        keys = PARAGRAPH_STYLE_KEYS
+        keys += [:display] if inline_column_paragraph?(element, style)
+        @policy.filter(style, keys, element.name)
+      end
+
+      def inline_column_paragraph?(element, style)
+        @browser_defaults && element.name == "p" && style[:display] == "inline-block" &&
+          @resolver.resolve(element.parent)[:float]
       end
 
       def paragraph_blocks(element)

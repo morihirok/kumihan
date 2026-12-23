@@ -3,6 +3,13 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_browser_separate_table_padding_surrounds_its_rows
+    html = "<table><tr><td>1</td></tr></table><p>2</p>"
+    css = "body, p {margin:0} table {padding:6pt 0 8pt; border-spacing:0} td {padding:0; line-height:20pt}"
+    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser)
+    assert_match(/72 702 Td .*72 674 Td/m, pdf_page_contents(pdf).first)
+  end
+
   def test_browser_sibling_columns_reserve_height_and_background
     html = '<div class="a"><p>1</p></div><div class="b"><p>2</p></div><p>3</p>'
     css = "body,p {margin:0} div {width:50%;height:60pt;background:#ccc} .a {float:left} .b {float:right}"

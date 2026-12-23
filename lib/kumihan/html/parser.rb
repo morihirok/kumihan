@@ -480,6 +480,7 @@ module Kumihan
         style = style.except(:vertical_align) if @browser_defaults
         allowed = [*PAGE_BREAK_KEYS, *INHERITED_KEYS, :width, :table_layout, :border_collapse, :border_spacing,
                    :margin_top, :margin_bottom]
+        allowed.push(:padding_top, :padding_bottom) if @browser_defaults
         allowed.concat(CELL_EDGE_KEYS, [:border_radius]) if style[:border_collapse] == "collapse"
         @policy.filter(style, allowed, "table").except(*INHERITED_KEYS).merge(row_breaks: row_breaks(rows))
       end
@@ -488,7 +489,8 @@ module Kumihan
         cells, style = table_boxes(headers + rows, style)
         widths, spans = column_widths(cells, columns, style)
         box = style.slice(:width, :row_breaks, :table_layout, :margin_top, :margin_bottom, :border_spacing,
-                          *PAGE_BREAK_KEYS)
+                          :padding_top, :padding_bottom, *PAGE_BREAK_KEYS)
+        box = box.except(:padding_top, :padding_bottom) if style[:border_collapse] == "collapse"
         header_rows = cells.shift(headers.length)
         Table.new(header_rows, cells, widths, box, pagination.fetch(:repeat_header), spans,
                   pagination.fetch(:footer_count))

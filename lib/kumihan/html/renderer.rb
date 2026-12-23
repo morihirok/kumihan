@@ -255,7 +255,8 @@ module Kumihan
 
       def draw_table(table, x:, y:, size:)
         layout = table_layout(table, size, @width) { |width| validate_page_width(x, width, "HTML table") }
-        @writer.draw_table(layout, x:, y:)
+        top = y - table.style.fetch(:padding_top, 0)
+        @writer.draw_table(layout, x:, y: top) - table.style.fetch(:padding_bottom, 0)
       end
 
       def table_layout(table, size, container_width)
@@ -302,9 +303,12 @@ module Kumihan
 
       def nested_table(table, size)
         measure = lambda do |width|
-          table_layout(table, size, width) do |outer|
+          layout = table_layout(table, size, width) do |outer|
             raise Error, "Nested table exceeds the cell content width" if outer > width + 1e-9
           end
+          top = table.style.fetch(:padding_top, 0)
+          height = layout.height + top + table.style.fetch(:padding_bottom, 0)
+          layout.with(top_gap: layout.top_gap + top, height:)
         end
         Layout::TableLayout::DeferredContent.new(0, measure)
       end

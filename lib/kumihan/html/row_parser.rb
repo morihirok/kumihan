@@ -147,6 +147,11 @@ module Kumihan
         Container.new(children, box_style(style.except(*INHERITED_KEYS)))
       end
 
+      def inline_column_row(element, style)
+        item = aligned_item(element, style)
+        [Row.new([[item].freeze].freeze, @resolver.resolve(element.parent).slice(:align))]
+      end
+
       def row_content?(element)
         element.elements.any? do |child|
           next mixed_image?(element) if child.name == "img"
@@ -185,7 +190,7 @@ module Kumihan
       def row_item(node, inherited)
         if node.is_a?(REXML::Element)
           return parse_image(node) if node.name == "img"
-          return row_paragraph(node) if row_tag?(node)
+          return row_element(node) if row_tag?(node)
         end
 
         parts = [inline_node(node)].flatten
@@ -193,6 +198,13 @@ module Kumihan
 
         text = normalize_parts(parts)
         Paragraph.new("p", text, inherited) unless text.empty?
+      end
+
+      def row_element(node)
+        style = @resolver.resolve(node)
+        return aligned_item(node, style) if @browser_defaults && style[:display] == "inline-block"
+
+        row_paragraph(node, style)
       end
 
       def row_paragraph(node, style = @resolver.resolve(node))

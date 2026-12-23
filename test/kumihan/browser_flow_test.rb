@@ -3,6 +3,30 @@
 require "test_helper"
 
 class KumihanBrowserFlowTest < Minitest::Test
+  def test_standalone_inline_div_shrinks_to_its_text
+    page = render_pages('<div style="display:inline-block;border-bottom:2px solid #000">請求</div>').first
+    assert_match(/24 1.5 re f/, page)
+  end
+
+  def test_inline_paragraph_in_standalone_and_paired_inline_columns
+    column = '<div style="display:inline-block;width:60pt;background:#ccc">' \
+             '<p style="display:inline-block;border-bottom:2px solid #000">請求</p></div>'
+    right = '<div style="float:right">1</div>'
+    [column, "<div>#{column}#{right}</div>", "<div>#{column}</div>"].each do |html|
+      page = render_pages(html, css: "p {margin:0}").first
+      assert_match(/60 19.5 re f/, page)
+      assert_match(/24 1.5 re f/, page)
+    end
+  end
+
+  def test_adjacent_inline_columns_fit_their_widest_paragraph
+    column = '<div class="column"><p class="label">請</p><p>請求</p></div>'
+    css = "body,p {margin:0;line-height:18pt} .column,.label {display:inline-block} .label {border-bottom:2px solid}"
+    page = render_pages("<div>#{column}#{column}</div>", css:).first
+    assert_equal 2, page.scan("12 1.5 re f").size
+    assert_match(/96 [\d.]+ Td/, page)
+  end
+
   def test_empty_blocks_share_one_margin_with_neighbors
     empty = '<div style="margin:30px 0"></div>'
     assert_equal 22.5, gap(empty)

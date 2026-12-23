@@ -256,6 +256,7 @@ module Kumihan
       def parse_container(element)
         style = @resolver.resolve(element)
         return fixed_box(element, style) if style[:position] == "fixed"
+        return inline_column_row(element, style) if @browser_defaults && style[:display] == "inline-block"
 
         pair = aligned_children(element, style.except(:overflow))
         return pair if pair
@@ -423,8 +424,10 @@ module Kumihan
       end
 
       def inline_column_paragraph?(element, style)
-        @browser_defaults && element.name == "p" && style[:display] == "inline-block" &&
-          @resolver.resolve(element.parent)[:float]
+        return false unless @browser_defaults && element.name == "p" && style[:display] == "inline-block"
+
+        parent = @resolver.resolve(element.parent)
+        parent[:float] || parent[:display] == "inline-block"
       end
 
       def paragraph_blocks(element)

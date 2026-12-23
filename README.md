@@ -572,9 +572,10 @@ In browser mode, if the first child is an inline block, both children
 share the row. Set `top: 0` for explicit top alignment in either mode.
 
 In browser mode, a single right float inside a div occupies its own row.
-Within a floated column, a direct `p` with `display: inline-block` and no
-explicit width fits its text up to the available width. A bottom border
-then follows that width rather than spanning the column.
+Within a floated column or an inline-block `div`, a direct `p` with
+`display: inline-block` and no explicit width fits its text up to the
+available width. A bottom border follows the text rather than spanning
+the column. The inline-block `div` can also stand alone.
 In a pair, an auto-sized left item uses at most the space left by the
 right item. Use `max-width` to wrap long labels while keeping the price
 on the first line. An inline-block column containing text paragraphs can

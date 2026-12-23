@@ -4,8 +4,9 @@
 
 - Collapse adjoining absolute vertical margins across normal-flow containers
   and empty blocks in browser mode to avoid unnecessary page breaks.
-- Use content widths for inline-block paragraphs in floated columns and
-  include images when measuring auto-sized side columns in browser mode.
+- Use content widths for inline-block paragraphs in floated or inline-block
+  columns and include images when measuring auto-sized side columns in
+  browser mode. Standalone inline-block divs are supported as well.
 - Apply row backgrounds to cells without an explicit background. In browser
   mode, links with an href default to blue underlined text.
 

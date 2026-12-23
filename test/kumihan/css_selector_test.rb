@@ -3,6 +3,19 @@
 require "test_helper"
 
 class KumihanCssSelectorTest < Minitest::Test
+  def test_negated_child_positions_filter_rows_and_columns
+    css = "tr:not(:last-child) td:not(:nth-child(2)) {padding:4pt} td {padding:1pt}"
+    row = "<tr><td>A</td><td>B</td></tr>"
+    table = parse("<table>#{row}#{row}</table>", css:).first
+    assert_equal [4, 1, 1, 1], table.rows.flatten.map(&:padding)
+  end
+
+  def test_browser_accepts_explicitly_disabled_shadow_only
+    html = "<p>A</p>"
+    assert parse(html, css: "p {box-shadow:none}", html_defaults: :browser)
+    assert_raises(Kumihan::Error) { parse(html, css: "p {box-shadow:1px 1px black}", html_defaults: :browser) }
+  end
+
   def test_root_variables_are_case_sensitive_and_resolved_after_all_stylesheets
     css = "p {font-size:var(--Size)} :root {--Size:10pt; --size:15pt}"
     html = '<style>:root {--Size:13pt}</style><p style="line-height:var(--size)">A</p>'

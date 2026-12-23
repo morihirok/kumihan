@@ -8,7 +8,8 @@ module Kumihan
   module Css
     # Parses the supported subset of inline style declarations.
     class Declarations
-      SCREEN_SETTINGS = { "-webkit-font-smoothing" => %w[antialiased auto none subpixel-antialiased],
+      SCREEN_SETTINGS = { "box-shadow" => %w[none],
+                          "-webkit-font-smoothing" => %w[antialiased auto none subpixel-antialiased],
                           "-webkit-text-size-adjust" => %w[auto none 100%] }.freeze
 
       KEYWORDS = { "float" => %w[left right], "position" => %w[relative absolute],

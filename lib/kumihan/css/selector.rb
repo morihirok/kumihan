@@ -5,18 +5,23 @@ module Kumihan
     # A selector is a sequence of compound selectors joined by whitespace or >.
     class Selector
       Element = Data.define(:tag, :id, :classes, :parent, :index, :last_child)
-      Compound = Data.define(:tag, :ids, :classes, :position) do
+      Position = Data.define(:index, :negated) do
         def matches?(element)
-          return false if position && !position_matches?(element)
-
-          (!tag || tag == element.tag) && ids.all? { |id| id == element.id } && (classes - element.classes).empty?
-        end
-
-        def position_matches?(element)
-          position == :last ? element.last_child : element.index == position
+          matched = index == :last ? element.last_child : element.index == index
+          matched != negated
         end
       end
-      CHILD = /:(?:first-child|last-child|nth-child\(\d+\))/
+      Compound = Data.define(:tag, :ids, :classes, :position) do
+        def matches?(element)
+          return false if position && !position.matches?(element)
+
+          return false if tag && tag != element.tag
+
+          ids.all? { |id| id == element.id } && (classes - element.classes).empty?
+        end
+      end
+      CHILD_INDEX = /:(?:first-child|last-child|nth-child\(\d+\))/
+      CHILD = /(?:#{CHILD_INDEX}|:not\(#{CHILD_INDEX}\))/
       IDENTIFIER = /[a-zA-Z_-][a-zA-Z0-9_-]*/
       COMPOUND = /\A(?:#{IDENTIFIER}|\*)?(?:[.#]#{IDENTIFIER})*\z/
 
@@ -54,7 +59,7 @@ module Kumihan
 
       def compound(part)
         pseudo = part[/#{CHILD}\z/]
-        position = child_position(pseudo)
+        position = Position.new(child_position(pseudo[CHILD_INDEX]), pseudo.start_with?(":not(")) if pseudo
         part = part.delete_suffix(pseudo) if pseudo
         raise Error, "Invalid or unsupported CSS selector: #{part}" unless valid_part?(part, position)
 

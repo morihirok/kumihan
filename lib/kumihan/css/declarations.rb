@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../length"
+require_relative "font_face"
 require_relative "policy"
 
 module Kumihan
@@ -48,6 +49,15 @@ module Kumihan
       end
 
       Layers = Data.define(:normal, :important)
+
+      # Never load a stylesheet URL or look up an installed font. The family
+      # names only alias the faces already configured by the caller.
+      def register_font_face(body)
+        return @policy.unsupported("@font-face requires browser defaults") unless @browser
+
+        family = FontFace.new(body).family
+        @families = [*@families, family].uniq.freeze
+      end
 
       def parse(source, context: nil)
         result = layers(source, context:)
@@ -139,11 +149,12 @@ module Kumihan
       def resolve_family(value)
         names = value.split(",", -1).map(&:strip)
         fallback = names.pop
-        unless %w[serif sans-serif monospace system-ui].include?(fallback)
+        generic = %w[serif sans-serif monospace system-ui].include?(fallback)
+        unless generic || @families&.include?(FontFace.name_of(fallback))
           raise Unsupported, "font-family requires a generic fallback"
         end
 
-        return if names.all? { |name| name.match?(/\A(?:"[^"\\]+"|'[^'\\]+'|[[:alpha:]_-][[:alnum:]_ -]*)\z/) }
+        return if names.all? { |name| FontFace.name_of(name) }
 
         raise Unsupported, "Unsupported font-family list"
       end

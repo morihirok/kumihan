@@ -3,6 +3,19 @@
 require "test_helper"
 
 class KumihanCssPolicyTest < Minitest::Test
+  def test_browser_font_face_alias_uses_only_the_supplied_font
+    html = "<p>1</p>"
+    options = { font_path:, html_defaults: :browser }
+    css = <<~CSS
+      p {font-family: Print}
+      @font-face {font-family: "Print"; src: url(data:font/ttf;base64,AA==) format("truetype")}
+      @font-face {font-family: Print; font-weight:700; src: local("Bold")}
+    CSS
+    assert_equal Kumihan.render(html, **options), Kumihan.render(html, css:, **options)
+    assert_raises(Kumihan::Error) { Kumihan.render(html, css: "p {font-family:Print}", **options) }
+    assert_raises(Kumihan::Error) { Kumihan.render(html, css: "@font-face {font-family:Print}", **options) }
+  end
+
   def test_generic_family_fallback_uses_the_supplied_font_for_page_and_body
     html = "<body><p>1</p></body>"
     css = '@page { margin:24pt; @bottom-left { content:"2" } }'

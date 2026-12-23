@@ -18,7 +18,7 @@ module Kumihan
 
       def initialize(sources, policy: Policy.new, declarations: Declarations.new(policy:), matched_only: false)
         @pending = {}.compare_by_identity if matched_only
-        @declarations = declarations
+        @declarations = declarations.dup
         @policy = policy
         @variables = RootVariables.new(policy)
         groups = sources.flat_map { |source| parse(source) }
@@ -109,8 +109,14 @@ module Kumihan
         body = scanner.scan(/[^{}]*\}/)
         raise Error, "Expected CSS declarations followed by }" unless body
 
-        header = header.delete_suffix("{").strip
-        body = body.delete_suffix("}")
+        collect_rule(header.delete_suffix("{").strip, body.delete_suffix("}"))
+      end
+
+      def collect_rule(header, body)
+        if header.casecmp?("@font-face")
+          @declarations.register_font_face(body)
+          return []
+        end
         return [[parse_selectors(header), body]] unless header == ":root"
 
         @variables.register(body)

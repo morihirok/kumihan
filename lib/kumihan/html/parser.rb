@@ -618,7 +618,7 @@ module Kumihan
 
       def parse_row(element)
         # The paginator already keeps every row intact when it fits on a fresh page.
-        name = validate_table_container(element, extra_styles: CELL_EDGE_KEYS + PAGE_BREAK_KEYS)
+        name = validate_table_container(element, extra_styles: CELL_EDGE_KEYS + PAGE_BREAK_KEYS + [:background])
         raise Error, "Expected <tr> in table" unless name == "tr"
 
         children(element).map { |cell| parse_cell(cell) }
@@ -707,8 +707,8 @@ module Kumihan
         style = style.except(:max_width) if percentage_cell?(style)
         style = @policy.filter(style, CELL_STYLE_KEYS + CELL_EDGE_KEYS + CELL_PADDING_KEYS, "table cell")
 
-        row_edges = @resolver.resolve(cell.parent).slice(*CELL_EDGE_KEYS)
-        box = box_style(row_edges.merge(style))
+        row_style = @resolver.resolve(cell.parent).slice(*CELL_EDGE_KEYS, :background)
+        box = box_style(row_style.merge(style))
         @browser_defaults ? cell_heading_style(cell, box) : box
       end
 

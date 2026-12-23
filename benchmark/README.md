@@ -181,3 +181,33 @@ for an automatic pass, plus a maximum per-case p95 of 5 pt for character
 positions and 3 pt for painted edges. Any ambiguity requires review; do not
 infer success from the aggregate page count. Inspect rendered page boundaries
 for background, rules, image clipping and repeated sections.
+
+### Browser migration checks
+
+Run from the project root with the same development environment as above.
+The static font is read from `tmp/ZenKakuGothicNew-Regular.ttf`.
+
+```sh
+# Once: create trusted synthetic references, then keep them unchanged.
+tmp/compat-env/bin/python -B benchmark/migration.py reference
+# After each change:
+tmp/compat-env/bin/python -B benchmark/migration.py run
+```
+
+This separate 24-case matrix crosses A4 and 80 mm paper with Japanese
+and Latin text, six layouts each. The height is 297 mm for both papers.
+The runner checks the embedded markup and the reference HTML, font and
+PDF hashes. Archive the directory first if starting a new comparison series.
+A failed run exits nonzero. Review the current `tmp/phase15/status.json`
+before opening `tmp/phase15/review.pdf`; a previous sheet is not evidence
+for a failed run.
+
+Raw PDF paint order can differ for floats and absolute elements. The gate
+compares each colored column and the remaining flow separately, requiring
+identical text and breaks inside each. List markers may be paths or glyphs;
+check both their count and position separately. Require one page, complete
+coverage, no overlapping glyphs or out-of-page content, text p95 at most
+5 pt and painted edge p95 at most 3 pt per case. Check right-hand text
+and box positions separately. Visually inspect the four review sheets:
+they omit blank lower page areas, not report content. Do not count a
+numerical pass alone as visual approval.

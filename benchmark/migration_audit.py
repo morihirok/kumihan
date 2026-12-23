@@ -2,6 +2,7 @@
 from math import dist
 
 from compare import compare, extract, pdf, p95
+from table_quality import overlaps
 
 
 def regions(page, kind):
@@ -20,7 +21,7 @@ def regions(page, kind):
     return shapes, []
 
 
-def inspect(path, kind):
+def inspect(path, kind, *, candidate=False):
     pages, chars = extract(path)
     if pages != 1:
         raise ValueError("unexpected page count")
@@ -29,10 +30,12 @@ def inspect(path, kind):
         boxes, dots = regions(page, kind)
         if any(not page.rect.contains(r) for r in boxes + dots):
             raise ValueError("paint outside page")
-        for span in page.get_texttrace():
-            for cp, _, _, bounds in span["chars"]:
-                if not chr(cp).isspace() and not page.rect.contains(pdf.Rect(bounds)):
-                    raise ValueError("text outside page")
+        glyphs = [pdf.Rect(bounds) for span in page.get_texttrace()
+                  for cp, _, _, bounds in span["chars"] if not chr(cp).isspace()]
+        if not glyphs or not all(page.rect.contains(rect) for rect in glyphs):
+            raise ValueError("missing text or text outside page")
+        if candidate and overlaps(glyphs):
+            raise ValueError("overlapping glyphs")
     groups = [[] for _ in range(len(boxes) + 1)]
     markers = [((r.x0+r.x1)/2, (r.y0+r.y1)/2) for r in dots]
     for char in chars:
@@ -50,20 +53,20 @@ def inspect(path, kind):
 def audit(name, reference, output):
     kind = name.split("-")[-1]
     before, boxes, markers = inspect(reference, kind)
-    after, drawn, points = inspect(output, kind)
+    after, drawn, points = inspect(output, kind, candidate=True)
     distances = []
     for a, b in zip(before, after, strict=True):
         result = compare((1, a), (1, b))
         if not result["text_match"] or not result["breaks_match"]:
             raise ValueError("region text or line breaks differ")
         distances.extend(dist(x[2:], y[2:]) for x, y in zip(a, b, strict=True))
-    edges = [abs(x-y) for a, b in zip(boxes, drawn, strict=True) for x, y in zip(a, b)]
+    edges = [abs(x - y) for a, b in zip(boxes, drawn, strict=True) for x, y in zip(a, b)]
     if any(dist(a, b) > 5 for a, b in zip(markers, points, strict=True)):
         raise ValueError("marker position")
     if kind not in ("rule", "list"):
-        if not before[-2] or not after[-2] or max(abs(x-y) for x,y in zip(boxes[-1], drawn[-1])) > 3:
+        if not before[-2] or not after[-2] or max(edges[-4:]) > 3:
             raise ValueError("right column")
         if dist(before[-2][0][2:], after[-2][0][2:]) > 5:
             raise ValueError("right text position")
-    return dict(identified_chars=len(distances), position=p95(distances), edge=p95(edges),
+    return dict(identified_chars=len(distances), markers=len(points), position=p95(distances), edge=p95(edges),
                 passed=p95(distances) <= 5 and p95(edges) <= 3)

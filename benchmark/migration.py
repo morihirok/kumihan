@@ -8,6 +8,7 @@ import sys
 
 from compare import compare, extract
 from migration_audit import audit
+from migration_report import review
 
 ROOT = Path("tmp/phase15")
 FONT = Path("tmp/ZenKakuGothicNew-Regular.ttf")
@@ -76,32 +77,50 @@ def reference():
         browser.close()
 
 
-def run():
-    directory = ROOT/'ref'
-    for filename, sha in json.loads((directory/'locked.json').read_text())['hashes'].items():
-        assert digest(directory/filename)==sha
-    assert digest(FONT)==digest(directory/'font.ttf')
+def checked_cases(directory):
     corpus = dict(cases())
+    manifest = json.loads((directory / "locked.json").read_text())
+    files = {"font.ttf"} | {f"{name}.{ext}" for name in corpus for ext in ("html", "pdf")}
+    if files != set(manifest["hashes"]) or len(corpus) < 24:
+        raise ValueError("Incomplete reference inventory")
+    for filename, sha in manifest["hashes"].items():
+        if digest(directory / filename) != sha:
+            raise ValueError(f"Reference changed: {filename}")
+    if digest(FONT) != digest(directory / "font.ttf"):
+        raise ValueError("Font differs from reference")
     for name, case in corpus.items():
-        assert case['html']==(directory/f'{name}.html').read_text()
-    out = ROOT/'out'
+        if case["html"] != (directory / f"{name}.html").read_text():
+            raise ValueError(f"Input changed: {name}")
+    return corpus
+
+
+def run():
+    directory = ROOT / "ref"
+    corpus = checked_cases(directory)
+    out = ROOT / "out"
     out.mkdir(exist_ok=True)
-    errors = json.loads(subprocess.check_output(['bundle','exec','ruby','benchmark/migration.rb',str(FONT),str(out)],
-                                                text=True,input=json.dumps(corpus)))
+    command = ["bundle", "exec", "ruby", "benchmark/migration.rb", str(FONT), str(out)]
+    errors = json.loads(subprocess.check_output(command, text=True, input=json.dumps(corpus)))
     results = {}
     for name in corpus:
         if name in errors:
             results[name] = dict(error=errors[name])
-        else:
-            results[name] = compare(extract(directory/f'{name}.pdf'),extract(out/f'{name}.pdf'))
-            try:
-                results[name].update(audit(name, directory/f"{name}.pdf", out/f"{name}.pdf"))
-            except ValueError as exc:
-                results[name].update(error=str(exc))
-    (ROOT/'status.json').write_text(json.dumps(results,indent=2))
+            continue
+        ref, candidate = directory / f"{name}.pdf", out / f"{name}.pdf"
+        # Retain paint-order diagnostics separately from the per-region comparison.
+        row = results[name] = dict(raw=compare(extract(ref), extract(candidate)), sha256=digest(candidate))
+        try:
+            row.update(audit(name, ref, candidate))
+        except ValueError as exc:
+            row.update(error=str(exc))
+    (ROOT / "status.json").write_text(json.dumps(results, indent=2))
     for key, result in results.items():
-        print(key, result.get('error') or (result["position"],result["edge"],result["passed"]))
+        print(key, result.get("error") or (result["position"], result["edge"], result["passed"]))
+    if not all(row.get("passed") for row in results.values()):
+        raise SystemExit("Migration quality checks failed")
+    review(ROOT, results)
+    print(f"{len(results)} numerical passes. Review the rendered pages before signing off.")
 
 
-if __name__=='__main__':
-    {'reference':reference,'run':run}[sys.argv[1]]()
+if __name__ == "__main__":
+    {"reference": reference, "run": run}[sys.argv[1]]()

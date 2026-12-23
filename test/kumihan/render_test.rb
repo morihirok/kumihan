@@ -3,6 +3,13 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_browser_span_lines_and_empty_vertical_margin
+    html = "<div><span>1</span><br/><span>2</span><div></div><span>3</span></div>"
+    css = "body {margin:0} span {line-height:22pt} div div {margin-top:5pt}"
+    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser)
+    assert_match(/72 708 Td .*72 686 Td .*72 659 Td/m, pdf_page_contents(pdf).first)
+  end
+
   def test_empty_browser_breaks_separate_content_without_blank_pages
     marker = '<div style="page-break-before:always"></div>'
     html = [marker, "<p>1</p>", marker, marker, "<p>2</p>", marker].join

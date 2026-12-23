@@ -76,7 +76,7 @@ module Kumihan
       def merge_empty_breaks(elements)
         pending = false
         elements.filter_map do |element|
-          if element.is_a?(Parser::Container) && element.children.empty?
+          if empty_break?(element)
             pending = true
             next
           end
@@ -85,6 +85,11 @@ module Kumihan
           pending = false
           element.with(style: element.style.merge(page_break_before: true))
         end
+      end
+
+      def empty_break?(element)
+        element.is_a?(Parser::Container) && element.children.empty? &&
+          (element.style[:page_break_before] || element.style[:page_break_after])
       end
 
       def draw(elements, x:, y:, size: 12)
@@ -166,8 +171,17 @@ module Kumihan
         @writer.draw_container(box, x:, y:, slice: @browser_defaults) do |top|
           bottom = dup.draw_children(element.children, x: x + box.inset(:left), y: top, width: box.width, size:)
           height = element.style[:height]
-          height ? [bottom, top - height].min : bottom
+          height ? fixed_column_bottom(element, top - height, bottom) : bottom
         end
+      end
+
+      def fixed_column_bottom(element, limit, bottom)
+        child = element.children.last
+        # Only trailing whitespace may overflow a fixed column without pushing the next row.
+        return [bottom, limit].min unless child.is_a?(Parser::Container)
+
+        padding = child.style.fetch(:padding_bottom, child.style.fetch(:padding, 0))
+        [bottom + padding, limit].min
       end
 
       def container_box(element, x)

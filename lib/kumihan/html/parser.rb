@@ -269,12 +269,15 @@ module Kumihan
 
       def wrap_container(children, style)
         box = style.except(*INHERITED_KEYS)
-        return children if box.empty?
-
-        forced = @browser_defaults && (box[:page_break_before] || box[:page_break_after])
-        return children if children.empty? && !forced
+        return children if box.empty? || (children.empty? && !empty_spacing?(box))
 
         [Container.new(children.freeze, box_style(box))]
+      end
+
+      def empty_spacing?(box)
+        @browser_defaults && %i[page_break_before page_break_after margin_top margin_bottom].any? do |key|
+          box[key] && box[key] != 0
+        end
       end
 
       def parse_paragraph_flow(element)
@@ -310,8 +313,42 @@ module Kumihan
       end
 
       def anonymous_paragraph(nodes, style)
+        spans = uniform_spans(nodes) if @browser_defaults
+        return anonymous_text(nodes, style) unless spans
+
+        prefix = nodes.take_while { |node| !node.equal?(spans.first) }
+        rest = unwrap_spans(nodes.drop(prefix.size), spans)
+        anonymous_text(prefix, style) + anonymous_text(rest, style.merge(inline_properties(spans.first)))
+      end
+
+      def unwrap_spans(nodes, spans)
+        nodes.flat_map { |node| spans.include?(node) ? node.children : [node] }
+      end
+
+      def anonymous_text(nodes, style)
         text = normalize_parts(nodes.flat_map { |node| inline_node(node) })
         text.empty? ? [] : [Paragraph.new("anonymous", text, style)]
+      end
+
+      def uniform_spans(nodes)
+        return unless nodes.all? { |node| span_line_node?(node) }
+
+        spans = nodes.grep(REXML::Element).select { |node| node.name == "span" }
+        return if spans.empty?
+
+        spans if uniform_span_style?(spans)
+      end
+
+      def uniform_span_style?(spans)
+        spans.each { |node| tag(node, allowed_attributes: STYLE_ATTRIBUTES) }
+        styles = spans.map { |node| inline_properties(node) }.uniq
+        styles.one? && !styles.first[:nowrap]
+      end
+
+      def span_line_node?(node)
+        return node.value.strip.empty? if node.is_a?(REXML::Text)
+
+        node.is_a?(REXML::Element) && %w[span br].include?(node.name)
       end
 
       def parse_list(element)

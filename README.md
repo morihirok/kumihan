@@ -274,7 +274,8 @@ on all four sides sets the body origin, width and pagination margins instead
 of the API defaults or overrides. Configure paper dimensions in Ruby;
 `size: A4` requires A4 portrait. With an embedded font, `@bottom-left`,
 `@bottom-center` and `@bottom-right` accept `content` with quoted strings,
-`counter(page)` and `counter(pages)`. Set `font-size` on `@page` for the footer.
+`counter(page)` and `counter(pages)`. Set `font-size` on `@page` for the footer
+or style individual margin boxes with font size, color and letter spacing.
 With this rule an explicit `body` adds an 8px default inset inside the page
 area. Use `body { margin: 0 }` to remove it. Without an HTML doctype the
 first paragraph or heading loses its default top margin at the body edge.
@@ -308,6 +309,10 @@ to strict mode to catch unexpected stylesheet changes.
 
 ### Styling a report
 
+An HTML doctype may be followed by comments before the root element.
+Browser mode accepts legacy `cellpadding` and `cellspacing` pixel hints
+and skips empty tables. Prefer CSS for new templates.
+
 ```html
 <style>
   h1 { text-align: center; font-size: 24pt }
@@ -324,8 +329,9 @@ to strict mode to catch unexpected stylesheet changes.
 
 Use tags, classes, IDs, or a combination of them. Separate selectors with
 commas to share a rule. A space matches descendants; `>` matches only
-direct children. A trailing `:first-child` on a selector component matches
-the first element among its siblings and counts as a class for specificity.
+direct children. Use `:first-child`, `:last-child` or `:nth-child(2)` for
+sibling positions. These tests count as classes for specificity and can
+be negated, for example `tr:not(:last-child)`. Use an integer, not a formula.
 
 ```css
 .report .amount, #total { text-align: right }
@@ -338,8 +344,10 @@ priority, inline styles win, then selectors are ranked by the number of
 IDs, classes, and tags, in that order. Later declarations break ties.
 An explicit declaration always wins over an inherited value.
 
-A leading `@charset "UTF-8";` is accepted. Pseudo-classes and pseudo-elements
-raise by default.
+A leading `@charset "UTF-8";` is accepted. Define document-wide literal
+values in `:root` and reference them with `var(--name)`. Scoped variables
+and recursive expansion are not supported. Other unsupported pseudo-classes
+and pseudo-elements raise by default.
 
 ### Default styles
 
@@ -397,13 +405,17 @@ a minimum of 1px (0.75pt). For example, at normal zoom a 1pt border occupies
 | `br` | Ends the current text line. A trailing break does not add another line; consecutive breaks preserve blank lines. |
 | `hr` | Horizontal rule in block flow. Defaults to a 1px top border with 6pt vertical margins. |
 | `label` | Inline text, without form controls. |
+| `address` | An italic block in the document flow or a table cell. |
+| `span` in browser mode | A block span starts a new block in a container. A span wrapping a cell's content can set text metrics and padding. |
 | `div` in a heading or table cell | Starts a separate line unless styled with `display: inline`. |
 | `strong` or `b`, `em` or `i` | Bold uses a supplied font or a synthetic stroke. Italic falls back to regular. The innermost face wins when nested. |
 | `a` | Renders its contents without adding a clickable link or fetching the URL. |
 | `small` | Defaults to 80% of the surrounding font size, on the same baseline |
 | `span`, `th`, `td` | `white-space: nowrap` keeps text together but respects explicit breaks. Runs wider than a full line wrap as a last resort. |
 
-Text, backgrounds and borders accept three- or six-digit hex, `black`, `white`, or `rgb(0, 128, 255)`. Padding and border widths also accept `em` relative to the element font size. `font-weight` accepts
+Text, backgrounds and borders accept three- or six-digit hex, `black`, `white`, or `rgb(0, 128, 255)`.
+Browser mode can blend an `rgba()` text color with a solid background.
+Padding and border widths also accept `em` relative to the element font size. `font-weight` accepts
 `normal`, `bold`, or multiples of 100 from 100 to 900 (600 and above use bold).
 ASCII letters and digits stay together
 when the word fits on a line.
@@ -431,6 +443,10 @@ is accepted directly inside `table`, `thead`, `tbody`, or `tfoot`. It preserves
 CSS ancestry and inherited styles without creating a layout box. Nested
 wrappers and non-row content are rejected.
 
+A cell can contain one nested table as its only content. The nested table
+must fit on one page and cannot contain another table. For mixed text,
+headings in a cell retain their own size and vertical margins.
+
 - **Columns:** Set CSS `width` on a single-column `th` or `td`. Other columns
   share the remaining space.
   A width on a spanning cell is shared by its unspecified columns after
@@ -446,6 +462,9 @@ wrappers and non-row content are rejected.
   and borders) when all columns fit without wrapping.
   In browser mode, columns without a specified width share the remaining
   space in the same way. Only single-column cells contribute to this measurement.
+  When every column has a percentage and the table has a specified width,
+  browser mode scales the shares to fit. In auto layout, the last column
+  can reserve enough room for its longest word before earlier shares shrink.
   Use `colspan` and `rowspan` together or separately (positive integers up to
   1000). Omit cells covered by a span. A span must stay within its row group.
   Overlaps and incomplete rows raise an error.
@@ -514,6 +533,9 @@ second child. Without `top`, it starts below the first child, aligned right.
 Kumihan reserves both heights to prevent overlap with later content.
 Add `top: 0` to align the two items at the top instead.
 A top-level right float pairs with the next text block.
+Browser mode also accepts two adjacent, explicitly sized left floats.
+An empty `div` with a forced page break separates adjacent blocks without
+creating a trailing blank page.
 A paragraph can also pair one direct `span` with `float: right` and
 the remaining inline text, inside the paragraph's padding.
 Give a column containing several blocks (such as a logo and address)

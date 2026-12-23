@@ -25,6 +25,13 @@
 
 ### Added
 
+- Support child-position selectors, literal `:root` variables and styled
+  page counters. Browser mode recognizes caller-supplied font families and
+  `@font-face` aliases without loading font URLs.
+- Support one nested table per cell, mixed heading and text metrics,
+  browser percentage column sizing, adjacent left columns and empty
+  page-break markers.
+
 - Honor forced page breaks between table body rows, including inside row spans.
 
 - Split oversized row groups across pages without duplicating merged cell

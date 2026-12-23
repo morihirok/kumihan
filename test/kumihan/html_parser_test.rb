@@ -3,6 +3,32 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_browser_table_attributes_are_presentation_hints
+    parser = Kumihan::Html::Parser.new(html_defaults: :browser)
+    html = <<~HTML
+      <table cellpadding="4" cellspacing="0"><tbody><tr>
+        <td>A</td><td style="padding:0">B</td>
+      </tr></tbody></table>
+    HTML
+    table = parser.parse(html).first.children.first
+    assert_equal [0, 0], table.style[:border_spacing]
+    assert_equal [3, 0], table.rows.first.map(&:padding)
+  end
+
+  def test_browser_table_spacing_override_and_invalid_padding
+    browser = Kumihan::Html::Parser.new(html_defaults: :browser)
+    html = '<table cellspacing="2" style="border-spacing:3pt"><tr><td>A</td></tr></table>'
+    assert_equal [3, 3], browser.parse(html).first.children.first.style[:border_spacing]
+    assert_raises(Kumihan::Error) { browser.parse('<table cellpadding="-1"></table><p>A</p>') }
+  end
+
+  def test_browser_skips_empty_tables_but_not_malformed_rows
+    browser = Kumihan::Html::Parser.new(html_defaults: :browser)
+    assert_equal browser.parse("<p>A</p>"), browser.parse("<table> </table><p>A</p>")
+    assert_raises(Kumihan::Error) { browser.parse("<table>missing row</table><p>A</p>") }
+    assert_raises(Kumihan::Error) { parser.parse("<table></table><p>A</p>") }
+  end
+
   def test_document_comments_can_surround_the_html_doctype
     document = "<!-- start -->\n<!doctype html>\n<!-- author --> <!-- version -->\n<html><body><p>A</p></body></html>"
     assert_equal parser.parse("<p>A</p>"), parser.parse(document)

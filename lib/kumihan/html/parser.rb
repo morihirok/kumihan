@@ -200,7 +200,7 @@ module Kumihan
         when "hr" then [horizontal_rule(element)]
         when "ul" then parse_list(element)
         when *PARAGRAPH_TAGS then parse_paragraph_flow(element)
-        when "table" then [parse_table(element)]
+        when "table" then [parse_table(element)].compact
         else raise Error, "Unsupported HTML block <#{element.name}>"
         end
       end
@@ -303,6 +303,9 @@ module Kumihan
       end
 
       def block_attributes(element)
+        if @browser_defaults && element.name == "table"
+          return [*STYLE_ATTRIBUTES, "width", "cellpadding", "cellspacing"]
+        end
         return [*STYLE_ATTRIBUTES, "width"] if element.name == "table"
 
         (%w[div ul hr] + PARAGRAPH_TAGS).include?(element.name) ? STYLE_ATTRIBUTES : []
@@ -357,13 +360,23 @@ module Kumihan
         style[:border_color] ||= color if color
       end
 
+      def extract_header(sections)
+        sections.shift if sections.first&.name == "thead"
+      end
+
+      def empty_browser_table?(element)
+        @browser_defaults && element.elements.empty?
+      end
+
       def parse_table(element)
         sections = table_children(element)
         columns = extract_columns(sections)
-        section = sections.shift if sections.first&.name == "thead"
+        section = extract_header(sections)
         rows, footer, footer_count = table_row_groups(sections)
         headers = section ? parse_header(section) : [implicit_header(rows)].compact
         style = table_style(element, rows)
+        return if empty_browser_table?(element)
+
         body = parse_body_rows(rows, footer)
         build_table(headers, body, style, columns:, footer_count:, repeat_header: repeating?(section))
       end
@@ -419,8 +432,26 @@ module Kumihan
         [rows, footer, repeating?(footers.first) ? footer.size : 0]
       end
 
+      def table_pixels(table, key)
+        raw = table.attributes[key]
+        return unless raw
+
+        pixels = Float(raw.strip, exception: false) if raw.strip.match?(/\A\d+\z/)
+        raise Error, "Expected non-negative integer #{key}" unless pixels&.finite?
+
+        pixels * Length::UNITS.fetch("px") * @zoom
+      end
+
+      def table_presentation(element)
+        hints = percentage_width(element)
+        table_pixels(element, "cellpadding") if empty_browser_table?(element)
+        spacing = table_pixels(element, "cellspacing")
+        hints[:border_spacing] = [spacing, spacing].freeze if spacing
+        hints
+      end
+
       def table_style(element, rows)
-        style = @resolver.resolve(element, presentation: percentage_width(element))
+        style = @resolver.resolve(element, presentation: table_presentation(element))
         allowed = [*PAGE_BREAK_KEYS, *INHERITED_KEYS, :width, :table_layout, :border_collapse, :border_spacing,
                    :margin_top, :margin_bottom]
         allowed.concat(CELL_EDGE_KEYS, [:border_radius]) if style[:border_collapse] == "collapse"
@@ -510,8 +541,19 @@ module Kumihan
         build_cell(cell, style)
       end
 
+      def cell_presentation(cell)
+        hints = cell_alignment(cell).merge(percentage_width(cell))
+        return hints unless @browser_defaults
+
+        table = cell.parent
+        table = table.parent until table.name == "table"
+        padding = table_pixels(table, "cellpadding")
+        CELL_PADDING_KEYS.each { |key| hints[key] = padding } if padding
+        hints
+      end
+
       def resolved_cell_style(cell)
-        style = @resolver.resolve(cell, presentation: cell_alignment(cell).merge(percentage_width(cell)))
+        style = @resolver.resolve(cell, presentation: cell_presentation(cell))
         style = @policy.filter(style, CELL_STYLE_KEYS + CELL_EDGE_KEYS + CELL_PADDING_KEYS, "table cell")
 
         row_edges = @resolver.resolve(cell.parent).slice(*CELL_EDGE_KEYS)

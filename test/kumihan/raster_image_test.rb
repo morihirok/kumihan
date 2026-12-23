@@ -4,6 +4,17 @@ require "test_helper"
 require "tmpdir"
 
 class KumihanRasterImageTest < Minitest::Test
+  def test_browser_image_width_uses_the_final_cell_width_and_css_limit
+    html = '<table><tr><td><img src="logo"></td></tr></table>'
+    css = "body {margin:0} table {border-spacing:0} td {padding:5pt}" \
+          "img {width:100%; height:auto; max-width:70pt; display:block}"
+    options = { font_path:, html_defaults: :browser, css:, images: { "logo" => png } }
+    small = Kumihan.render(html, width: 50, **options)
+    large = Kumihan.render(html, width: 150, **options)
+    assert_includes pdf_page_contents(small).first, "40 0 0 20 "
+    assert_includes pdf_page_contents(large).first, "70 0 0 35 "
+  end
+
   def test_tall_cell_moves_an_indivisible_image_to_the_next_page
     html = '<table><tr><td>1<br>2<br><img src="logo" width="80"></td></tr></table>'
     options = { font_path: font_path, images: { "logo" => png }, page_height: 100,

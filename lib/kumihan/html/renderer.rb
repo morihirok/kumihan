@@ -173,7 +173,14 @@ module Kumihan
         image = @writer.image_resource(element.source) { @images.fetch(element.source) }
         max_width = resolve_length(element.style[:max_width], @width)
         max_height = element.style[:max_height]
-        image.scaled_size(element.width, element.height, zoom: @zoom, max_width:, max_height:)
+        width = image_width(element)
+        height = element.height unless element.style[:height] == :auto
+        image.scaled_size(width, height, zoom: @zoom, max_width:, max_height:)
+      end
+
+      def image_width(element)
+        # CSS lengths have already been zoomed, unlike HTML pixel attributes.
+        resolve_length(element.style[:width], @width)&.fdiv(@zoom) || element.width
       end
 
       def draw_image(element, x:, y:)
@@ -324,8 +331,8 @@ module Kumihan
 
       def cell_image(image)
         width, height = image_dimensions(image)
-        limit = image.style[:max_width]
-        Layout::InlineImage.new(image.source, width, height, limit.is_a?(Parser::Relative) ? limit.factor : nil)
+        ratios = image.style.values_at(:width, :max_width).grep(Parser::Relative).map(&:factor)
+        Layout::InlineImage.new(image.source, width, height, ratios.min)
       end
 
       def separate_cell(cell)

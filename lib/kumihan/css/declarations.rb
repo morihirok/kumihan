@@ -171,6 +171,7 @@ module Kumihan
       end
 
       def apply_dimension(style, property, value)
+        return style[:height] = :auto if @browser && property == "height" && value == "auto"
         return style[:height] = :full if @browser && property == "height" && value == "100%"
 
         style[property.tr("-", "_").to_sym] = points(property, value, allow_zero: true)
@@ -184,6 +185,7 @@ module Kumihan
       end
 
       def display_value(value)
+        return value if @browser && value == "block"
         return value if %w[inline inline-block table-header-group table-row-group].include?(value)
 
         raise Unsupported, "Unsupported display: #{value}"

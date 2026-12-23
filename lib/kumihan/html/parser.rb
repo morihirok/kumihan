@@ -215,12 +215,20 @@ module Kumihan
 
       def parse_image(element)
         tag(element, allowed_attributes: [*STYLE_ATTRIBUTES, "src", "alt", "width", "height"])
-        keys = [*INHERITED_KEYS, *PAGE_BREAK_KEYS, :max_width, :max_height]
-        image_style = @policy.filter(@resolver.resolve(element), keys, "img")
+        image_style = resolved_image_style(element)
         source = element.attributes["src"]
         raise Error, "Expected an empty img with src" if source.to_s.empty? || !element.children.empty?
 
         Image.new(source, image_size(element, "width"), image_size(element, "height"), image_style)
+      end
+
+      def resolved_image_style(element)
+        style = @resolver.resolve(element)
+        style = style.except(:display) if style[:display] == "block"
+        keys = [*INHERITED_KEYS, *PAGE_BREAK_KEYS, :max_width, :max_height]
+        keys << :width if @browser_defaults
+        keys << :height if style[:height] == :auto
+        @policy.filter(style, keys, "img")
       end
 
       def image_size(element, key)

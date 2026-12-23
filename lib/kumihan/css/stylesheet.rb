@@ -29,15 +29,22 @@ module Kumihan
       def resolve(element, inline:)
         style = cascade(element, inline)
         style.delete(:line_height) if style[:line_height] == :inherit
-        if style[:height] == :full
-          @policy.unsupported("Only body supports height: 100%") unless element.tag == "body"
-          style.delete(:height)
-        end
+        resolve_height(style, element)
         validate_margins(style) unless style[:position] == "fixed" && element.tag == "div"
         style.freeze
       end
 
       private
+
+      def resolve_height(style, element)
+        case style[:height]
+        when :full
+          @policy.unsupported("Only body supports height: 100%") unless element.tag == "body"
+          style.delete(:height)
+        when :auto
+          style.delete(:height) unless element.tag == "img"
+        end
+      end
 
       def cascade(element, inline)
         normal = {}

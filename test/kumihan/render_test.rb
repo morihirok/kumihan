@@ -3,6 +3,17 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_browser_pairs_two_left_columns_and_clears_the_taller_side
+    html = '<div style="overflow:auto"><div>1<br>2</div><div>3</div></div><p>1</p>'
+    css = "body,p {margin:0} div > div {float:left; width:40%}"
+    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser, width: 200)
+    lines = pdf_page_contents(pdf).first.scan(/([\d.]+) ([\d.]+) Td/).map { |pair| pair.map(&:to_f) }
+    assert_equal [72, 72, 152, 72], lines.map(&:first)
+    first, second, third, last = lines.map(&:last)
+    assert_equal first, third
+    assert_operator last, :<, second
+  end
+
   def test_browser_cell_keeps_heading_metrics_separate_from_following_text
     html = "<table><tr><td><h3>1</h3><address>2</address></td></tr><tr><td>3</td></tr></table>"
     css = "body {margin:0} table {border-spacing:0} td {line-height:16pt; padding:0}" \

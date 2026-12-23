@@ -243,10 +243,10 @@ module Kumihan
       end
 
       def parse_container(element)
-        style = @resolver.resolve(element)
+        style = @resolver.resolve(element).except(:overflow)
         return fixed_box(element, style) if style[:position] == "fixed"
 
-        pair = aligned_children(element)
+        pair = aligned_children(element, style)
         return pair if pair
 
         return parse_rows(element) if row_content?(element)

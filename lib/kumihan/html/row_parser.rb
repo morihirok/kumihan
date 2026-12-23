@@ -49,18 +49,35 @@ module Kumihan
         wrap_container([Pair.new(left, value, { stacked: false, floating: true })], style)
       end
 
-      def aligned_children(element)
+      def aligned_children(element, style)
         return unless pair_candidate?(element)
 
         first, second = element.elements.to_a
+        return left_columns(first, second, style) if adjacent_columns?(first, second)
 
-        style = @resolver.resolve(element)
+        anchored_children(first, second, style)
+      end
+
+      def anchored_children(first, second, style)
         left, right = right_float?(first) ? [second, first] : [first, second]
         return unless right_float?(right) || anchored?(style, right)
 
         style = style.except(:position) if style[:position] == "relative"
         outer = @policy.filter(style, PARAGRAPH_STYLE_KEYS, "div")
         wrap_container([aligned_pair(left, right)], outer)
+      end
+
+      def adjacent_columns?(*nodes)
+        @browser_defaults && nodes.all? do |node|
+          style = @resolver.resolve(node)
+          style[:float] == "left" && style[:width]
+        end
+      end
+
+      def left_columns(first, second, style)
+        columns = [first, second].map { |node| aligned_item(node, @resolver.resolve(node).except(:float)) }
+        outer = @policy.filter(style, PARAGRAPH_STYLE_KEYS, "div")
+        wrap_container([Pair.new(*columns, { adjacent: true })], outer)
       end
 
       def pair_candidate?(element)

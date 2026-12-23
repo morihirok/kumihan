@@ -17,7 +17,7 @@ module Kumihan
         right = measure_item(pair.right, size)
         return draw_stacked_pair(left, right, x:, y:) if pair.style[:stacked]
 
-        draw_sides(left, right, x:, y:, floating: pair.style[:floating])
+        draw_sides(left, right, x:, y:, style: pair.style)
       end
 
       def draw_stacked_pair(left, right, x:, y:)
@@ -29,14 +29,18 @@ module Kumihan
         top - height
       end
 
-      def draw_sides(left, right, x:, y:, floating:)
+      def draw_sides(left, right, x:, y:, style:)
         validate_pair_width(x, left.width + right.width)
 
         height = [left.height, right.height].max
         top = @writer.row_top(y, height)
         left.draw(x, top)
-        draw_right(right, x + @width - right.width, top, floating)
+        draw_right(right, x + side_offset(left, right, style), top, style[:floating])
         top - height
+      end
+
+      def side_offset(left, right, style)
+        style[:adjacent] ? left.width : @width - right.width
       end
 
       def draw_right(right, offset, top, floating)

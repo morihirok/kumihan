@@ -4,14 +4,19 @@ module Kumihan
   module Css
     # A selector is a sequence of compound selectors joined by whitespace or >.
     class Selector
-      Element = Data.define(:tag, :id, :classes, :parent, :first_child)
-      Compound = Data.define(:tag, :ids, :classes, :first_child) do
+      Element = Data.define(:tag, :id, :classes, :parent, :index, :last_child)
+      Compound = Data.define(:tag, :ids, :classes, :position) do
         def matches?(element)
-          return false if first_child && !element.first_child
+          return false if position && !position_matches?(element)
 
           (!tag || tag == element.tag) && ids.all? { |id| id == element.id } && (classes - element.classes).empty?
         end
+
+        def position_matches?(element)
+          position == :last ? element.last_child : element.index == position
+        end
       end
+      CHILD = /:(?:first-child|last-child|nth-child\(\d+\))/
       IDENTIFIER = /[a-zA-Z_-][a-zA-Z0-9_-]*/
       COMPOUND = /\A(?:#{IDENTIFIER}|\*)?(?:[.#]#{IDENTIFIER})*\z/
 
@@ -43,21 +48,30 @@ module Kumihan
 
       def specificity_of(compounds)
         ids = compounds.sum { |part| part.ids.size }
-        classes = compounds.sum { |part| part.classes.size } + compounds.count(&:first_child)
+        classes = compounds.sum { |part| part.classes.size } + compounds.count(&:position)
         [ids, classes, compounds.count(&:tag)].freeze
       end
 
       def compound(part)
-        first_child = part.end_with?(":first-child")
-        part = part.delete_suffix(":first-child")
-        raise Error, "Invalid or unsupported CSS selector: #{part}" unless valid_part?(part, first_child)
+        pseudo = part[/#{CHILD}\z/]
+        position = child_position(pseudo)
+        part = part.delete_suffix(pseudo) if pseudo
+        raise Error, "Invalid or unsupported CSS selector: #{part}" unless valid_part?(part, position)
 
         tag = part[/\A#{IDENTIFIER}/]&.downcase
-        Compound.new(tag, part.scan(/#(#{IDENTIFIER})/).flatten, part.scan(/\.(#{IDENTIFIER})/).flatten, first_child)
+        Compound.new(tag, part.scan(/#(#{IDENTIFIER})/).flatten, part.scan(/\.(#{IDENTIFIER})/).flatten, position)
       end
 
-      def valid_part?(part, first_child)
-        (first_child || !part.empty?) && COMPOUND.match?(part)
+      def child_position(pseudo)
+        case pseudo
+        when ":first-child" then 1
+        when ":last-child" then :last
+        when String then pseudo[/\d+/].to_i
+        end
+      end
+
+      def valid_part?(part, position)
+        (position || !part.empty?) && COMPOUND.match?(part)
       end
 
       def parents(candidates, direct)

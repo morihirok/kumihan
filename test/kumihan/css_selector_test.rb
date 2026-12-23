@@ -3,6 +3,13 @@
 require "test_helper"
 
 class KumihanCssSelectorTest < Minitest::Test
+  def test_child_positions_count_only_elements_and_preserve_specificity
+    css = "td:nth-child(2) {padding:4pt} tr > td:last-child {padding:6pt} td {padding:1pt}"
+    html = "<table><tr><td>A</td> <!-- note --> <td>B</td><td>C</td></tr></table>"
+    assert_equal [1, 4, 6], parse(html, css:).first.rows.first.map(&:padding)
+    assert_raises(Kumihan::Error) { parse(html, css: "td:nth-child(odd) {padding:2pt}") }
+  end
+
   def test_browser_screen_settings_and_body_height_do_not_change_print_flow
     css = "body {-webkit-font-smoothing:antialiased; -webkit-text-size-adjust:none; height:100%}"
     html = "<p>A</p>"

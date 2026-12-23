@@ -16,6 +16,7 @@ module Kumihan
       def initialize(stylesheet, base_size:)
         @stylesheet = stylesheet
         @base_size = base_size
+        @positions = {}.compare_by_identity
         @selectors = {}.compare_by_identity
         @specified = {}.compare_by_identity
         @computed = {}.compare_by_identity
@@ -66,10 +67,18 @@ module Kumihan
         @selectors[element] ||= build_selector(element)
       end
 
+      def sibling_position(element)
+        unless @positions.key?(element)
+          siblings = element.parent.elements.to_a
+          siblings.each_with_index { |child, i| @positions[child] = [i + 1, i + 1 == siblings.size] }
+        end
+        @positions.fetch(element)
+      end
+
       def build_selector(element)
         Css::Selector::Element.new(
           element.name, element.attributes["id"], element.attributes["class"].to_s.split, selector(element.parent),
-          element.parent.elements[1].equal?(element)
+          *sibling_position(element)
         )
       end
     end

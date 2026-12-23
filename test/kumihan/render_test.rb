@@ -3,6 +3,34 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_nested_table_keeps_rows_in_order_inside_the_outer_cell
+    html = <<~HTML
+      <table><tr><td colspan="2">
+        <table><thead><tr><th>1</th><th>2</th></tr></thead>
+          <tr><td>3</td><td>1</td></tr></table>
+      </td></tr><tr><td>2</td><td>3</td></tr></table>
+    HTML
+    page = pdf_page_contents(Kumihan.render(html, font_path:, html_defaults: :browser)).first
+    assert_equal %w[0001 0002 0003 0001 0002 0003], page.scan(/<(\w+)> Tj/).flatten
+    assert_equal 3, page.scan(/ ([\d.]+) Td/).flatten.uniq.size
+    assert_raises(Kumihan::Error) { Kumihan.render(html.sub("<table><thead>", "7<table><thead>"), font_path:) }
+  end
+
+  def test_nested_table_too_tall_for_a_page_reports_a_layout_error
+    inner = "<table>#{"<tr><td>1</td></tr>" * 12}</table>"
+    html = "<table><tr><td>#{inner}</td></tr></table>"
+    error = assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:, page_height: 220, y: 148) }
+    assert_match(/nested table/i, error.message)
+  end
+
+  def test_nested_table_moves_with_its_parent_row
+    inner = "<table><tr><td>2</td></tr><tr><td>3</td></tr></table>"
+    html = "<table><tr><td>1</td></tr><tr><td>#{inner}</td></tr></table>"
+    pages = pdf_page_contents(Kumihan.render(html, font_path:, page_height: 220, y: 130))
+    assert_equal([%w[0001], %w[0002 0003]], pages.map { |page| page.scan(/<(\w+)> Tj/).flatten })
+    assert_raises(Kumihan::Error) { Kumihan.render(html.sub("<table><tr><td>2", '<table style="width:500pt"><tr><td>2'), font_path:) }
+  end
+
   def test_browser_caps_div_width_before_distributing_auto_margins
     options = { font_path:, width: 200, html_defaults: :browser }
     html = "<div><p>1</p></div>"

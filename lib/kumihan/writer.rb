@@ -313,7 +313,9 @@ module Kumihan
     end
 
     def table_text_layouts(layout)
-      [layout.header, *layout.rows, layout.footer].compact.flat_map { |row| row.cells.map(&:text_layout) }
+      [layout.header, *layout.rows, layout.footer].compact.flat_map(&:cells).flat_map do |cell|
+        cell.nested_table? ? table_text_layouts(cell.text_layout) : cell.text_layout
+      end
     end
 
     def validate_layout_size(text_layouts, size)
@@ -374,7 +376,7 @@ module Kumihan
         height = cell.span_height || row.box_height
         draw_cell_box(cell, x: left, y: top - height, height:)
         offset = (height - cell.intrinsic_height) * { "top" => 0, "middle" => 0.5, "bottom" => 1 }.fetch(cell.valign)
-        draw_cell_text(cell, x: left, top: top - offset)
+        draw_cell_content(cell, x: left, top: top - offset)
       end
     end
 
@@ -386,9 +388,18 @@ module Kumihan
       draw_uniform_cell_border(geometry.merge(border: cell.border), cell.border_color)
     end
 
-    def draw_cell_text(cell, x:, top:)
-      baseline = top - cell.insets[:top] - cell.text_layout.font_size
-      draw_text_box(cell.text_layout, x: x + cell.insets[:left], y: baseline)
+    def draw_cell_content(cell, x:, top:)
+      x += cell.insets[:left]
+      top -= cell.insets[:top]
+      content = cell.text_layout
+      return draw_text_box(content, x:, y: top - content.font_size) unless cell.nested_table?
+
+      draw_nested_table(content, x:, top:)
+    end
+
+    def draw_nested_table(table, x:, top:)
+      rows = expand_groups([table.header, *table.rows, table.footer].compact)
+      draw_table_page(rows, x:, top: top - table.top_gap)
     end
 
     def draw_uniform_cell_border(geometry, color)

@@ -600,10 +600,21 @@ module Kumihan
         { width: Relative.new(percent / 100.0) }
       end
 
+      def cell_content(cell, style)
+        table = cell.elements["table"]
+        return block_text(cell, nowrap: style[:nowrap]) unless table
+
+        raise Error, "A nested table must be the only cell content" unless children(cell).one?
+        raise Error, "Only one level of nested tables is supported" if table.elements[".//table"]
+
+        tag(table, allowed_attributes: block_attributes(table))
+        parse_table(table) || ""
+      end
+
       def build_cell(cell, style)
         span = span_length(cell, "colspan")
 
-        Cell.new(block_text(cell, nowrap: style[:nowrap]), *style.values_at(:width, :align, :size, :line_height), span,
+        Cell.new(cell_content(cell, style), *style.values_at(:width, :align, :size, :line_height), span,
                  *style.values_at(:background, :padding, :border, :border_color),
                  style.slice(*CELL_EDGE_KEYS).freeze, style.slice(*CELL_PADDING_KEYS).freeze,
                  cell_valign(cell, style),

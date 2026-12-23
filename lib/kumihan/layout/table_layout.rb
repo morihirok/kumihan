@@ -19,6 +19,8 @@ module Kumihan
       end
 
       Column = Data.define(:x_offset, :width)
+      # Inner column widths depend on the final outer cell content width.
+      NestedTable = Data.define(:measure)
       # Text and optional per-cell overrides for table measurement.
       class CellText
         attr_reader :text, :align, :font_size, :line_height, :colspan, :background, :padding, :border, :border_color,
@@ -77,7 +79,12 @@ module Kumihan
         end
 
         def intrinsic_height
-          [text_layout.height, text_layout.line_height].max + insets[:top] + insets[:bottom]
+          content = nested_table? ? text_layout.height : [text_layout.height, text_layout.line_height].max
+          content + insets[:top] + insets[:bottom]
+        end
+
+        def nested_table?
+          text_layout.is_a?(Result)
         end
 
         def height
@@ -145,6 +152,8 @@ module Kumihan
       end
 
       def preferred_width(value)
+        return 0 if value.text.is_a?(NestedTable)
+
         insets = TableLayout.insets(value)
         # Measure explicit lines without wrapping or alignment offsets.
         box = TextBox.new(metrics: @metrics, width: Float::MAX, font_size: value.font_size || @font_size,
@@ -167,6 +176,7 @@ module Kumihan
 
       def layout_cell(width, value)
         raise Error, "Table cell has no content width after padding and border" unless width.positive?
+        return value.text.measure.call(width) if value.text.is_a?(NestedTable)
 
         box = TextBox.new(metrics: @metrics, width:, align: value.align, font_size: value.font_size || @font_size,
                           line_height: value.line_height, **value.text_style)

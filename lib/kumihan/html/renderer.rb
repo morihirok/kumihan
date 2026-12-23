@@ -244,13 +244,17 @@ module Kumihan
       end
 
       def draw_table(table, x:, y:, size:)
+        layout = table_layout(table, size, @width) { |width| validate_page_width(x, width, "HTML table") }
+        @writer.draw_table(layout, x:, y:)
+      end
+
+      def table_layout(table, size, container_width)
         spacing = table.style.fetch(:border_spacing, [0, 0])
         gaps = spacing.first * (table.column_widths.size + 1)
-        widths, available = resolve_columns(table, gaps, spacing.first)
+        widths, available = resolve_columns(table, gaps, spacing.first, container_width)
         columns = Layout::ColumnWidthResolver.distribute(widths, available)
-        validate_page_width(x, columns.sum + gaps, "HTML table")
-        layout = measure_table(table, size, columns, spacing, widths)
-        @writer.draw_table(layout, x:, y:)
+        yield(columns.sum + gaps)
+        measure_table(table, size, columns, spacing, widths)
       end
 
       def measure_table(table, size, columns, spacing, widths)
@@ -282,7 +286,17 @@ module Kumihan
       end
 
       def table_cell(cell, size)
-        Layout::TableLayout::CellText.new(cell_content(cell.text), cell.align || :left, **cell_options(cell, size))
+        content = cell_content(cell.text, cell.font_size || size)
+        Layout::TableLayout::CellText.new(content, cell.align || :left, **cell_options(cell, size))
+      end
+
+      def nested_table(table, size)
+        measure = lambda do |width|
+          table_layout(table, size, width) do |outer|
+            raise Error, "Nested table exceeds the cell content width" if outer > width + 1e-9
+          end
+        end
+        Layout::TableLayout::NestedTable.new(measure)
       end
 
       def cell_options(cell, size)
@@ -298,7 +312,8 @@ module Kumihan
         }
       end
 
-      def cell_content(text)
+      def cell_content(text, size)
+        return nested_table(text, size) if text.is_a?(Parser::Table)
         return text unless text.is_a?(Layout::InlineText)
 
         lines = text.lines.map do |line|
@@ -335,8 +350,8 @@ module Kumihan
         [size, (size * 1.2 / pixel).round * pixel].max
       end
 
-      def resolve_columns(table, gaps, gap)
-        width = (resolve_length(table.style[:width], @width) || @width) - gaps
+      def resolve_columns(table, gaps, gap, container_width)
+        width = (resolve_length(table.style[:width], container_width) || container_width) - gaps
         widths = column_hints(table.column_widths, width)
         reserve_spans(table.span_widths, widths, width, gap)
         [widths, width]

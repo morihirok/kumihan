@@ -53,6 +53,8 @@ module Kumihan
       end
 
       def can_split_first?(available)
+        raise Error, "Cannot split a row containing a nested table" if @rows.first.cells.any?(&:nested_table?)
+
         @rows.first.cells.any? do |cell|
           text = cell.text_layout
           text.capacity(available - @gap - cell.insets[:top]).positive? && text.lines.size > 1
@@ -79,6 +81,7 @@ module Kumihan
 
       def split_cell(cell, count, height)
         return cell if !@inside && cell.rowspan <= count
+        raise Error, "Cannot split a nested table across pages" if cell.nested_table?
 
         first, rest = height.positive? ? CellFragment.new(cell).split(height) : [nil, cell]
         remaining = @inside ? cell.rowspan : cell.rowspan - count

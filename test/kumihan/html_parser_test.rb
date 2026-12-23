@@ -3,6 +3,13 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_document_comments_can_surround_the_html_doctype
+    document = "<!-- start -->\n<!doctype html>\n<!-- author --> <!-- version -->\n<html><body><p>A</p></body></html>"
+    assert_equal parser.parse("<p>A</p>"), parser.parse(document)
+    assert_raises(Kumihan::Error) { parser.parse("<!doctype html><!-- note --><p>A</p>") }
+    assert_raises(Kumihan::Error) { parser.parse("<!doctype html><!-- note --><!doctype html><body/>") }
+  end
+
   def test_fixed_layout_prefers_columns_then_first_row
     table = parser.parse(<<~HTML).first
       <table style="table-layout:fixed">

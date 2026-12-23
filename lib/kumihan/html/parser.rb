@@ -20,6 +20,7 @@ module Kumihan
       NAMED_REFERENCES = { "&nbsp;" => 160, "&yen;" => 165, "&euro;" => 8364, "&pound;" => 163,
                            "&cent;" => 162, "&copy;" => 169, "&reg;" => 174 }.freeze
       INLINE_FACES = { "strong" => :bold, "b" => :bold, "em" => :italic, "i" => :italic }.freeze
+      LEADING_COMMENTS = /\A(?:\s*<!--(?>.*?-->))+/m
       MARKUP_TOKEN = /<!--.*?-->|<!\[CDATA\[.*?\]\]>|<(?:"[^"]*"|'[^']*'|[^<>"'])*>/m
       INHERITED_KEYS = StyleResolver::INHERITED_KEYS
       CELL_STYLE_KEYS = [*INHERITED_KEYS, :nowrap, :vertical_align, :height, :width, :background, :padding, :border,
@@ -163,11 +164,20 @@ module Kumihan
         source = source.encode(Encoding::UTF_8)
         raise Error, "HTML input must be valid UTF-8" unless source.valid_encoding?
 
-        source = source.sub(/\A(?:\s*<!--.*?-->)+/m, "")
-        @standards = !source.sub!(/\A\s*<!doctype\s+html\s*>(?=\s*<(?:html|head|body)(?:\s|>))/i, "").nil?
+        source = document_source(source)
         raise Error, "Unsupported doctype, processing instruction, or ERB" if source.match?(/<!DOCTYPE|<\?|<%/i)
 
         normalize_void_elements(source)
+      end
+
+      def document_source(source)
+        source = source.sub(LEADING_COMMENTS, "")
+        @standards = !source.sub!(/\A\s*<!doctype\s+html\s*>/i, "").nil?
+        if @standards
+          source.sub!(LEADING_COMMENTS, "")
+          raise Error, "Expected a document after doctype" unless source.match?(%r{\A\s*<(?:html|head|body)(?:\s|/?>)}i)
+        end
+        source
       end
 
       def normalize_void_elements(source)

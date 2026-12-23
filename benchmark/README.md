@@ -211,3 +211,23 @@ coverage, no overlapping glyphs or out-of-page content, text p95 at most
 and box positions separately. Visually inspect the four review sheets:
 they omit blank lower page areas, not report content. Do not count a
 numerical pass alone as visual approval.
+
+### Browser flow checks
+
+Use the same environment and font for 24 additional A4 and 80 mm cases:
+
+```sh
+# Once, before changing the renderer:
+tmp/compat-env/bin/python -B benchmark/flow.py reference
+# For each candidate:
+tmp/compat-env/bin/python -B benchmark/flow.py run
+```
+
+Inspect `tmp/phase16/status.json` and all pages of `tmp/phase16/review.pdf`
+after a successful run. The left page is Chrome and the right page is
+Kumihan. Check row backgrounds, link decoration, inline-block borders,
+parent and empty-block spacing, and a repeated sequence near the page
+bottom. Each case requires one page, matching text and line breaks, no
+glyph overlap in the candidate, text p95 and final baseline error at most
+5 pt, and measured edges within 3 pt. The float comparison reads both
+columns in visual order; raw paint order is retained in the JSON.

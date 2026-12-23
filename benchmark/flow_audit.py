@@ -2,19 +2,27 @@
 from math import dist
 
 from compare import compare, extract, p95, pdf
+from table_quality import overlaps
 
 
-def decoration(path, kind):
+def decoration(path, kind, *, candidate=False):
     with pdf.open(path) as doc:
         if len(doc) != 1:
             raise ValueError("unexpected page break")
         page = doc[0]
+        glyphs = [pdf.Rect(bounds) for span in page.get_texttrace()
+                  for cp, _, _, bounds in span["chars"] if not chr(cp).isspace()]
+        if not glyphs or not all(page.rect.contains(rect) for rect in glyphs):
+            raise ValueError("missing text or glyph outside page")
+        # Chrome kerning can overlap advance boxes (e.g. "To").
+        if candidate and overlaps(glyphs):
+            raise ValueError("overlapping glyphs")
         shapes = sorted((s for s in page.get_drawings() if s["fill"] and s["rect"].width > 3),
                         key=lambda s: s["rect"].y0)
         if kind == "link":
             colors = [s["color"] for b in page.get_text("dict")["blocks"]
                       for line in b["lines"] for s in line["spans"]]
-            if colors != [0, 0x0000ee, 0, 0] and colors != [0, 0x0000ff, 0, 0]:
+            if colors != [0, 0x0000ee, 0, 0]:
                 raise ValueError(f"unexpected link colors {colors}")
         for shape in shapes:
             if not page.rect.contains(shape["rect"]):
@@ -32,7 +40,7 @@ def audit(name, reference, output):
     result = compare(a, b)
     if not result["text_match"] or not result["breaks_match"]:
         raise ValueError("text or line breaks differ")
-    before, after = decoration(reference, kind), decoration(output, kind)
+    before, after = decoration(reference, kind), decoration(output, kind, candidate=True)
     # Chrome paints the top and bottom borders of the default horizontal rule.
     if kind in ("parent", "combined"):
         before = before[::2]

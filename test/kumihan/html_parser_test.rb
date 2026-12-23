@@ -3,6 +3,12 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_list_in_a_paragraph_keeps_surrounding_text_and_item_order
+    html = "<p>Start<br><ul><li>One</li><li>Two</li></ul>End</p>"
+    assert_equal(["Start", "\u2022 One", "\u2022 Two", "End"], parser.parse(html).map { |block| block.text.to_s })
+    assert_raises(Kumihan::Error) { parser.parse("<p><unknown>Text</unknown></p>") }
+  end
+
   def test_sole_cell_span_adds_padding_without_replacing_the_cell_insets
     css = "td {padding:4pt} span {padding-right:3pt;font-size:9pt;color:#008000}"
     cell = browser_cell("<span>A</span>", css)

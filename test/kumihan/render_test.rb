@@ -3,6 +3,20 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_underline_splits_at_wraps_and_stops_before_plain_text
+    pdf = Kumihan.render("<p><u>1212</u>3</p>", font_path:, width: 14)
+    page = pdf_page_contents(pdf).first
+    assert_equal 2, page.scan(" re f").size
+    assert_equal 3, page.scan(" Td ").size
+  end
+
+  def test_underline_keeps_bold_and_does_not_extend_to_the_next_run
+    page = pdf_page_contents(Kumihan.render("<p><u><b>1</b></u>2</p>", font_path:)).first
+    assert_includes page, "2 Tr"
+    assert_equal 1, page.scan(" re f").size
+    assert_equal 2, page.scan(" Td ").size
+  end
+
   def test_empty_rule_and_empty_painted_box
     html = '<div style="border-bottom:2px solid #000;margin:10px 0"></div>' \
            '<div style="height:5pt;background:#ccc"></div>'

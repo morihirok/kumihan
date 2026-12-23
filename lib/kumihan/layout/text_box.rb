@@ -14,7 +14,11 @@ module Kumihan
 
       attr_reader :width
 
-      Segment = Data.define(:text, :face, :width, :size, :color, :spacing)
+      Segment = Data.define(:text, :face, :width, :size, :color, :spacing, :underline) do
+        def underline_width
+          width if underline
+        end
+      end
       Line = Data.define(:text, :width, :x_offset, :segments)
       Result = Data.define(:lines, :line_height, :font_size) do
         def height
@@ -91,6 +95,7 @@ module Kumihan
 
       def initialize_text_style(style)
         @color = style[:color]
+        @list_marker = style[:list_marker]
         @inline_end = style[:inline_end]
         @collapse_spaces = style[:collapse_spaces] || @inline_end
         @bold = style[:bold]
@@ -107,7 +112,14 @@ module Kumihan
       end
 
       def result(lines)
+        lines[0] = marked_line(lines.first) if @list_marker && !lines.empty?
         Result.new(lines.freeze, @line_height, @font_size)
+      end
+
+      def marked_line(line)
+        marker = measure_segment("\u2022", :regular).with(width: @font_size)
+        line.with(x_offset: line.x_offset - marker.width, width: line.width + marker.width,
+                  segments: [marker, *line.segments].freeze)
       end
 
       def positive_points(value, label)
@@ -145,13 +157,16 @@ module Kumihan
       end
 
       def merge_segments(segments)
-        groups = segments.chunk { |segment| segment.is_a?(InlineImage) ? :_alone : [segment.face, segment.size] }
+        groups = segments.chunk { |segment| segment.is_a?(InlineImage) ? :_alone : segment_style(segment) }
         groups.map do |key, run|
           next run.first if key == :_alone
 
-          face, size = key
-          Segment.new(run.map(&:text).join.freeze, face, run.sum(&:width), size, @color, @spacing)
+          run.first.with(text: run.map(&:text).join.freeze, width: run.sum(&:width))
         end
+      end
+
+      def segment_style(segment)
+        [segment.face, segment.size, segment.underline]
       end
 
       def measure_runs(units)
@@ -227,25 +242,25 @@ module Kumihan
         return [segments] unless exceeds_width?(segments.sum(&:width))
 
         segments.flat_map do |segment|
-          segment.text.each_char.map { |char| [segment_for(char, segment.face, segment.size)] }
+          segment.text.each_char.map { |char| [segment_for(char, segment.face, segment.size, segment.underline)] }
         end
       end
 
       def measure_unit(unit)
         return [measure_segment(unit, :regular)] if unit.is_a?(String)
 
-        unit.spans.map { |span| measure_segment(span.text, span.face, scale: span.scale) }
+        unit.spans.map { |span| measure_segment(span.text, span.face, scale: span.scale, underline: span.underline) }
       end
 
-      def measure_segment(text, face, scale: 1.0)
+      def measure_segment(text, face, scale: 1.0, underline: false)
         face = :bold if @bold && face == :regular
-        segment_for(text, face, @font_size * scale)
+        segment_for(text, face, @font_size * scale, underline)
       end
 
-      def segment_for(text, face, size)
+      def segment_for(text, face, size, underline)
         metrics = @metrics.fetch(face) { @metrics.fetch(:regular) }
         advance = metrics.string_width(text, font_size: size) + (text.length * @spacing)
-        Segment.new(text, face, advance, size, @color, @spacing)
+        Segment.new(text, face, advance, size, @color, @spacing, underline)
       end
 
       def split_lines(runs)

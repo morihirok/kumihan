@@ -40,7 +40,11 @@ module Kumihan
       Paragraph = Data.define(:tag, :text, :style)
       CellFlow = Data.define(:blocks)
       InlineHeight = Data.define(:parent_size, :parent_height, :height)
-      InlinePart = Data.define(:text, :group, :face, :scale)
+      InlinePart = Data.define(:text, :group, :face, :scale, :underline) do
+        def decorate(outer_face, factor, underlined)
+          with(face: face || outer_face, scale: (scale || 1.0) * factor, underline: underline || underlined)
+        end
+      end
       INLINE_SPACE = /[ \t\r\f]/
       PAGE_BREAK_KEYS = %i[page_break_before page_break_after avoid_break].freeze
       Relative = Css::Declarations::Relative
@@ -297,10 +301,14 @@ module Kumihan
         return paragraph_blocks(element) unless element.name == "p"
         return parse_rows(element) if row_content?(element)
 
-        return aligned_paragraph(element) || paragraph_blocks(element) unless element.elements["p"]
+        return nested_paragraph_flow(element) if element.elements["p"] || element.elements["ul"]
 
+        aligned_paragraph(element) || paragraph_blocks(element)
+      end
+
+      def nested_paragraph_flow(element)
         style = @policy.filter(@resolver.resolve(element), PARAGRAPH_STYLE_KEYS, "p")
-        flow_blocks(element, ["p"], box_style(style))
+        flow_blocks(element, %w[p ul], box_style(style))
       end
 
       def flow_blocks(element, tags, style)
@@ -374,13 +382,24 @@ module Kumihan
       end
 
       def parse_list(element)
-        @policy.filter(@resolver.resolve(element), INHERITED_KEYS, "ul")
+        keys = INHERITED_KEYS + %i[margin_top margin_bottom]
+        style = @policy.filter(@resolver.resolve(element), keys, "ul")
+        items = list_items(element)
+        return items unless @browser_defaults
+
+        size = style.fetch(:size, @base_size)
+        defaults = { margin_top: size, margin_bottom: size, padding_left: [30 * @zoom, size].max }
+        wrap_container(items, defaults.merge(style))
+      end
+
+      def list_items(element)
         children(element).map do |item|
           raise Error, "Expected <li> inside <ul>" unless tag(item, allowed_attributes: STYLE_ATTRIBUTES) == "li"
 
           style = @policy.filter(@resolver.resolve(item), PARAGRAPH_STYLE_KEYS, "li")
           parts = item.children.flat_map { |node| inline_node(node) }
-          Paragraph.new("li", normalize_parts(["\u2022 ", *parts]), box_style(style))
+          parts.unshift("\u2022 ") unless @browser_defaults
+          Paragraph.new("li", normalize_parts(parts), box_style(style))
         end
       end
 
@@ -896,7 +915,7 @@ module Kumihan
         return [[part.text, part, nil, nil]] if part.is_a?(Image)
         return part.chars.map { |char| [char, nil, nil, nil] } if part.is_a?(String)
 
-        part.text.chars.map { |char| [char, part.group, part.face, part.scale] }
+        part.text.chars.map { |char| [char, part.group, part.face, part.scale, part.underline] }
       end
 
       def normalize_inline_line(tokens)
@@ -918,8 +937,8 @@ module Kumihan
       end
 
       def styled_unit(tokens)
-        spans = tokens.chunk { |token| inline_style(token) }.map do |(face, scale), run|
-          Layout::InlineSpan.new(run.map(&:first).join.freeze, face, scale)
+        spans = tokens.chunk { |token| inline_style(token) }.map do |style, run|
+          Layout::InlineSpan.new(run.map(&:first).join.freeze, *style)
         end
         Layout::InlineUnit.new(spans.freeze)
       end
@@ -929,14 +948,14 @@ module Kumihan
       end
 
       def inline_style(token)
-        [token[2] || :regular, token[3] || 1.0]
+        [token[2] || :regular, token[3] || 1.0, token[4] || false]
       end
 
       def collapse_inline_spaces(tokens)
         runs = tokens.chunk_while { |left, right| INLINE_SPACE.match?(left.first) && INLINE_SPACE.match?(right.first) }
         runs.map do |run|
-          char, group, face, scale = run.first
-          [INLINE_SPACE.match?(char) ? " " : char, group, face, scale]
+          char, *properties = run.first
+          [INLINE_SPACE.match?(char) ? " " : char, *properties]
         end
       end
 
@@ -996,7 +1015,7 @@ module Kumihan
         return styled_inline(element) if element.name == "div" && @resolver.resolve(element)[:display] == "inline"
 
         case element.name
-        when "span", "label", "small", *INLINE_FACES.keys then styled_inline(element)
+        when "span", "label", "small", "u", *INLINE_FACES.keys then styled_inline(element)
         when "a" then link_text(element)
         when "br"
           tag(element)
@@ -1018,7 +1037,7 @@ module Kumihan
         scale = style.fetch(:size, parent_size).fdiv(parent_size)
         face = inline_face(element, style)
         parts = element.children.flat_map { |node| inline_node(node) }
-        parts = decorate_parts(parts, face, scale)
+        parts = decorate_parts(parts, face, scale, underline: element.name == "u")
         style[:nowrap] ? unbreakable_parts(parts) : parts
       end
 
@@ -1037,19 +1056,19 @@ module Kumihan
         style.slice(:size)
       end
 
-      def decorate_parts(parts, face, scale)
-        return parts unless face || scale != 1
+      def decorate_parts(parts, face, scale, underline: false)
+        return parts unless face || scale != 1 || underline
 
         parts.map do |part|
-          part = InlinePart.new(part, nil, nil, nil) if part.is_a?(String)
-          part.with(face: part.face || face, scale: (part.scale || 1.0) * scale)
+          part = InlinePart.new(part, nil, nil, nil, false) if part.is_a?(String)
+          part.decorate(face, scale, underline)
         end
       end
 
       def unbreakable_parts(parts)
         group = Object.new
         parts.map do |part|
-          part.is_a?(String) ? InlinePart.new(part, group, nil, nil) : part.with(group:)
+          part.is_a?(String) ? InlinePart.new(part, group, nil, nil, false) : part.with(group:)
         end
       end
 

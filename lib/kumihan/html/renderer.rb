@@ -239,6 +239,7 @@ module Kumihan
       def draw_paragraph(paragraph, x:, y:, size:)
         font_size = paragraph.style.fetch(:size, size)
         style = paragraph_style(paragraph, font_size, x:)
+        style[:list_marker] = true if @browser_defaults && paragraph.tag == "li"
         layout = @writer.measure_text_blocks([paragraph.text], size: font_size, **style)
         validate_paragraph_width(layout.blocks.first, Float(style.fetch(:width)), x)
         @writer.draw_paragraph(layout, x:, y:)

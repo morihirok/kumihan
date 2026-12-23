@@ -541,6 +541,7 @@ module Kumihan
       face = @fonts.key?(segment.face) ? segment.face : :regular
       hex = @fonts.fetch(face).encode(segment.text)
       stream.encoded_text(hex, x:, y:, size: segment.size, font: FONT_RESOURCES.fetch(face),
+                               underline: segment.underline_width,
                                spacing: segment.spacing, color: segment.color, floating: @floating,
                                synthetic: segment.face == :bold && face == :regular)
     end

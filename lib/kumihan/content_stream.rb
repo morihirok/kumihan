@@ -42,6 +42,9 @@ module Kumihan
     def encoded_text(hex, x:, y:, size:, **style)
       start = command_count
       paint_encoded_text(hex, x:, y:, size:, **style)
+      if style[:underline]
+        fill_rect(x:, y: y - (size / 6.0), width: style[:underline], height: size / 16.0, color: style[:color])
+      end
       return if style[:floating].nil?
 
       @commands << TextRun.new(@commands.slice!(start..).join("\n"), style[:floating])

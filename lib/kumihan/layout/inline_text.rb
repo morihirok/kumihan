@@ -2,7 +2,11 @@
 
 module Kumihan
   module Layout
-    InlineSpan = Data.define(:text, :face, :scale)
+    InlineSpan = Data.define(:text, :face, :scale, :underline) do
+      def initialize(text:, face:, scale:, underline: false)
+        super
+      end
+    end
     InlineImage = Data.define(:source, :width, :size, :max_ratio) do
       def text
         "\uFFFC"

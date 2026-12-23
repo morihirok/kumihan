@@ -128,8 +128,9 @@ Use standalone static TrueType fonts with a Unicode `cmap` format 4 or 12 table.
 For CSS `font-family` lists ending in `sans-serif`, `serif`, `monospace` or
 `system-ui`, the supplied font and its variants serve as the generic fallback.
 Kumihan does not search for installed fonts or download named faces.
-With `html_defaults: :browser`, a family declared by `@font-face` can also
-stand in for the supplied family. Kumihan does not read the `src` URL,
+With `html_defaults: :browser`, the family name from the regular font's
+Unicode name records or an alias declared by `@font-face` also works
+without a generic fallback. Kumihan does not read the `src` URL,
 data URI, or local font. Supply matching static faces to preserve text metrics.
 Other lists without a supported generic fallback follow the unsupported CSS policy.
 

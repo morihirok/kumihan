@@ -13,6 +13,15 @@ class KumihanFontTrueTypeFileTest < Minitest::Test
     assert font.table?("head")
     assert font.table?("cmap")
     refute font.table?("name")
+    assert_empty font.family_names
+  end
+
+  def test_rejects_out_of_bounds_family_name_records
+    malformed = [0, 1, 18, 3, 1, 1033, 1, 8, 100].pack("n*")
+    with_generated_true_type_file_for_edge_case("name" => malformed) do |path|
+      font = Kumihan::Font::TrueTypeFile.new(path)
+      assert_raises(Kumihan::Error) { font.family_names }
+    end
   end
 
   def test_reads_table_data

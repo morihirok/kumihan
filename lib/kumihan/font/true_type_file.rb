@@ -39,6 +39,12 @@ module Kumihan
         read_uint16_from(head, 18)
       end
 
+      def family_names
+        return [] unless table?("name")
+
+        @family_names ||= read_family_names(table_data("name")).freeze
+      end
+
       def vertical_extents
         @vertical_extents ||= read_bytes(table_data("hhea"), 4, 6).unpack("s>3").freeze
       end
@@ -93,6 +99,27 @@ module Kumihan
       end
 
       private
+
+      def read_family_names(data)
+        count, storage = read_bytes(data, 2, 4).unpack("n2")
+        raise Error, "Invalid font name storage offset" if storage < 6 + (count * 12)
+
+        count.times.filter_map do |i|
+          record = read_bytes(data, 6 + (i * 12), 12).unpack("n6")
+          family_name(data, storage, record)
+        end.uniq
+      end
+
+      def family_name(data, storage, record)
+        platform, encoding, _, id, length, offset = record
+        return unless [1, 16].include?(id)
+        return unless platform.zero? || (platform == 3 && [0, 1, 10].include?(encoding))
+
+        bytes = read_bytes(data, storage + offset, length)
+        bytes.encode(Encoding::UTF_8, Encoding::UTF_16BE).freeze
+      rescue EncodingError
+        raise Error, "Invalid UTF-16 font family name"
+      end
 
       def glyph_table_data(tag)
         raise Error, "Missing TrueType table #{tag}" unless table?(tag)

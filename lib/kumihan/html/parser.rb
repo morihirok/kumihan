@@ -53,7 +53,7 @@ module Kumihan
 
       attr_reader :page_rule, :fixed_overflow
 
-      def initialize(base_size: 12, zoom: 1, css: nil, html_defaults: :report, **)
+      def initialize(base_size: 12, zoom: 1, css: nil, html_defaults: :report, **, &)
         raise Error, "Expected :report or :browser HTML defaults" unless %i[report browser].include?(html_defaults)
 
         @browser_defaults = html_defaults == :browser
@@ -61,7 +61,7 @@ module Kumihan
         @zoom = zoom
         @base_size = base_size
         @policy = Css::Policy.new(**)
-        @declarations = Css::Declarations.new(policy: @policy, zoom:, browser: @browser_defaults)
+        @declarations = Css::Declarations.new(policy: @policy, zoom:, browser: @browser_defaults, &)
       end
 
       def parse(source)

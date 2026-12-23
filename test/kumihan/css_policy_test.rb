@@ -3,6 +3,14 @@
 require "test_helper"
 
 class KumihanCssPolicyTest < Minitest::Test
+  def test_browser_recognizes_the_supplied_font_family_without_system_lookup
+    options = { font_path:, html_defaults: :browser }
+    html = "<p>1</p>"
+    css = 'p {font-family:"zen kaku gothic new"}'
+    assert_equal Kumihan.render(html, **options), Kumihan.render(html, css:, **options)
+    assert_raises(Kumihan::Error) { Kumihan.render(html, css: "p {font-family:Unavailable}", **options) }
+  end
+
   def test_browser_font_face_alias_uses_only_the_supplied_font
     html = "<p>1</p>"
     options = { font_path:, html_defaults: :browser }

@@ -46,7 +46,8 @@ module Kumihan
       end
       private_constant :Unsupported
 
-      def initialize(policy: Policy.new, zoom: 1, browser: false, footer: false)
+      def initialize(policy: Policy.new, zoom: 1, browser: false, footer: false, &font_families)
+        @font_families = font_families if browser
         @footer = footer
         @browser = browser
         @keywords = browser ? BROWSER_KEYWORDS : KEYWORDS
@@ -169,13 +170,20 @@ module Kumihan
         names = value.split(",", -1).map(&:strip)
         fallback = names.pop
         generic = %w[serif sans-serif monospace system-ui].include?(fallback)
-        unless generic || @families&.include?(FontFace.name_of(fallback))
+        unless generic || available_family?(FontFace.name_of(fallback))
           raise Unsupported, "font-family requires a generic fallback"
         end
 
         return if names.all? { |name| FontFace.name_of(name) }
 
         raise Unsupported, "Unsupported font-family list"
+      end
+
+      def available_family?(name)
+        return false unless name
+        return true if @families&.include?(name)
+
+        @font_families&.call&.any? { |family| family.casecmp?(name) }
       end
 
       def apply_box(style, property, value)

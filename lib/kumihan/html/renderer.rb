@@ -49,7 +49,7 @@ module Kumihan
 
         scaled = base * @zoom
         @browser_defaults = parser_options[:html_defaults] == :browser
-        parser = Parser.new(base_size: scaled, zoom: @zoom, **parser_options)
+        parser = Parser.new(base_size: scaled, zoom: @zoom, **parser_options) { @writer.font_families }
         elements = parser.parse(source)
         @page_rule = parser.page_rule
         return draw_flow(elements, x:, y:, size: scaled) unless @page_rule

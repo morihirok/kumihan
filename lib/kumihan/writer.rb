@@ -211,6 +211,10 @@ module Kumihan
       @font_metrics[:regular]&.line_height(font_size: size, pixel:)
     end
 
+    def font_families
+      @font_metrics[:regular]&.font_file&.family_names || []
+    end
+
     def measure_table(rows, columns:, size: 12, spacing: [0, 0], **)
       raise Error, "Tables require an embedded TrueType font" unless @font
 

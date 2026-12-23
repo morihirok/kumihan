@@ -3,6 +3,13 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_browser_inline_cell_preserves_parent_line_height
+    html = "<table><tr><td><span>1<div></div><span>2</span></span></td></tr></table><p>3</p>"
+    css = "body,p {margin:0} table {border-spacing:0} td {line-height:24pt;padding:0} span {line-height:14pt}"
+    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser)
+    assert_match(/72 660 Td <0003>/, pdf_page_contents(pdf).first)
+  end
+
   def test_browser_span_lines_and_empty_vertical_margin
     html = "<div><span>1</span><br/><span>2</span><div></div><span>3</span></div>"
     css = "body {margin:0} span {line-height:22pt} div div {margin-top:5pt}"

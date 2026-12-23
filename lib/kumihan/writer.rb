@@ -211,6 +211,10 @@ module Kumihan
       @font_metrics[:regular]&.line_height(font_size: size, pixel:)
     end
 
+    def inline_baseline(font_size:, line_height:, pixel:)
+      @font_metrics.fetch(:regular).inline_baseline(font_size:, line_height:, pixel:)
+    end
+
     def font_families
       @font_metrics[:regular]&.font_file&.family_names || []
     end

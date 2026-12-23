@@ -422,10 +422,23 @@ module Kumihan
       end
 
       def line_pitch(value, size)
+        return inline_pitch(value, size) if value.is_a?(Parser::InlineHeight)
         return resolve_length(value, size) if value || !@page_rule
 
         pixel = Length::UNITS.fetch("px") * @zoom
         [size, (size * 1.2 / pixel).round * pixel].max
+      end
+
+      def inline_pitch(value, size)
+        # Parent and child share a baseline, but either can extend further on each side.
+        lines = [[value.parent_size, value.parent_height], [size, value.height]]
+        extents = lines.map do |font_size, height|
+          line_height = resolve_length(height, font_size)
+          pixel = Length::UNITS.fetch("px") * @zoom
+          above = @writer.inline_baseline(font_size:, line_height:, pixel:)
+          [above, line_height - above]
+        end
+        extents.transpose.sum(&:max)
       end
 
       def resolve_columns(table, gaps, gap, container_width)

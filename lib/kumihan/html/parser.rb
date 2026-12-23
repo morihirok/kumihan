@@ -39,6 +39,7 @@ module Kumihan
       end
       Paragraph = Data.define(:tag, :text, :style)
       CellFlow = Data.define(:blocks)
+      InlineHeight = Data.define(:parent_size, :parent_height, :height)
       InlinePart = Data.define(:text, :group, :face, :scale)
       INLINE_SPACE = /[ \t\r\f]/
       PAGE_BREAK_KEYS = %i[page_break_before page_break_after avoid_break].freeze
@@ -624,7 +625,16 @@ module Kumihan
         style = style.except(:display) if %w[inline block].include?(style[:display])
         keys = INHERITED_KEYS + CELL_PADDING_KEYS + [:nowrap]
         properties = @policy.filter(style, keys, "span")
-        box.merge(properties, span_padding(properties, box))
+        result = box.merge(properties, span_padding(properties, box))
+        style[:display] == "block" ? result : inline_height(box, result)
+      end
+
+      def inline_height(parent, child)
+        return child unless parent[:line_height] && child[:line_height]
+
+        size = parent.fetch(:size, @base_size)
+        height = InlineHeight.new(size, parent[:line_height], child[:line_height])
+        child.merge(line_height: height)
       end
 
       def span_padding(properties, box)
@@ -710,14 +720,39 @@ module Kumihan
       end
 
       def cell_text(cell, style)
+        return span_flow(cell, style) if style[:line_height].is_a?(InlineHeight) && cell.elements["div"]
+
         chunks = block_chunks(cell, nowrap: style[:nowrap])
         return join_block_parts(chunks.map(&:last)) unless mixed_heading?(chunks)
 
+        heading_flow(chunks, style)
+      end
+
+      def heading_flow(chunks, style)
         blocks = chunks.map do |node, text|
           properties = block_heading?(node) ? @resolver.resolve(node) : style
           Paragraph.new("cell", text, properties)
         end
         CellFlow.new(blocks.freeze)
+      end
+
+      def span_flow(cell, style)
+        groups = cell.children.chunk_while { |a, b| !text_block?(a) && !text_block?(b) }
+        blocks = groups.filter_map { |nodes| span_block(nodes, style) }
+        blocks.empty? ? "" : CellFlow.new(blocks.freeze)
+      end
+
+      def span_block(nodes, style)
+        spans = uniform_spans(nodes)
+        properties = spans ? nested_span_style(style, spans.first) : style
+        text = block_chunk_text(spans ? unwrap_spans(nodes, spans) : nodes, style[:nowrap])
+        Paragraph.new("cell", text, properties) unless text.empty?
+      end
+
+      def nested_span_style(style, span)
+        height = style.fetch(:line_height)
+        parent = { size: height.parent_size, line_height: height.parent_height }
+        inline_height(parent, style.merge(inline_properties(span)))
       end
 
       def mixed_heading?(chunks)

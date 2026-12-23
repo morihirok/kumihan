@@ -18,14 +18,73 @@ module Kumihan
       end
 
       def apply(block)
+        join_empty_blocks if @children.all? { |child| absolute_margins?(child) }
         unless @style[:overflow]
           collapse(:top, 0)
           collapse(:bottom, -1) unless @style[:height]
         end
+        @children.clear if @children.one? && spent_gap?(@children.first)
         block.with(style: @style.freeze, children: @children.freeze)
       end
 
       private
+
+      # An empty block joins the margins on both sides, not two independent gaps.
+      def join_empty_blocks
+        gap = 0
+        @children = @children.filter_map do |child|
+          if through?(child)
+            gap = [gap, margin(child, :margin_top), margin(child, :margin_bottom)].max
+            next
+          end
+          with_gap(child, :margin_top, gap).tap { gap = 0 }
+        end
+        finish_gap(gap) if gap.positive?
+      end
+
+      def finish_gap(gap)
+        if @children.any?
+          @children[-1] = with_gap(@children.last, :margin_bottom, gap)
+        else
+          @children << Parser::Container.new([].freeze, { margin_top: gap }.freeze)
+        end
+      end
+
+      def with_gap(child, key, gap)
+        return child if gap.zero?
+
+        value = margin(child, key)
+        return child if value >= gap
+
+        child.with(style: child.style.merge(key => gap).freeze)
+      end
+
+      def margin(child, key)
+        child.style.fetch(key, child.style.fetch(:margin, 0))
+      end
+
+      def spent_gap?(child)
+        through?(child) && absolute_margins?(child) &&
+          margin(child, :margin_top).zero? && margin(child, :margin_bottom).zero?
+      end
+
+      def through?(child)
+        return false unless empty_content?(child) && !Parser.empty_box?(child.style)
+
+        !child.style[:page_break_before] && !child.style[:page_break_after]
+      end
+
+      def absolute_margins?(child)
+        margin(child, :margin_top).is_a?(Numeric) && margin(child, :margin_bottom).is_a?(Numeric)
+      end
+
+      def empty_content?(child)
+        case child
+        when Parser::Container then child.children.empty?
+        when Parser::Paragraph then child.tag == "p" && child.text.empty?
+        else false
+        end
+      end
 
       def collapse(side, index)
         child = @children[index]

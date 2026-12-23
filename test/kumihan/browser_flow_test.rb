@@ -3,6 +3,28 @@
 require "test_helper"
 
 class KumihanBrowserFlowTest < Minitest::Test
+  def test_empty_blocks_share_one_margin_with_neighbors
+    empty = '<div style="margin:30px 0"></div>'
+    assert_equal 22.5, gap(empty)
+    assert_equal 22.5, gap(empty * 3)
+    assert_equal 22.5, gap(%(<div style="margin:5pt">#{empty}</div>))
+    assert_equal 30, gap(%(<p style="margin-bottom:30pt">2</p>#{empty})) - 18
+    assert_equal 22.5, gap('<p style="margin:30px"></p>')
+  end
+
+  def test_nonempty_spacers_keep_both_margins
+    assert_equal 48, gap('<div style="height:3pt;margin:30px 0"></div>')
+    assert_equal 48, gap('<div style="border-top:3pt solid #000;margin:30px 0"></div>')
+  end
+
+  def test_only_breaks_when_the_last_line_really_overflows
+    html = '<p>1</p><div style="margin:20pt 0"></div><p>2</p>'
+    options = { page_height: 100, page_margin_top: 20, page_margin_bottom: 20,
+                css: "body,p {margin:0;line-height:18pt}" }
+    assert_equal 1, render_pages(html, **options).size
+    assert_equal 2, render_pages("#{html}<p>3</p>", **options).size
+  end
+
   def test_vertical_child_margins_collapse_through_nested_parents
     assert_equal 63, gap('<div style="margin:30px"><div><p style="margin:10px">2</p></div></div>')
     assert_equal 63, gap('<div style="margin:10px"><p style="margin:30px">2</p></div>')

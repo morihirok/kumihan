@@ -3,6 +3,18 @@
 require "test_helper"
 
 class KumihanHtmlParserTest < Minitest::Test
+  def test_address_is_a_separate_italic_block_in_browser_cells
+    text = browser_cell("A<br><address>B<br>C<br></address>D", "").text
+    assert_equal "A\nB\nC\nD", text.to_s
+    assert_equal :italic, text.lines[1].first.spans.first.face
+    assert_equal ["D"], text.lines.last
+  end
+
+  def test_address_preserves_nested_emphasis
+    paragraph = parser.parse("<address>A<strong>B</strong></address>").first
+    assert_equal(%i[italic bold], paragraph.text.lines.first.map { |unit| unit.spans.first.face })
+  end
+
   def test_browser_table_attributes_are_presentation_hints
     parser = Kumihan::Html::Parser.new(html_defaults: :browser)
     html = <<~HTML

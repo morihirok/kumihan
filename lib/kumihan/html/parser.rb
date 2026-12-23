@@ -13,7 +13,7 @@ module Kumihan
   module Html
     # Converts an XML-compatible HTML fragment into report elements.
     class Parser
-      PARAGRAPH_TAGS = %w[h1 h2 h3 h4 h5 h6 p].freeze
+      PARAGRAPH_TAGS = %w[h1 h2 h3 h4 h5 h6 p address].freeze
       FLOW_BLOCKS = %w[div table ul img hr].concat(PARAGRAPH_TAGS).freeze
       STYLE_ATTRIBUTES = %w[style class id].freeze
       XML_CHARACTER_REFERENCES = %w[&amp; &apos; &gt; &lt; &quot;].freeze
@@ -627,12 +627,14 @@ module Kumihan
         raise Error, "#{name} must be an integer from 1 to 1000"
       end
 
-      def inline_text(element)
-        inline_content(element.children, false)
+      def inline_text(element, nowrap: false)
+        face = :italic if element.name == "address"
+        inline_content(element.children, nowrap, face:)
       end
 
-      def inline_content(nodes, nowrap)
+      def inline_content(nodes, nowrap, face: nil)
         parts = nodes.flat_map { |node| inline_node(node) }
+        parts = decorate_parts(parts, face, 1) if face
         return normalize_parts(parts) unless nowrap
 
         runs = parts.chunk { |part| part.is_a?(Image) }
@@ -663,7 +665,7 @@ module Kumihan
         tag(heading, allowed_attributes: @browser_defaults ? STYLE_ATTRIBUTES : ["class"])
         return block_text(heading, nowrap:) if heading.name == "p" && heading.elements["p"]
 
-        inline_content(heading.children, nowrap)
+        inline_text(heading, nowrap:)
       end
 
       def inline_lines(part)

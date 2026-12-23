@@ -320,11 +320,16 @@ module Kumihan
         (%w[div ul hr] + PARAGRAPH_TAGS).include?(element.name) ? STYLE_ATTRIBUTES : []
       end
 
+      def paragraph_properties(element)
+        style = @resolver.resolve(element)
+        style = style.except(:display, :margin_top, :margin_bottom) if inline_heading?(element)
+        @policy.filter(style, PARAGRAPH_STYLE_KEYS, element.name)
+      end
+
       def paragraph_blocks(element)
         return image_blocks(element) if image_paragraph?(element)
 
-        style = @policy.filter(@resolver.resolve(element), PARAGRAPH_STYLE_KEYS, element.name)
-
+        style = paragraph_properties(element)
         text = element.elements["div"] ? block_text(element) : inline_text(element)
         paragraph = Paragraph.new(element.name, text, box_style(style))
         @print_body&.record_first(paragraph, @resolver.specified(element))
@@ -461,6 +466,7 @@ module Kumihan
 
       def table_style(element, rows)
         style = @resolver.resolve(element, presentation: table_presentation(element))
+        style = style.except(:vertical_align) if @browser_defaults
         allowed = [*PAGE_BREAK_KEYS, *INHERITED_KEYS, :width, :table_layout, :border_collapse, :border_spacing,
                    :margin_top, :margin_bottom]
         allowed.concat(CELL_EDGE_KEYS, [:border_radius]) if style[:border_collapse] == "collapse"

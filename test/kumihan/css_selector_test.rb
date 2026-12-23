@@ -3,6 +3,21 @@
 require "test_helper"
 
 class KumihanCssSelectorTest < Minitest::Test
+  def test_browser_text_and_page_break_aliases
+    html = "<p>A</p>"
+    css = "p {text-wrap:normal; word-wrap:break-word; break-inside:avoid}"
+    style = parse(html, css:, html_defaults: :browser).first.children.first.style
+    assert_equal "break-word", style[:overflow_wrap]
+    assert style[:avoid_break]
+  end
+
+  def test_standalone_inline_heading_does_not_add_default_block_margins
+    html = '<div><h1 style="display:inline">A</h1></div>'
+    style = parse(html, html_defaults: :browser).first.children.first.style
+    assert_equal 24, style[:size]
+    refute style.key?(:margin_bottom)
+  end
+
   def test_negated_child_positions_filter_rows_and_columns
     css = "tr:not(:last-child) td:not(:nth-child(2)) {padding:4pt} td {padding:1pt}"
     row = "<tr><td>A</td><td>B</td></tr>"

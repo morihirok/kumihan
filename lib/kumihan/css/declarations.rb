@@ -8,10 +8,11 @@ module Kumihan
   module Css
     # Parses the supported subset of inline style declarations.
     class Declarations
-      SCREEN_SETTINGS = { "box-shadow" => %w[none],
-                          "-webkit-font-smoothing" => %w[antialiased auto none subpixel-antialiased],
-                          "-webkit-text-size-adjust" => %w[auto none 100%] }.freeze
+      PRINT_DEFAULTS = { "box-shadow" => %w[none], "text-wrap" => %w[normal],
+                         "-webkit-font-smoothing" => %w[antialiased auto none subpixel-antialiased],
+                         "-webkit-text-size-adjust" => %w[auto none 100%] }.freeze
 
+      ALIASES = { "word-wrap" => "overflow-wrap", "break-inside" => "page-break-inside" }.freeze
       KEYWORDS = { "float" => %w[left right], "position" => %w[relative absolute],
                    "text-transform" => %w[none uppercase lowercase],
                    "table-layout" => %w[fixed auto],
@@ -103,7 +104,8 @@ module Kumihan
           raise Error, "Invalid CSS declaration: #{declaration.strip}"
         end
 
-        [property.downcase, (variables ? variables.resolve(value) : value).downcase]
+        key = property.downcase
+        [ALIASES.fetch(key, key), (variables ? variables.resolve(value) : value).downcase]
       end
 
       def apply_inline(style, property, value, context)
@@ -141,8 +143,8 @@ module Kumihan
           return
         end
 
-        active = property == "word-break" ? "break-all" : "anywhere"
-        raise Unsupported, "Expected normal or #{active}" unless ["normal", active].include?(value)
+        valid = property == "word-break" ? %w[normal break-all] : %w[normal anywhere break-word]
+        raise Unsupported, "Expected #{valid.join(" or ")}" unless valid.include?(value)
 
         style[property.tr("-", "_").to_sym] = value
       end
@@ -250,7 +252,7 @@ module Kumihan
       end
 
       def unsupported_property(property, value)
-        return if @browser && SCREEN_SETTINGS[property]&.include?(value)
+        return if @browser && PRINT_DEFAULTS[property]&.include?(value)
 
         raise Unsupported, "Unsupported CSS property: #{property}"
       end

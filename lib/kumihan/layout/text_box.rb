@@ -90,7 +90,7 @@ module Kumihan
         @bold = style[:bold]
         @spacing = style.fetch(:letter_spacing, 0)
         @break_all = style[:word_break] == "break-all"
-        @word_limit = style[:word_limit] unless style[:overflow_wrap] == "anywhere"
+        @word_limit = style[:word_limit] unless %w[anywhere break-word].include?(style[:overflow_wrap])
       end
 
       def plain_lines(value)

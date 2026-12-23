@@ -254,10 +254,10 @@ module Kumihan
       end
 
       def parse_container(element)
-        style = @resolver.resolve(element).except(:overflow)
+        style = @resolver.resolve(element)
         return fixed_box(element, style) if style[:position] == "fixed"
 
-        pair = aligned_children(element, style)
+        pair = aligned_children(element, style.except(:overflow))
         return pair if pair
 
         return parse_rows(element) if row_content?(element)
@@ -269,6 +269,7 @@ module Kumihan
         style = style.except(:position, :top, :right) if style[:position] == "relative"
         children = flow_blocks(element, FLOW_BLOCKS, style.slice(*INHERITED_KEYS))
         keys = PARAGRAPH_STYLE_KEYS + [:max_width]
+        keys << :overflow if @browser_defaults
         keys << :height if children.empty? && style[:height].is_a?(Numeric)
         wrap_container(children, @policy.filter(style, keys, "div"))
       end

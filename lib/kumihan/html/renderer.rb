@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "parser"
+require_relative "margin_collapse"
 require_relative "row_renderer"
 require_relative "image_source"
 require_relative "width_fit"
@@ -95,7 +96,8 @@ module Kumihan
         @viewport_width = @width
         return draw(elements, **position) unless @browser_defaults
 
-        @writer.draw_browser_flow { draw(elements, **position) }
+        blocks = elements.map { |element| MarginCollapse.normalize(element) }
+        @writer.draw_browser_flow { draw(blocks, **position) }
       end
       private :draw_flow
 

@@ -3,6 +3,17 @@
 require "test_helper"
 
 class KumihanBrowserFlowTest < Minitest::Test
+  def test_vertical_child_margins_collapse_through_nested_parents
+    assert_equal 63, gap('<div style="margin:30px"><div><p style="margin:10px">2</p></div></div>')
+    assert_equal 63, gap('<div style="margin:10px"><p style="margin:30px">2</p></div>')
+  end
+
+  def test_spacing_only_blocks_collapse_on_its_own_edge
+    assert_equal 73.5, gap('<div style="margin:30px;padding-top:3pt"><p style="margin:10px">2</p></div>')
+    assert_equal 73.5, gap('<div style="margin:30px;border-bottom:3pt solid #000"><p style="margin:10px">2</p></div>')
+    assert_equal 78, gap('<div style="margin:30px;overflow:hidden"><p style="margin:10px">2</p></div>')
+  end
+
   def test_inline_block_border_in_a_float_follows_content_or_explicit_width
     assert_match(/24 1.5 re f/, column("請求"))
     assert_match(/50 1.5 re f/, column("請求", "width:50pt"))
@@ -40,6 +51,12 @@ class KumihanBrowserFlowTest < Minitest::Test
   end
 
   private
+
+  def gap(content)
+    page = render_pages("<p>1</p>#{content}<p>3</p>", css: "body,p {margin:0;line-height:18pt}").first
+    positions = page.scan(/([\d.]+) Td/).flatten.map(&:to_f)
+    positions.first - positions.last - 18
+  end
 
   def column(text, style = "")
     html = <<~HTML

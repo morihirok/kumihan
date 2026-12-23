@@ -13,8 +13,7 @@ module Kumihan
       private
 
       def draw_pair(pair, x:, y:, size:)
-        right = measure_item(pair.right, size)
-        left = measure_left(pair, right.width, size)
+        left, right = measure_pair(pair, size)
         return draw_stacked_pair(left, right, x:, y:) if pair.style[:stacked]
         if pair.style[:adjacent] || pair.style[:both_floating]
           return @writer.with_float_state(true) { draw_sides(left, right, x:, y:, style: pair.style) }
@@ -23,14 +22,19 @@ module Kumihan
         draw_sides(left, right, x:, y:, style: pair.style)
       end
 
-      def measure_left(pair, right_width, size)
-        item = pair.left
-        return measure_item(item, size) unless @browser_defaults && !pair.style[:stacked] && !item.style[:width]
+      def flexible_left?(pair)
+        @browser_defaults && !pair.style[:stacked] && !pair.left.style[:width]
+      end
 
-        available = @width - right_width
+      def measure_pair(pair, size)
+        # Preserve source order (including font subset registration) for independent columns.
+        return [measure_item(pair.left, size), measure_item(pair.right, size)] unless flexible_left?(pair)
+
+        right = measure_item(pair.right, size)
+        available = @width - right.width
         raise Error, "Aligned items exceed layout width" unless available.positive?
 
-        measure_item(item, size, available:)
+        [measure_item(pair.left, size, available:), right]
       end
 
       def draw_stacked_pair(left, right, x:, y:)

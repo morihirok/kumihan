@@ -14,6 +14,14 @@ module Kumihan
         limit = available * max_ratio
         with(width: limit, size: size * limit / width)
       end
+
+      def block_layout(available)
+        image = fit(available)
+        raise Error, "Block image exceeds the cell width" if image.width > available + 1e-9
+
+        line = TextBox::Line.new(text, image.width, 0, [image].freeze)
+        TextBox::Result.new([line].freeze, image.size, image.size)
+      end
     end
 
     InlineUnit = Data.define(:spans) do

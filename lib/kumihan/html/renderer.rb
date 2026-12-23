@@ -303,7 +303,7 @@ module Kumihan
             raise Error, "Nested table exceeds the cell content width" if outer > width + 1e-9
           end
         end
-        Layout::TableLayout::NestedTable.new(measure)
+        Layout::TableLayout::DeferredContent.new(0, measure)
       end
 
       def cell_options(cell, size)
@@ -323,10 +323,29 @@ module Kumihan
         return nested_table(text, size) if text.is_a?(Parser::Table)
         return text unless text.is_a?(Layout::InlineText)
 
+        image = sole_block_image(text.lines)
+        return block_image(image) if image
+
         lines = text.lines.map do |line|
           line.map { |unit| unit.is_a?(Parser::Image) ? cell_image(unit) : unit }.freeze
         end
         Layout::InlineText.new(lines.freeze)
+      end
+
+      def sole_block_image(lines)
+        return unless lines.one? && lines.first.one?
+
+        image = lines.first.first
+        image if image.is_a?(Parser::Image) && image.style[:display] == "block"
+      end
+
+      def block_image(image)
+        inline = cell_image(image)
+        preferred = inline.width
+        if image.style[:width].is_a?(Parser::Relative)
+          preferred = image_dimensions(image.with(style: image.style.except(:width))).first
+        end
+        Layout::TableLayout::DeferredContent.new(preferred, inline.method(:block_layout))
       end
 
       def cell_image(image)

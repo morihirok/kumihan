@@ -4,6 +4,16 @@ require "test_helper"
 require "tmpdir"
 
 class KumihanRasterImageTest < Minitest::Test
+  def test_block_image_uses_intrinsic_width_during_column_allocation
+    html = '<table><tr><td><img src="logo"></td><td>111</td></tr></table>'
+    css = "table {border-spacing:0} td {padding:4pt} img {display:block;width:100%}"
+    pdf = Kumihan.render(html, font_path:, html_defaults: :browser, css:, width: 160, images: { "logo" => png })
+    page = pdf_page_contents(pdf).first
+    width = page.match(/([\d.]+) 0 0 [\d.]+ [\d.]+ [\d.]+ cm/)[1].to_f
+    assert_operator width, :<, 60
+    assert_operator width, :>, 2
+  end
+
   def test_browser_image_width_uses_the_final_cell_width_and_css_limit
     html = '<table><tr><td><img src="logo"></td></tr></table>'
     css = "body {margin:0} table {border-spacing:0} td {padding:5pt}" \

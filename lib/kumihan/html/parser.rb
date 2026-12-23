@@ -224,8 +224,8 @@ module Kumihan
 
       def resolved_image_style(element)
         style = @resolver.resolve(element)
-        style = style.except(:display) if style[:display] == "block"
         keys = [*INHERITED_KEYS, *PAGE_BREAK_KEYS, :max_width, :max_height]
+        keys << :display if style[:display] == "block"
         keys << :width if @browser_defaults
         keys << :height if style[:height] == :auto
         @policy.filter(style, keys, "img")

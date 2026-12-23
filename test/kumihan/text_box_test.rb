@@ -3,6 +3,17 @@
 require "test_helper"
 
 class KumihanTextBoxTest < Minitest::Test
+  def test_inline_end_padding_only_offsets_the_last_line
+    metrics = Object.new
+    def metrics.string_width(text, font_size:)
+      text.size * font_size
+    end
+    box = Kumihan::Layout::TextBox.new(metrics:, width: 8, font_size: 1, align: :right, inline_end: 3)
+    lines = box.layout("ABC 123").lines
+    assert_equal %w[ABC 123], lines.map(&:text)
+    assert_equal [5, 2], lines.map(&:x_offset)
+  end
+
   def test_keeps_numeric_separators_and_slashes_inside_words_but_breaks_after_hyphens
     metrics = Object.new
     def metrics.string_width(text, font_size:)

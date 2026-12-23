@@ -350,8 +350,15 @@ module Kumihan
           padding: cell_padding(cell), border: cell.border,
           border_color: cell.border_color,
           valign: cell.valign, text_style: cell.text_style,
-          edges: cell.edges, padding_edges: cell.padding_edges
+          edges: cell.edges, padding_edges: cell_box_padding(cell)
         }
+      end
+
+      def cell_box_padding(cell)
+        ending = cell.text_style[:inline_end]
+        return cell.padding_edges unless ending
+
+        cell.padding_edges.merge(padding_right: cell.padding_edges.fetch(:padding_right) - ending)
       end
 
       def cell_content(text, size)

@@ -76,9 +76,8 @@ module Kumihan
       end
 
       def layout(value)
-        return result(value.lines.flat_map { |line| wrap(line) }) if value.is_a?(InlineText)
-
-        result(plain_lines(value))
+        lines = value.is_a?(InlineText) ? value.lines : plain_lines(value)
+        result(lines.flat_map.with_index { |line, i| wrap(line, i == lines.size - 1) })
       rescue EncodingError => e
         raise Error, "Cannot encode text: #{e.message}"
       end
@@ -87,6 +86,7 @@ module Kumihan
 
       def initialize_text_style(style)
         @color = style[:color]
+        @inline_end = style[:inline_end]
         @bold = style[:bold]
         @spacing = style.fetch(:letter_spacing, 0)
         @break_all = style[:word_break] == "break-all"
@@ -97,7 +97,7 @@ module Kumihan
         text = value.to_s.encode(Encoding::UTF_8)
         raise Error, "Invalid UTF-8 text" unless text.valid_encoding?
 
-        text.split(/\r\n|\n|\r/, -1).flat_map { |paragraph| wrap(paragraph.each_char) }
+        text.split(/\r\n|\n|\r/, -1).map(&:each_char)
       end
 
       def result(lines)
@@ -111,13 +111,17 @@ module Kumihan
         raise Error, "#{label} must be a positive finite number"
       end
 
-      def wrap(units)
+      def wrap(units, final)
         runs = measure_runs(units)
         return [build_line([], 0.0)] if runs.empty?
 
-        split_lines(runs).map do |runs|
-          build_line(runs.flat_map(&:first), runs.sum(&:last))
-        end
+        runs.last[1] += @inline_end if final && @inline_end
+        split_lines(runs).map { |group| line_from_runs(group) }
+      end
+
+      def line_from_runs(group)
+        group.pop if @inline_end && group.last.first.last.text == " "
+        build_line(group.flat_map(&:first), group.sum(&:last))
       end
 
       def build_line(segments, width)

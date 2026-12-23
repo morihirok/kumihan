@@ -622,11 +622,18 @@ module Kumihan
       def span_cell_style(span, box)
         tag(span, allowed_attributes: STYLE_ATTRIBUTES)
         style = @resolver.resolve(span)
+        properties = cell_span_properties(style)
+        result = box.merge(properties, span_padding(properties, box))
+        return result if style[:display] == "block"
+
+        result[:inline_end] = properties[:padding_right] if properties[:padding_right]
+        inline_height(box, result)
+      end
+
+      def cell_span_properties(style)
         style = style.except(:display) if %w[inline block].include?(style[:display])
         keys = INHERITED_KEYS + CELL_PADDING_KEYS + [:nowrap]
-        properties = @policy.filter(style, keys, "span")
-        result = box.merge(properties, span_padding(properties, box))
-        style[:display] == "block" ? result : inline_height(box, result)
+        @policy.filter(style, keys, "span")
       end
 
       def inline_height(parent, child)
@@ -770,7 +777,8 @@ module Kumihan
                  *style.values_at(:background, :padding, :border, :border_color),
                  style.slice(*CELL_EDGE_KEYS).freeze, style.slice(*CELL_PADDING_KEYS).freeze,
                  cell_valign(cell, style),
-                 style.slice(:color, :bold, :letter_spacing, :word_break, :overflow_wrap).freeze, style[:height],
+                 style.slice(:color, :bold, :letter_spacing, :word_break, :overflow_wrap, :inline_end).freeze,
+                 style[:height],
                  span_length(cell, "rowspan"), style[:box_sizing])
       end
 

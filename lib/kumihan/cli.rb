@@ -73,7 +73,7 @@ module Kumihan
     def validate_html_options(options)
       return if options[:html]
 
-      %i[zoom css asset_root unsupported_css html_defaults].each do |key|
+      %i[zoom fit_to_width css asset_root unsupported_css html_defaults].each do |key|
         raise Error, "--#{key.to_s.tr("_", "-")} requires --html" if options.key?(key)
       end
     end
@@ -108,6 +108,7 @@ module Kumihan
       opts.on("--asset-root DIR") { |path| options[:asset_root] = path }
       opts.on("--css PATH") { |path| options[:css] = path }
       opts.on("--zoom FACTOR", Float) { |value| options[:zoom] = value }
+      opts.on("--fit-to-width") { options[:fit_to_width] = true }
       opts.on("--html PATH") { |path| options[:html] = path }
     end
 
@@ -207,7 +208,8 @@ module Kumihan
 
     def draw_html(writer, options)
       source = read_source(options.fetch(:html), "HTML")
-      settings = options.slice(:width, :x, :y, :size, :asset_root, :unsupported_css, :zoom, :html_defaults)
+      settings = options.slice(:width, :x, :y, :size, :asset_root, :unsupported_css,
+                               :zoom, :html_defaults, :fit_to_width)
       settings[:css] = read_source(options[:css], "CSS") if options[:css]
       Html::Renderer.draw_source(source, writer:, **settings, on_warning: ->(warning) { @stderr.puts warning.message })
     end
@@ -259,6 +261,7 @@ module Kumihan
           --asset-root DIR  Resolve HTML image paths under this directory.
           --css PATH      Read a UTF-8 stylesheet before embedded HTML styles.
           --zoom FACTOR   Scale HTML content before layout (default: 1).
+          --fit-to-width  Shrink HTML to fit, down to half the requested zoom.
           --html-defaults MODE
                           Use report (default) or browser text and body defaults.
           --html PATH     Read an XML-compatible HTML fragment (requires --font).

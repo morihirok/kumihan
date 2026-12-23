@@ -3,6 +3,7 @@
 require_relative "parser"
 require_relative "row_renderer"
 require_relative "image_source"
+require_relative "width_fit"
 require_relative "../layout/table_layout"
 require_relative "../writer"
 
@@ -10,12 +11,12 @@ module Kumihan
   module Html
     # Maps a parsed report to the existing text and table writer APIs.
     class Renderer
-      def self.draw_source(source, writer:, width: nil, zoom: 1, **options)
+      def self.draw_source(source, writer:, width: nil, **options)
         css = options.slice(:css, :unsupported_css, :on_warning, :html_defaults)
-        images = options.slice(:images, :asset_root, :image_resolver)
-        position = initial_position(writer, options.except(*images.keys, *css.keys), css[:html_defaults])
+        settings = options.slice(:images, :asset_root, :image_resolver, :zoom, :fit_to_width)
+        position = initial_position(writer, options.except(*settings.keys, *css.keys), css[:html_defaults])
         width ||= [450, writer.page_width - position.fetch(:x)].min
-        renderer = new(writer, width:, zoom:, **images)
+        renderer = new(writer, width:, **settings)
         renderer.draw_source(source, parser_options: css, **position)
       end
 
@@ -35,7 +36,10 @@ module Kumihan
       end
       private_class_method :initial_position, :page_coordinate
 
-      def initialize(writer, width:, zoom: 1, **sources)
+      def initialize(writer, width:, zoom: 1, fit_to_width: false, **sources)
+        raise Error, "fit_to_width must be true or false" unless [true, false].include?(fit_to_width)
+
+        @fit_to_width = fit_to_width
         @zoom = Float(zoom, exception: false)
         raise Error, "HTML zoom must be a positive finite number" unless @zoom&.finite? && @zoom.positive?
 
@@ -44,7 +48,27 @@ module Kumihan
         @width = width
       end
 
-      def draw_source(source, parser_options:, x:, y:, size: 12)
+      def draw_source(source, parser_options:, **position)
+        if @fit_to_width
+          silent = parser_options.merge(on_warning: ->(_) {})
+          @zoom = WidthFit.zoom(@zoom) do |zoom|
+            dup.probe_width(zoom, source, parser_options: silent, **position)
+          end
+        end
+        render_source(source, parser_options:, **position)
+      end
+
+      protected
+
+      def probe_width(zoom, source, **)
+        @zoom = zoom
+        @writer = @writer.dup
+        @writer.trial_height { render_source(source, **) }
+      end
+
+      private
+
+      def render_source(source, parser_options:, x:, y:, size: 12)
         base = Float(size, exception: false)
         raise Error, "Invalid HTML font size" unless base&.finite? && base.positive?
 
@@ -202,7 +226,7 @@ module Kumihan
 
       def validate_container(box, x)
         outer = box.width + box.inset(:left) + box.inset(:right)
-        raise Error, "Invalid div width" unless box.width.positive? && outer <= @width + 1e-9
+        raise WidthOverflow, "Invalid div width" unless box.width.positive? && outer <= @width + 1e-9
 
         validate_page_width(x, outer, "HTML div")
       end
@@ -228,7 +252,7 @@ module Kumihan
       end
 
       def image_left(element, x, width)
-        raise Error, "Image exceeds layout width" if width > @width
+        raise WidthOverflow, "Image exceeds layout width" if width > @width
 
         offset = Layout::TextBox::ALIGNMENT.fetch(element.style.fetch(:align, "left").to_s)
         left = x + ((@width - width) * offset)
@@ -282,11 +306,11 @@ module Kumihan
       end
 
       def validate_page_width(x, width, label)
-        raise Error, "#{label} exceeds div width" if @nested && width > @width + 1e-9
+        raise WidthOverflow, "#{label} exceeds div width" if (@nested || @fit_to_width) && width > @width + 1e-9
 
         return if x >= 0 && x + width <= @writer.page_width + 1e-9
 
-        raise Error, "#{label} exceeds the page width"
+        raise WidthOverflow, "#{label} exceeds the page width"
       end
 
       def draw_table(table, x:, y:, size:)

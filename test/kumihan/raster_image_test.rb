@@ -4,6 +4,28 @@ require "test_helper"
 require "tmpdir"
 
 class KumihanRasterImageTest < Minitest::Test
+  def test_width_trials_do_not_duplicate_images_pages_or_css_warnings
+    calls = []
+    warnings = []
+    pages = pdf_page_contents(fitted_report(calls, warnings))
+    assert_equal 2, pages.size
+    assert_equal 1, pages.join.scan(" Do Q").size
+    assert_equal 2, pages.join.scan(" 7.5 Tf").size
+    assert_equal ["mark"], calls
+    assert_equal 1, warnings.size
+  end
+
+  def fitted_report(calls, warnings)
+    html = '<img src="mark"><p style="page-break-after:always;unknown:5">1</p>' \
+           '<div style="width:160pt"><p>2</p></div>'
+    resolver = lambda do |key|
+      calls << key
+      png
+    end
+    Kumihan.render(html, font_path:, width: 100, zoom: 1.25, fit_to_width: true, image_resolver: resolver,
+                         unsupported_css: :warn, on_warning: ->(warning) { warnings << warning })
+  end
+
   def test_block_image_uses_intrinsic_width_during_column_allocation
     html = '<table><tr><td><img src="logo"></td><td>111</td></tr></table>'
     css = "table {border-spacing:0} td {padding:4pt} img {display:block;width:100%}"

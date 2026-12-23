@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "kumihan/version"
+require_relative "kumihan/error"
 require_relative "kumihan/cli"
 require_relative "kumihan/font/true_type_file"
 require_relative "kumihan/font/metrics"
@@ -10,8 +11,6 @@ require_relative "kumihan/writer"
 
 # Public entry points for report PDF generation.
 module Kumihan
-  class Error < StandardError; end
-
   PAGE_OPTIONS = %i[page_width page_height page_margin_top page_margin_bottom].concat(Writer::FONT_OPTIONS).freeze
   private_constant :PAGE_OPTIONS
 

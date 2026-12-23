@@ -5,6 +5,32 @@ require "tmpdir"
 require "test_helper"
 
 class KumihanCLITest < Minitest::Test
+  def test_fit_to_width_is_opt_in_and_rescales_the_entire_document
+    html = '<p>1</p><div style="width:800px;margin:0 auto"><p>2</p></div>'
+    assert_raises(Kumihan::Error) { Kumihan.render(html, font_path: japanese_font) }
+    pdf = Kumihan.render(html, font_path: japanese_font, fit_to_width: true)
+    assert_equal Kumihan.render(html, font_path: japanese_font, zoom: 0.75), pdf
+    assert_equal pdf, render_html(html, "--fit-to-width")
+    assert_cli_error("unused.pdf", "--fit-to-width requires --html", "--fit-to-width")
+  end
+
+  def test_fit_preserves_print_margins_and_uses_the_widest_box
+    html = "<style>@page {margin:20pt} body,p {margin:0}</style>" \
+           '<div style="width:110pt">1</div><div style="width:160pt">2</div>'
+    pdf = Kumihan.render(html, page_width: 160, font_path: japanese_font, fit_to_width: true)
+    assert_equal Kumihan.render(html, page_width: 160, font_path: japanese_font, zoom: 0.75), pdf
+  end
+
+  def test_fit_never_enlarges_or_masks_errors
+    html = '<div style="width:100pt">1</div>'
+    options = { font_path: japanese_font, zoom: 1.25, width: 125 }
+    assert_equal Kumihan.render(html, **options), Kumihan.render(html, **options, fit_to_width: true)
+    assert_raises(Kumihan::Error) { Kumihan.render(html, **options, fit_to_width: "true") }
+    assert_raises(Kumihan::Error) { Kumihan.render(html, font_path: japanese_font, width: 49, fit_to_width: true) }
+    error = assert_raises(Kumihan::Error) { Kumihan.render("<unknown/>", **options, fit_to_width: true) }
+    assert_includes error.message, "Unsupported"
+  end
+
   def test_browser_origin_matches_top_margin_unless_y_is_explicit
     html = '<p style="margin:0">1</p>'
     options = ["--html-defaults", "browser", "--page-margin-top", "10mm"]

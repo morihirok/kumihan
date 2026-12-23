@@ -15,7 +15,7 @@ module Kumihan
 
       def self.distribute(widths, width)
         remaining = width - widths.compact.sum
-        raise Error, "Column widths exceed the available table width" if remaining < -1e-9
+        raise WidthOverflow, "Column widths exceed the available table width" if remaining < -1e-9
         return widths unless widths.include?(nil)
 
         fallback = remaining.fdiv(widths.count(nil))

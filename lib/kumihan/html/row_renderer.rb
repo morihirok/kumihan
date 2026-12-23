@@ -32,7 +32,7 @@ module Kumihan
 
         right = measure_item(pair.right, size)
         available = @width - right.width
-        raise Error, "Aligned items exceed layout width" unless available.positive?
+        raise WidthOverflow, "Aligned items exceed layout width" unless available.positive?
 
         [measure_item(pair.left, size, available:), right]
       end
@@ -70,7 +70,7 @@ module Kumihan
 
       def validate_pair_width(x, width)
         validate_page_width(x, @width, "HTML pair")
-        raise Error, "Aligned items exceed layout width" if width > @width + 1e-9
+        raise WidthOverflow, "Aligned items exceed layout width" if width > @width + 1e-9
       end
 
       def column_height(item, box)
@@ -107,7 +107,7 @@ module Kumihan
 
       def content_limit(box, available)
         width = [box.width, available - box.inset(:left) - box.inset(:right)].min
-        raise Error, "No available width for aligned text" unless width.positive?
+        raise WidthOverflow, "No available width for aligned text" unless width.positive?
 
         width
       end
@@ -125,7 +125,7 @@ module Kumihan
       def wrap_items(items)
         used = 0
         items.slice_before do |item|
-          raise Error, "Inline item exceeds layout width" if item.width > @width + 1e-9
+          raise WidthOverflow, "Inline item exceeds layout width" if item.width > @width + 1e-9
 
           wrap = used + item.width > @width + 1e-9
           used = (wrap ? 0 : used) + item.width
@@ -191,7 +191,7 @@ module Kumihan
       def validate_item_width(block, width)
         return unless block.text_layout.lines.any? { |line| line.width > width + 1e-9 }
 
-        raise Error, "Text exceeds inline item width"
+        raise WidthOverflow, "Text exceeds inline item width"
       end
 
       def measure_row_text(text, size, style)

@@ -5,6 +5,15 @@ require "tmpdir"
 require "test_helper"
 
 class KumihanCLITest < Minitest::Test
+  def test_browser_origin_matches_top_margin_unless_y_is_explicit
+    html = '<p style="margin:0">1</p>'
+    options = ["--html-defaults", "browser", "--page-margin-top", "10mm"]
+    expected = Kumihan.render(html, font_path: japanese_font, html_defaults: :browser, page_margin_top: "10mm")
+    assert_equal expected, render_html(html, *options)
+    assert_includes pdf_page_contents(expected).first, "78 795.54 Td"
+    assert_includes pdf_page_contents(render_html(html, *options, "--y", "720")).first, "78 702 Td"
+  end
+
   def test_writes_pdf_file
     output = File.expand_path("../tmp/cli-test.pdf", __dir__)
     FileUtils.rm_f(output)

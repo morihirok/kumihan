@@ -13,14 +13,15 @@ module Kumihan
       def self.draw_source(source, writer:, width: nil, zoom: 1, **options)
         css = options.slice(:css, :unsupported_css, :on_warning, :html_defaults)
         images = options.slice(:images, :asset_root, :image_resolver)
-        position = initial_position(writer, options.except(*images.keys, *css.keys))
+        position = initial_position(writer, options.except(*images.keys, *css.keys), css[:html_defaults])
         width ||= [450, writer.page_width - position.fetch(:x)].min
         renderer = new(writer, width:, zoom:, **images)
         renderer.draw_source(source, parser_options: css, **position)
       end
 
-      def self.initial_position(writer, overrides)
-        position = { x: 72, y: [720, writer.content_top].min }.merge(overrides.compact)
+      def self.initial_position(writer, overrides, defaults)
+        top = defaults == :browser ? writer.content_top : [720, writer.content_top].min
+        position = { x: 72, y: top }.merge(overrides.compact)
         position.merge(x: page_coordinate(position.fetch(:x), :x, writer.page_width),
                        y: page_coordinate(position.fetch(:y), :y, writer.page_height))
       end

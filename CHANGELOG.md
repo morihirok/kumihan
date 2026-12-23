@@ -2,6 +2,9 @@
 
 ### Changed
 
+- Browser mode now starts the first page at the top margin. If the previous
+  720 pt cap applied, pass `y: 720` or `--y 720` to retain that origin.
+
 - Repeat `tfoot` on every table page. Use `tfoot { display: table-row-group }`
   to keep the previous non-repeating behavior.
 

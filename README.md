@@ -113,16 +113,20 @@ Like Chromium, a negative bottom margin can extend the printable area
 and produce pages containing only generated footers. The extension is
 limited to 100 page heights. Fixed content is not supported.
 
-The first block starts at x = 72 pt and y = 720 pt or the top margin,
-whichever is lower. An explicit `y:` overrides the starting height.
-Subsequent pages start at the top margin.
+Without `@page`, the layout starts at x = 72 pt by default. Browser mode
+starts at the top margin on every page, before body and block margins.
+Report mode starts the first page at y = 720 pt or the top margin,
+whichever is lower. An explicit `y:` overrides the first page's starting
+height. PDF coordinates increase upwards from the bottom edge.
 
 `zoom: 1.28` scales text, absolute CSS lengths, and images to 128% before
 wrapping and pagination. Paper size, page margins, the starting position,
 and the available layout width stay fixed. Percentages use their normal
 reference size. A fixed-width box can therefore exceed the page after zooming.
-When migrating from wkhtmltopdf, compare the resulting line and page breaks;
-the same zoom factor does not guarantee identical layout.
+When migrating from wkhtmltopdf, start at `zoom: 1.0` rather than copying
+`--zoom`: the old renderer may also have shrunk the page to fit. Match the
+paper, margins and fonts first. Compare the width of a fixed-size box and
+the position of the first line, then check wrapping and totals on later pages.
 
 Use standalone static TrueType fonts with a Unicode `cmap` format 4 or 12 table.
 For CSS `font-family` lists ending in `sans-serif`, `serif`, `monospace` or
@@ -236,13 +240,13 @@ let the application resolve its own assets and supply the compiled CSS.
 
 ```ruby
 css = File.read("report.css", encoding: "UTF-8")
-pdf = Kumihan.render(html, font_path: font_path, css: css, zoom: 1.28)
+pdf = Kumihan.render(html, font_path: font_path, css: css, zoom: 1.0)
 ```
 
 The CLI takes a **file path** instead:
 
 ```sh
-bundle exec kumihan report.pdf --html report.html --css report.css --font font.ttf --zoom 1.28
+bundle exec kumihan report.pdf --html report.html --css report.css --font font.ttf --zoom 1.0
 ```
 
 External CSS comes before embedded styles in source order. At equal importance
@@ -299,7 +303,7 @@ with a fixed page size. For example:
 
 ```sh
 bundle exec kumihan report.pdf --html report.html --css report.css --font font.ttf \
-  --page-width 210mm --page-height 297mm --zoom 1.28 --unsupported-css warn
+  --page-width 210mm --page-height 297mm --zoom 1.0 --unsupported-css warn
 ```
 
 Check the longest labels and the page containing the totals first. A matching

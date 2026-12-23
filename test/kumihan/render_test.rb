@@ -31,21 +31,21 @@ class KumihanRenderTest < Minitest::Test
   def test_overcommitted_percentages_reserve_the_final_word_width
     html = "<table><tr><td>1</td><td>22 33</td></tr></table>"
     css = "body {margin:0} table {width:100%;border-spacing:0} td {width:40%;padding:0} td:first-child {width:96%}"
-    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser, width: 160)
+    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser, y: 720, width: 160)
     assert_match(/([\d.]+) 708 Td <00020002>.*\1 690 Td <00030003>/m, pdf_page_contents(pdf).first)
   end
 
   def test_browser_inline_cell_preserves_parent_line_height
     html = "<table><tr><td><span>1<div></div><span>2</span></span></td></tr></table><p>3</p>"
     css = "body,p {margin:0} table {border-spacing:0} td {line-height:24pt;padding:0} span {line-height:14pt}"
-    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser)
+    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser, y: 720)
     assert_match(/72 660 Td <0003>/, pdf_page_contents(pdf).first)
   end
 
   def test_browser_span_lines_and_empty_vertical_margin
     html = "<div><span>1</span><br/><span>2</span><div></div><span>3</span></div>"
     css = "body {margin:0} span {line-height:22pt} div div {margin-top:5pt}"
-    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser)
+    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser, y: 720)
     assert_match(/72 708 Td .*72 686 Td .*72 659 Td/m, pdf_page_contents(pdf).first)
   end
 
@@ -60,14 +60,14 @@ class KumihanRenderTest < Minitest::Test
   def test_browser_separate_table_padding_surrounds_its_rows
     html = "<table><tr><td>1</td></tr></table><p>2</p>"
     css = "body, p {margin:0} table {padding:6pt 0 8pt; border-spacing:0} td {padding:0; line-height:20pt}"
-    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser)
+    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser, y: 720)
     assert_match(/72 702 Td .*72 674 Td/m, pdf_page_contents(pdf).first)
   end
 
   def test_browser_sibling_columns_reserve_height_and_background
     html = '<div class="a"><p>1</p></div><div class="b"><p>2</p></div><p>3</p>'
     css = "body,p {margin:0} div {width:50%;height:60pt;background:#ccc} .a {float:left} .b {float:right}"
-    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser, width: 200)
+    pdf = Kumihan.render(html, css:, font_path:, html_defaults: :browser, y: 720, width: 200)
     page = pdf_page_contents(pdf).first
     assert_includes page, "72 660 100 60 re f"
     assert_includes page, "172 660 100 60 re f"
@@ -119,7 +119,7 @@ class KumihanRenderTest < Minitest::Test
     html = "<table><tr><td><h3>1</h3><address>2</address></td></tr><tr><td>3</td></tr></table>"
     css = "body {margin:0} table {border-spacing:0} td {line-height:16pt; padding:0}" \
           "h3 {font-size:18pt; line-height:24pt; margin:3pt 0 5pt}"
-    pdf = Kumihan.render(html, font_path:, css:, html_defaults: :browser)
+    pdf = Kumihan.render(html, font_path:, css:, html_defaults: :browser, y: 720)
     lines = pdf_page_contents(pdf).first.scan(/(\d+) Tf [\d.]+ ([\d.]+) Td/).map { |pair| pair.map(&:to_f) }
     assert_equal [18, 12, 12], lines.map(&:first)
     assert_in_delta 660, lines[2].last
@@ -359,7 +359,7 @@ class KumihanRenderTest < Minitest::Test
   def test_browser_cells_use_natural_line_spacing_and_center_shorter_cells
     html = "<table><tr><td>1<br>2</td><td>3</td></tr></table>"
     css = "body {margin:0} table {border-spacing:0} td {padding:0; width:50pt}"
-    pdf = Kumihan.render(html, font_path:, css:, html_defaults: :browser)
+    pdf = Kumihan.render(html, font_path:, css:, html_defaults: :browser, y: 720)
     assert_pdf_includes_all(pdf_page_contents(pdf).first, ["72 708 Td", "72 690 Td", "122 699 Td"])
   end
 
@@ -407,8 +407,8 @@ class KumihanRenderTest < Minitest::Test
     html = "<p>1<br>2</p>"
     pdf = Kumihan.render(html, font_path:, html_defaults: :browser)
     page = pdf_page_contents(pdf).first
-    assert_includes page, "78 702 Td"
-    assert_includes page, "78 684 Td"
+    assert_includes page, "78 751.89 Td"
+    assert_includes page, "78 733.89 Td"
     assert_equal pdf, Kumihan.render("<body>#{html}</body>", font_path:, html_defaults: :browser)
     assert_raises(Kumihan::Error) { Kumihan.render(html, font_path:, html_defaults: :unknown) }
   end
@@ -416,7 +416,7 @@ class KumihanRenderTest < Minitest::Test
   def test_explicit_body_and_line_height_override_browser_defaults
     css = "body { margin:0; line-height:15pt }"
     pdf = Kumihan.render("<p>1<br>2</p>", font_path:, css:, html_defaults: :browser)
-    assert_includes pdf_page_contents(pdf).first, "72 693 Td"
+    assert_includes pdf_page_contents(pdf).first, "72 742.89 Td"
   end
 
   def test_right_aligned_span_shares_a_padded_paragraph_with_styled_text

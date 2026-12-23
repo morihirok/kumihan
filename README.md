@@ -98,6 +98,7 @@ use `page_width: "80mm", page_height: "190mm"` or
 | `width:` | `--width` | Layout width (default: 450 pt or the space to the right edge, whichever is smaller) |
 | `size:` | `--size` | Base font size (default: 12 pt) |
 | `zoom:` | `--zoom` | Positive HTML content scale (default: 1) |
+| `fit_to_width:` | `--fit-to-width` | Retry an oversized HTML layout at a smaller scale (default: off) |
 | `html_defaults:` | `--html-defaults` | `:report` (default) or `:browser` |
 
 Use `html_defaults: :browser` when the template relies on browser defaults.
@@ -127,6 +128,34 @@ When migrating from wkhtmltopdf, start at `zoom: 1.0` rather than copying
 `--zoom`: the old renderer may also have shrunk the page to fit. Match the
 paper, margins and fonts first. Compare the width of a fixed-size box and
 the position of the first line, then check wrapping and totals on later pages.
+
+### Fitting a fixed-width template
+
+If a fixed-width box is wider than the layout area, Kumihan normally raises
+`Kumihan::Error`. To try a smaller scale instead:
+
+```ruby
+pdf = Kumihan.render(
+  html, font_path: font_path, html_defaults: :browser,
+  page_margin_top: "10mm", page_margin_bottom: "10mm",
+  fit_to_width: true
+)
+```
+
+```sh
+bundle exec kumihan report.pdf --html report.html --font font.ttf \
+  --html-defaults browser --page-margin-top 10mm --page-margin-bottom 10mm --fit-to-width
+```
+
+Kumihan retries the whole document, not just the offending box. It keeps
+the paper, page margins and layout area fixed. The scale never exceeds
+the requested `zoom`. If a trial at half that zoom still overflows, the
+render fails rather than clipping the report. Otherwise Kumihan refines
+the scale with up to ten more layout trials. This costs more than a single
+render. Check readability and page breaks before using it in production.
+It does not fix invalid HTML, missing glyphs or unsupported CSS.
+
+### Fonts
 
 Use standalone static TrueType fonts with a Unicode `cmap` format 4 or 12 table.
 For CSS `font-family` lists ending in `sans-serif`, `serif`, `monospace` or
@@ -230,8 +259,10 @@ An optional `head` may contain `style`, `title`, and `meta`.
 - Provide CSS separately, embed a top-level `style` block, or use inline styles.
   JavaScript and browser layouts such as flexbox and grid are not supported.
 
-A paragraph directly inside another paragraph starts a separate block. This
-is a limited accommodation for template helpers, not HTML5 error recovery.
+A paragraph or flat list directly inside a paragraph starts a separate
+block. Text before and after the list stays in document order. This is a
+limited accommodation for template helpers, not HTML5 error recovery.
+Unknown elements still raise an error.
 
 ### External CSS
 
@@ -405,6 +436,7 @@ a minimum of 1px (0.75pt). For example, at normal zoom a 1pt border occupies
 | --- | --- |
 | `div` | Passes on text color, weight, `font-size`, `line-height`, and `text-align`. Loose text and inline runs become paragraphs. Supports width, margin (including horizontal auto), padding, borders and background color. Box decorations repeat on each page containing children. |
 | `ul`, `li` | Flat lists of inline content. Each item starts with a bullet (U+2022), which the font must cover. |
+| `u` | Underlines each line of the enclosed text, including wrapped lines. |
 | `h1` to `h6`, `p` | Text properties, content width, margins, padding, borders, and background color. |
 | `br` | Ends the current text line. A trailing break does not add another line; consecutive breaks preserve blank lines. |
 | `hr` | Horizontal rule in block flow. Defaults to a 1px top border with 6pt vertical margins. |
@@ -533,13 +565,22 @@ For two opposite edges of a report row, use a div with two children:
 ```
 
 A relative div can instead use `position: absolute; right: 0` on the
-second child. Without `top`, it starts below the first child, aligned right.
-Kumihan reserves both heights to prevent overlap with later content.
-Add `top: 0` to align the two items at the top instead.
+second child. Without `top`, it normally starts below the first child.
+In browser mode, if the first child is an inline block, both children
+share the row. Set `top: 0` for explicit top alignment in either mode.
+
+In browser mode, a single right float inside a div occupies its own row.
+In a pair, an auto-sized left item uses at most the space left by the
+right item. Use `max-width` to wrap long labels while keeping the price
+on the first line. An inline-block column containing text paragraphs can
+omit its width. A grouping div can use `overflow: hidden` for compatibility;
+Kumihan does not clip overflowing content.
+
 A top-level right float pairs with the next text block.
 Browser mode also accepts two adjacent, explicitly sized left floats.
-An empty `div` with a forced page break separates adjacent blocks without
-creating a trailing blank page.
+A plain empty `div` with a forced page break separates adjacent blocks
+without creating a trailing blank page. Empty boxes with borders, padding
+or a fixed height retain their geometry, so a bottom border can draw a rule.
 A paragraph can also pair one direct `span` with `float: right` and
 the remaining inline text, inside the paragraph's padding.
 Give a column containing several blocks (such as a logo and address)

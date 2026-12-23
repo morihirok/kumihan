@@ -11,7 +11,8 @@
 - Treat partial CSS cell widths on sized tables as content widths when space
   permits. Set `box-sizing: border-box` for the previous outer width.
 
-- Place an absolute right child below its sibling when top is omitted.
+- Place an absolute right child below its sibling when top is omitted,
+  except after an inline-block sibling in browser mode.
   Add `top: 0` to retain the previous top-right alignment.
 
 - Reserve padding, borders and margins within the available width for auto-sized root paragraphs.
@@ -27,6 +28,11 @@
 - Center HTML header cells by default while respecting inherited and explicit alignment.
 
 ### Added
+
+- Add opt-in `fit_to_width: true` and `--fit-to-width` for oversized HTML reports.
+- Support flat lists inside paragraphs, wrapped underlines, and empty div borders.
+- In browser mode, fit auto-sized side columns beside right floats, respect
+  label maximum widths, and place a standalone right float inside a div.
 
 - Support child-position selectors, literal `:root` variables and styled
   page counters. Browser mode recognizes caller-supplied font families and

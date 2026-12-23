@@ -54,11 +54,11 @@ module Kumihan
         result.normal.merge(result.important).freeze
       end
 
-      def layers(source, context: nil, diagnostics: nil)
+      def layers(source, context: nil, diagnostics: nil, variables: nil)
         source.to_s.split(";").each_with_object(Layers.new({}, {})) do |declaration, result|
           next if declaration.strip.empty?
 
-          property, value = split_declaration(declaration)
+          property, value = split_declaration(declaration, variables)
           style = layer_for(result, property, value)
 
           context ? apply_inline(style, property, value, context) : apply(style, property, value)
@@ -85,13 +85,13 @@ module Kumihan
         important ? result.important : result.normal
       end
 
-      def split_declaration(declaration)
+      def split_declaration(declaration, variables)
         property, separator, value = declaration.partition(":").map(&:strip)
         if property.empty? || separator.empty? || value.empty?
           raise Error, "Invalid CSS declaration: #{declaration.strip}"
         end
 
-        [property.downcase, value.downcase]
+        [property.downcase, (variables ? variables.resolve(value) : value).downcase]
       end
 
       def apply_inline(style, property, value, context)

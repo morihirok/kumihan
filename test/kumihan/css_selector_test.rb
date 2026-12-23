@@ -3,6 +3,18 @@
 require "test_helper"
 
 class KumihanCssSelectorTest < Minitest::Test
+  def test_root_variables_are_case_sensitive_and_resolved_after_all_stylesheets
+    css = "p {font-size:var(--Size)} :root {--Size:10pt; --size:15pt}"
+    html = '<style>:root {--Size:13pt}</style><p style="line-height:var(--size)">A</p>'
+    assert_equal [13, 15], parse(html, css:).first.style.values_at(:size, :line_height)
+    assert_raises(Kumihan::Error) { parse("<p>A</p>", css: "p {font-size:var(--Size)}") }
+  end
+
+  def test_root_variable_priority_and_literal_fallback
+    css = ":root {--w:3pt !important; --w:1pt} p {border:var(--w) solid; padding:var(--gap, 3pt)}"
+    assert_equal [3, 3], parse("<p>A</p>", css:).first.style.values_at(:border, :padding)
+  end
+
   def test_explicit_line_height_inheritance_overrides_an_earlier_rule
     css = "div {line-height:19pt} p {line-height:12pt} .copy {line-height:inherit}"
     blocks = parse('<div><p>A</p><p class="copy">B</p></div>', css:)

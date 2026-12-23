@@ -3,6 +3,7 @@
 require "strscan"
 require_relative "declarations"
 require_relative "page_rule"
+require_relative "root_variables"
 require_relative "selector"
 
 module Kumihan
@@ -19,7 +20,9 @@ module Kumihan
         @pending = {}.compare_by_identity if matched_only
         @declarations = declarations
         @policy = policy
-        rules = sources.flat_map { |source| parse(source) }
+        @variables = RootVariables.new(policy)
+        groups = sources.flat_map { |source| parse(source) }
+        rules = groups.flat_map { |selectors, body| compile(selectors, body) }
         @rules = rules.sort_by.with_index { |rule, index| [rule.selector.specificity, index] }
       end
 
@@ -46,7 +49,7 @@ module Kumihan
           normal.merge!(rule.style.normal)
           important.merge!(rule.style.important)
         end
-        local = @declarations.layers(inline)
+        local = @declarations.layers(inline, variables: @variables)
         normal.merge!(local.normal, important, local.important)
       end
 
@@ -106,18 +109,26 @@ module Kumihan
         body = scanner.scan(/[^{}]*\}/)
         raise Error, "Expected CSS declarations followed by }" unless body
 
-        selectors = parse_selectors(header.delete_suffix("{"))
+        header = header.delete_suffix("{").strip
+        body = body.delete_suffix("}")
+        return [[parse_selectors(header), body]] unless header == ":root"
+
+        @variables.register(body)
+        []
+      end
+
+      def compile(selectors, body)
         return [] if selectors.empty?
 
-        style = rule_style(body.delete_suffix("}"))
+        style = rule_style(body)
         selectors.map { |selector| Rule.new(selector, style) }
       end
 
       def rule_style(source)
-        return @declarations.layers(source) unless @pending
+        return @declarations.layers(source, variables: @variables) unless @pending
 
         diagnostics = []
-        style = @declarations.layers(source, diagnostics:)
+        style = @declarations.layers(source, diagnostics:, variables: @variables)
         @pending[style] = diagnostics unless diagnostics.empty?
         style
       end

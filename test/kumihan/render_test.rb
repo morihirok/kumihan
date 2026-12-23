@@ -3,6 +3,22 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_empty_rule_and_empty_painted_box
+    html = '<div style="border-bottom:2px solid #000;margin:10px 0"></div>' \
+           '<div style="height:5pt;background:#ccc"></div>'
+    pdf = Kumihan.render(html, css: "body {margin:0}", html_defaults: :browser, y: 720, font_path:)
+    page = pdf_page_contents(pdf).first
+    assert_includes page, "72 711 450 1.5 re f"
+    assert_includes page, "72 698.5 450 5 re f"
+  end
+
+  def test_empty_rule_moves_to_next_page_intact
+    html = '<div style="border-bottom:2px solid black"></div>'
+    pages = pdf_page_contents(Kumihan.render(html, font_path:, y: 73))
+    assert_equal 2, pages.size
+    assert_includes pages.last, "72 768.39 450 1.5 re f"
+  end
+
   def test_browser_final_cell_reserves_closing_padding_without_double_counting_short_lines
     html = "<div><table><tr><td><span>1<br/>2</span></td></tr></table></div>"
     css = "body {margin:0} table {border-spacing:0} td {padding:0} div {padding-bottom:6pt}" \

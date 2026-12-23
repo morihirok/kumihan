@@ -121,6 +121,14 @@ module Kumihan
       @floating = previous
     end
 
+    def draw_empty_box(box, x:, y:, height:)
+      total = height + box.inset(:top) + box.inset(:bottom)
+      top = row_top(y, total)
+      border = box.fragment_border(total)
+      paint_box(current_page.content_stream, box, border, x:, top:) if border
+      top - total
+    end
+
     def draw_container(box, x:, y:, slice: false)
       start = [page_count - 1, current_page.content_stream.command_count]
       top = y - box.inset(:top)

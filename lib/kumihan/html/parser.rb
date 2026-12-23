@@ -52,6 +52,11 @@ module Kumihan
       Cell = Data.define(:text, :width, :align, :font_size, :line_height, :colspan, :background, :padding, :border,
                          :border_color, :edges, :padding_edges, :valign, :text_style, :height, :rowspan, :box_sizing)
 
+      def self.empty_box?(style)
+        keys = CELL_EDGE_KEYS + CELL_PADDING_KEYS + %i[border padding height]
+        keys.any? { |key| style[key] && style[key] != 0 }
+      end
+
       attr_reader :page_rule, :fixed_overflow
 
       def initialize(base_size: 12, zoom: 1, css: nil, html_defaults: :report, **, &)
@@ -252,10 +257,15 @@ module Kumihan
 
         return parse_rows(element) if row_content?(element)
 
+        container_flow(element, style)
+      end
+
+      def container_flow(element, style)
         style = style.except(:position, :top, :right) if style[:position] == "relative"
-        style = @policy.filter(style, PARAGRAPH_STYLE_KEYS + [:max_width], "div")
         children = flow_blocks(element, FLOW_BLOCKS, style.slice(*INHERITED_KEYS))
-        wrap_container(children, style)
+        keys = PARAGRAPH_STYLE_KEYS + [:max_width]
+        keys << :height if children.empty? && style[:height].is_a?(Numeric)
+        wrap_container(children, @policy.filter(style, keys, "div"))
       end
 
       def fixed_box(element, style)
@@ -276,6 +286,8 @@ module Kumihan
       end
 
       def empty_spacing?(box)
+        return true if Parser.empty_box?(box)
+
         @browser_defaults && %i[page_break_before page_break_after margin_top margin_bottom].any? do |key|
           box[key] && box[key] != 0
         end

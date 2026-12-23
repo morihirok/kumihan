@@ -90,7 +90,8 @@ module Kumihan
 
       def empty_break?(element)
         element.is_a?(Parser::Container) && element.children.empty? &&
-          (element.style[:page_break_before] || element.style[:page_break_after])
+          (element.style[:page_break_before] || element.style[:page_break_after]) &&
+          !Parser.empty_box?(element.style)
       end
 
       def draw(elements, x:, y:, size: 12)
@@ -171,6 +172,8 @@ module Kumihan
 
       def draw_container(element, x:, y:, size:)
         box = container_box(element, x)
+        return @writer.draw_empty_box(box, x:, y:, height: element.style.fetch(:height, 0)) if element.children.empty?
+
         @writer.draw_container(box, x:, y:, slice: @browser_defaults) do |top|
           bottom = dup.draw_children(element.children, x: x + box.inset(:left), y: top, box:, size:)
           height = element.style[:height]

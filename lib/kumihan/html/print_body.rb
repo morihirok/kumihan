@@ -21,6 +21,7 @@ module Kumihan
         @standards = standards
         inset = 8 * Length::UNITS.fetch("px") * zoom
         @margins = Css::Declarations::MARGIN_KEYS.values.to_h { |key| [key, style.fetch(key, inset)] }
+        @padding = style.slice(*Css::Declarations::PADDING_KEYS.values)
       end
 
       def record_first(paragraph, specified)
@@ -33,7 +34,8 @@ module Kumihan
       def wrap(blocks)
         return blocks if blocks.empty?
 
-        [Parser::Container.new(collapse(blocks).freeze, @margins.freeze)]
+        children = @padding.fetch(:padding_top, 0).zero? ? collapse(blocks) : blocks
+        [Parser::Container.new(children.freeze, @margins.merge(@padding).freeze)]
       end
 
       private

@@ -121,9 +121,13 @@ module Kumihan
       @floating = previous
     end
 
-    def draw_container(box, x:, y:)
+    def draw_container(box, x:, y:, slice: false)
       start = [page_count - 1, current_page.content_stream.command_count]
-      bottom = with_box_margins(box) { yield(y - box.inset(:top)) } - box.inset(:bottom)
+      top = y - box.inset(:top)
+      # Sliced print boxes only consume vertical padding at the outer ends.
+      bottom = slice ? yield(top) : with_box_margins(box) { yield(top) }
+      bottom -= box.inset(:bottom)
+      bottom = [bottom, @page_margin_bottom].max if slice
       decorate_container(box, start, x:, y:, bottom:)
       bottom
     end

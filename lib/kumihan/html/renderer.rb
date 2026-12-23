@@ -148,7 +148,7 @@ module Kumihan
 
       def draw_container(element, x:, y:, size:)
         box = container_box(element, x)
-        @writer.draw_container(box, x:, y:) do |top|
+        @writer.draw_container(box, x:, y:, slice: @browser_defaults) do |top|
           dup.draw_children(element.children, x: x + box.inset(:left), y: top, width: box.width, size:)
         end
       end

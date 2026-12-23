@@ -3,6 +3,16 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_browser_container_padding_does_not_repeat_at_page_boundaries
+    html = "<div><table>#{"<tr><td>1</td></tr>" * 6}</table></div>"
+    css = "body {margin:0; padding:5pt} div {padding:5pt} table {border-spacing:0} td {padding:0; line-height:20pt}"
+    options = { font_path:, page_height: 100, page_margin_top: 20, page_margin_bottom: 20, y: 80 }
+    pages = pdf_page_contents(Kumihan.render(html, css:, html_defaults: :browser, **options))
+    assert_equal([2, 3, 1], pages.map { |page| page.scan(" Tj").size })
+    assert_match(/82 5\d[.\d]* Td/, pages.first)
+    assert_match(/82 6\d[.\d]* Td/, pages[1])
+  end
+
   def test_nested_table_keeps_rows_in_order_inside_the_outer_cell
     html = <<~HTML
       <table><tr><td colspan="2">

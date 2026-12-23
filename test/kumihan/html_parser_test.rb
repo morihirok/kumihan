@@ -304,6 +304,8 @@ class KumihanHtmlParserTest < Minitest::Test
     expected = parser.parse("<p><strong>A</strong><br><em>B</em></p>")
 
     assert_equal expected, parser.parse(html)
+    assert_equal expected, parser.parse(html.sub("<a ", '<a style="text-decoration:none" '))
+    assert_raises(Kumihan::Error) { parser.parse(html.sub("<a ", '<a style="text-decoration:underline" ')) }
   end
 
   def test_rejects_an_unsupported_named_character_reference_in_a_cell

@@ -110,6 +110,8 @@ module Kumihan
       end
 
       def apply_inline(style, property, value, context)
+        return if context == "a" && property == "text-decoration" && value == "none"
+
         unless context == "span" && property == "white-space" && value == "nowrap"
           raise Unsupported, "Unsupported CSS on #{context}"
         end
@@ -253,6 +255,7 @@ module Kumihan
       end
 
       def unsupported_property(property, value)
+        return if property == "text-decoration" && value == "none"
         return if @browser && PRINT_DEFAULTS[property]&.include?(value)
 
         raise Unsupported, "Unsupported CSS property: #{property}"

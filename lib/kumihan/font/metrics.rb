@@ -29,6 +29,12 @@ module Kumihan
         font_file.glyph_id_for(character)
       end
 
+      # Center the font's ascent/descent box within the CSS line box.
+      def baseline(font_size:, line_height:)
+        ascent, descent = font_file.vertical_extents
+        (line_height + scale_to_points(ascent + descent, font_size:)) / 2.0
+      end
+
       def glyph_ids_for(value)
         value.to_s.each_char.map do |character|
           glyph_id_for(character)

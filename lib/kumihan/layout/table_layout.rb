@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "text_box"
+require_relative "cell_flow"
 require_relative "table_grid"
 require_relative "column_width_resolver"
 require_relative "row_height_resolver"
@@ -158,6 +159,7 @@ module Kumihan
 
       def preferred_content_width(value)
         return value.text.preferred_width if value.text.is_a?(DeferredContent)
+        return value.text.preferred_width(@metrics) if value.text.is_a?(CellFlow)
 
         # Measure explicit lines without wrapping or alignment offsets.
         box = TextBox.new(metrics: @metrics, width: Float::MAX, font_size: value.font_size || @font_size,
@@ -181,11 +183,17 @@ module Kumihan
         raise Error, "Table cell has no content width after padding and border" unless width.positive?
         return value.text.measure.call(width) if value.text.is_a?(DeferredContent)
 
-        box = TextBox.new(metrics: @metrics, width:, align: value.align, font_size: value.font_size || @font_size,
-                          line_height: value.line_height, **value.text_style)
-        layout = box.layout(value.text)
+        layout = measure_content(width, value)
         validate_lines(layout, width)
         layout
+      end
+
+      def measure_content(width, value)
+        return value.text.layout(@metrics, width) if value.text.is_a?(CellFlow)
+
+        box = TextBox.new(metrics: @metrics, width:, align: value.align, font_size: value.font_size || @font_size,
+                          line_height: value.line_height, **value.text_style)
+        box.layout(value.text)
       end
 
       def validate_lines(layout, width)

@@ -38,6 +38,7 @@ module Kumihan
         end
       end
       Paragraph = Data.define(:tag, :text, :style)
+      CellFlow = Data.define(:blocks)
       InlinePart = Data.define(:text, :group, :face, :scale)
       INLINE_SPACE = /[ \t\r\f]/
       PAGE_BREAK_KEYS = %i[page_break_before page_break_after avoid_break].freeze
@@ -610,13 +611,32 @@ module Kumihan
 
       def cell_content(cell, style)
         table = cell.elements["table"]
-        return block_text(cell, nowrap: style[:nowrap]) unless table
+        return cell_text(cell, style) unless table
 
         raise Error, "A nested table must be the only cell content" unless children(cell).one?
         raise Error, "Only one level of nested tables is supported" if table.elements[".//table"]
 
         tag(table, allowed_attributes: block_attributes(table))
         parse_table(table) || ""
+      end
+
+      def cell_text(cell, style)
+        chunks = block_chunks(cell, nowrap: style[:nowrap])
+        return join_block_parts(chunks.map(&:last)) unless mixed_heading?(chunks)
+
+        blocks = chunks.map do |node, text|
+          properties = block_heading?(node) ? @resolver.resolve(node) : style
+          Paragraph.new("cell", text, properties)
+        end
+        CellFlow.new(blocks.freeze)
+      end
+
+      def mixed_heading?(chunks)
+        @browser_defaults && chunks.size > 1 && chunks.any? { |node, _| block_heading?(node) }
+      end
+
+      def block_heading?(node)
+        text_block?(node) && Css::Defaults::HEADING_SIZES.key?(node.name)
       end
 
       def build_cell(cell, style)
@@ -661,12 +681,15 @@ module Kumihan
       end
 
       def block_text(element, nowrap: false)
+        join_block_parts(block_chunks(element, nowrap:).map(&:last))
+      end
+
+      def block_chunks(element, nowrap: false)
         chunks = element.children.chunk_while { |left, right| !text_block?(left) && !text_block?(right) }
-        parts = chunks.filter_map do |nodes|
+        chunks.filter_map do |nodes|
           text = block_chunk_text(nodes, nowrap)
-          text unless text.empty?
+          [nodes.first, text] unless text.empty?
         end
-        join_block_parts(parts)
       end
 
       def text_block?(node)

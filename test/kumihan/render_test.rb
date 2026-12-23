@@ -3,6 +3,16 @@
 require "test_helper"
 
 class KumihanRenderTest < Minitest::Test
+  def test_browser_cell_keeps_heading_metrics_separate_from_following_text
+    html = "<table><tr><td><h3>1</h3><address>2</address></td></tr><tr><td>3</td></tr></table>"
+    css = "body {margin:0} table {border-spacing:0} td {line-height:16pt; padding:0}" \
+          "h3 {font-size:18pt; line-height:24pt; margin:3pt 0 5pt}"
+    pdf = Kumihan.render(html, font_path:, css:, html_defaults: :browser)
+    lines = pdf_page_contents(pdf).first.scan(/(\d+) Tf [\d.]+ ([\d.]+) Td/).map { |pair| pair.map(&:to_f) }
+    assert_equal [18, 12, 12], lines.map(&:first)
+    assert_in_delta 660, lines[2].last
+  end
+
   def test_browser_container_padding_does_not_repeat_at_page_boundaries
     html = "<div><table>#{"<tr><td>1</td></tr>" * 6}</table></div>"
     css = "body {margin:0; padding:5pt} div {padding:5pt} table {border-spacing:0} td {padding:0; line-height:20pt}"

@@ -321,15 +321,32 @@ module Kumihan
 
       def cell_content(text, size)
         return nested_table(text, size) if text.is_a?(Parser::Table)
+        return cell_flow(text, size) if text.is_a?(Parser::CellFlow)
         return text unless text.is_a?(Layout::InlineText)
 
         image = sole_block_image(text.lines)
         return block_image(image) if image
 
+        inline_cell_images(text)
+      end
+
+      def inline_cell_images(text)
         lines = text.lines.map do |line|
           line.map { |unit| unit.is_a?(Parser::Image) ? cell_image(unit) : unit }.freeze
         end
         Layout::InlineText.new(lines.freeze)
+      end
+
+      def cell_flow(flow, size)
+        blocks = flow.blocks.map do |block|
+          style = block.style
+          options = style.slice(:align, :bold, :color, :letter_spacing, :word_break, :overflow_wrap)
+          options[:font_size] = style.fetch(:size, size)
+          options[:line_height] = paragraph_pitch(block, options[:font_size])
+          Layout::CellFlow::Block.new(cell_content(block.text, size), options,
+                                      style.fetch(:margin_top, 0), style.fetch(:margin_bottom, 0))
+        end
+        Layout::CellFlow.new(blocks)
       end
 
       def sole_block_image(lines)

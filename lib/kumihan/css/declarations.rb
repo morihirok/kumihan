@@ -21,7 +21,8 @@ module Kumihan
                    "vertical-align" => %w[top middle bottom],
                    "box-sizing" => %w[border-box content-box], "right" => %w[0 0px 0pt],
                    "top" => %w[0 0px 0pt] }.freeze
-      BROWSER_KEYWORDS = KEYWORDS.merge("position" => %w[relative absolute fixed],
+      BROWSER_KEYWORDS = KEYWORDS.merge("text-decoration" => %w[none underline],
+                                        "position" => %w[relative absolute fixed],
                                         "overflow" => %w[auto hidden],
                                         "bottom" => %w[0 0px 0pt], "left" => %w[0 0px 0pt]).freeze
 

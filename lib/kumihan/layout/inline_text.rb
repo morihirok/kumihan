@@ -2,8 +2,8 @@
 
 module Kumihan
   module Layout
-    InlineSpan = Data.define(:text, :face, :scale, :underline) do
-      def initialize(text:, face:, scale:, underline: false)
+    InlineSpan = Data.define(:text, :face, :scale, :underline, :color) do
+      def initialize(text:, face:, scale:, underline: false, color: nil)
         super
       end
     end

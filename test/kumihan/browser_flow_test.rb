@@ -3,6 +3,19 @@
 require "test_helper"
 
 class KumihanBrowserFlowTest < Minitest::Test
+  def test_browser_link_is_blue_and_underlined_across_lines_only_inside_anchor
+    page = render_pages('<p>1<a href="/">請求</a>2</p>', width: 26, css: "body {margin:0}").first
+    assert_equal 2, page.scan("re f").size
+    assert_equal 4, page.scan("0 0 0.933").size
+  end
+
+  def test_browser_link_can_override_color_and_decoration
+    html = '<p><a>1</a><a href="/" style="color:#008000">2</a>3</p>'
+    page = render_pages(html, css: "a {text-decoration:none}").first
+    refute_includes page, "re f"
+    assert_equal 1, page.scan("0 0.501").size
+  end
+
   def test_row_background_is_behind_cells_and_repeated_headers
     header = '<tr style="background:#ccc"><th>1</th><th style="background:#fff">2</th></tr>'
     rows = '<tr style="background:#000"><td>3</td><td>1</td></tr>' * 8

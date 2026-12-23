@@ -166,7 +166,7 @@ module Kumihan
       end
 
       def segment_style(segment)
-        [segment.face, segment.size, segment.underline]
+        [segment.face, segment.size, segment.underline, segment.color]
       end
 
       def measure_runs(units)
@@ -242,25 +242,29 @@ module Kumihan
         return [segments] unless exceeds_width?(segments.sum(&:width))
 
         segments.flat_map do |segment|
-          segment.text.each_char.map { |char| [segment_for(char, segment.face, segment.size, segment.underline)] }
+          segment.text.each_char.map do |char|
+            [segment_for(char, segment.face, segment.size, segment.underline, segment.color)]
+          end
         end
       end
 
       def measure_unit(unit)
         return [measure_segment(unit, :regular)] if unit.is_a?(String)
 
-        unit.spans.map { |span| measure_segment(span.text, span.face, scale: span.scale, underline: span.underline) }
+        unit.spans.map do |span|
+          measure_segment(span.text, span.face, scale: span.scale, underline: span.underline, color: span.color)
+        end
       end
 
-      def measure_segment(text, face, scale: 1.0, underline: false)
+      def measure_segment(text, face, scale: 1.0, underline: false, color: nil)
         face = :bold if @bold && face == :regular
-        segment_for(text, face, @font_size * scale, underline)
+        segment_for(text, face, @font_size * scale, underline, color || @color)
       end
 
-      def segment_for(text, face, size, underline)
+      def segment_for(text, face, size, underline, color)
         metrics = @metrics.fetch(face) { @metrics.fetch(:regular) }
         advance = metrics.string_width(text, font_size: size) + (text.length * @spacing)
-        Segment.new(text, face, advance, size, @color, @spacing, underline)
+        Segment.new(text, face, advance, size, color, @spacing, underline)
       end
 
       def split_lines(runs)

@@ -40,9 +40,10 @@ module Kumihan
       Paragraph = Data.define(:tag, :text, :style)
       CellFlow = Data.define(:blocks)
       InlineHeight = Data.define(:parent_size, :parent_height, :height)
-      InlinePart = Data.define(:text, :group, :face, :scale, :underline) do
-        def decorate(outer_face, factor, underlined)
-          with(face: face || outer_face, scale: (scale || 1.0) * factor, underline: underline || underlined)
+      InlinePart = Data.define(:text, :group, :face, :scale, :underline, :color) do
+        def decorate(outer_face, factor, underlined, ink)
+          with(face: face || outer_face, scale: (scale || 1.0) * factor, underline: underline || underlined,
+               color: color || ink)
         end
       end
       INLINE_SPACE = /[ \t\r\f]/
@@ -915,7 +916,7 @@ module Kumihan
         return [[part.text, part, nil, nil]] if part.is_a?(Image)
         return part.chars.map { |char| [char, nil, nil, nil] } if part.is_a?(String)
 
-        part.text.chars.map { |char| [char, part.group, part.face, part.scale, part.underline] }
+        part.text.chars.map { |char| [char, part.group, part.face, part.scale, part.underline, part.color] }
       end
 
       def normalize_inline_line(tokens)
@@ -948,7 +949,7 @@ module Kumihan
       end
 
       def inline_style(token)
-        [token[2] || :regular, token[3] || 1.0, token[4] || false]
+        [token[2] || :regular, token[3] || 1.0, token[4] || false, token[5]]
       end
 
       def collapse_inline_spaces(tokens)
@@ -1026,8 +1027,21 @@ module Kumihan
 
       def link_text(element)
         tag(element, allowed_attributes: [*STYLE_ATTRIBUTES, "href", "title", "target", "rel"])
-        @declarations.parse(element.attributes["style"], context: "a")
-        element.children.flat_map { |node| inline_node(node) }
+        parts = element.children.flat_map { |node| inline_node(node) }
+        unless @browser_defaults
+          @declarations.parse(element.attributes["style"], context: "a")
+          return parts
+        end
+
+        browser_link(element, parts)
+      end
+
+      def browser_link(element, parts)
+        style = @policy.filter(@resolver.specified(element), %i[color text_decoration], "a")
+        linked = !element.attributes["href"].nil?
+        ink = style.key?(:color) ? @resolver.resolve(element)[:color] : ([0, 0, 238.fdiv(255)] if linked)
+        underline = style.fetch(:text_decoration, linked ? "underline" : "none") == "underline"
+        decorate_parts(parts, nil, 1, underline:, color: ink)
       end
 
       def styled_inline(element)
@@ -1056,19 +1070,19 @@ module Kumihan
         style.slice(:size)
       end
 
-      def decorate_parts(parts, face, scale, underline: false)
-        return parts unless face || scale != 1 || underline
+      def decorate_parts(parts, face, scale, underline: false, color: nil)
+        return parts unless face || scale != 1 || underline || color
 
         parts.map do |part|
-          part = InlinePart.new(part, nil, nil, nil, false) if part.is_a?(String)
-          part.decorate(face, scale, underline)
+          part = InlinePart.new(part, nil, nil, nil, false, nil) if part.is_a?(String)
+          part.decorate(face, scale, underline, color)
         end
       end
 
       def unbreakable_parts(parts)
         group = Object.new
         parts.map do |part|
-          part.is_a?(String) ? InlinePart.new(part, group, nil, nil, false) : part.with(group:)
+          part.is_a?(String) ? InlinePart.new(part, group, nil, nil, false, nil) : part.with(group:)
         end
       end
 
